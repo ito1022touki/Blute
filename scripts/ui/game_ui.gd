@@ -2572,9 +2572,11 @@ func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 			var friend := sim.diplomacy.allied(n.id, on.id)
 			var rel := sim.diplomacy.relation(n.id, on.id)
 			var hostile := foe or rel < -10.0
-			var col := UiTheme.GOOD if mine_s >= their else (UiTheme.BAD if hostile else Color("8a7a60"))
+			# within a tenth either way is an even match: neither green nor red
+			var even := absf(mine_s - their) <= 0.1 * maxf(maxf(mine_s, their), 1.0)
+			var col := Color("8a7a60") if even else (UiTheme.GOOD if mine_s > their else (UiTheme.BAD if hostile else Color("8a7a60")))
 			var note := "전쟁 중" if foe else ("동맹" if friend else "관계 %+d" % int(rel))
-			var arrow := "▲" if mine_s >= their else "▼"
+			var arrow := "=" if even else ("▲" if mine_s > their else "▼")
 			var row := _hbox(6)
 			var ic := TextureRect.new()
 			ic.texture = UiIcons.arms(on.tag, on.color, 20)
@@ -2597,7 +2599,7 @@ func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 			bar.tooltip_text = tip
 			row.add_child(bar)
 			var fig := UiTheme.label("%s %d 대 %d" % [arrow, int(round(mine_s)), int(round(their))], "Caption")
-			fig.add_theme_color_override("font_color", UiTheme.GOOD if mine_s >= their else (UiTheme.BAD if hostile else UiTheme.IVORY_DIM))
+			fig.add_theme_color_override("font_color", UiTheme.IVORY_DIM if even else (UiTheme.GOOD if mine_s > their else (UiTheme.BAD if hostile else UiTheme.IVORY_DIM)))
 			fig.custom_minimum_size = Vector2(86, 0)
 			fig.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			row.add_child(fig)
