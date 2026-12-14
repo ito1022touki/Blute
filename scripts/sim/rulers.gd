@@ -25,7 +25,16 @@ const GOOD_TRAITS := ["wise", "just", "brave", "builder", "shrewd", "beloved"]
 ## Later rulers of these nations, once their own list is used up: plain names of
 ## the same people, not famous figures from elsewhere.
 const KOREAN_NAMES := ["해부", "고루", "부여", "연타", "을두", "명림", "송양", "협보", "오이", "마리", "재사", "부분노"]
-const FALLBACK_TAG := {"GJS": KOREAN_NAMES, "BUY": KOREAN_NAMES, "JIN": KOREAN_NAMES}
+const PUNIC_NAMES := ["아데르바알", "아세르바알", "바알하노", "무트바알", "이토바알", "압디멜카르트", "보다슈타르트",
+	"게르사크툰", "카르탈로", "부도스타르", "말쿠스", "히밀코 파메아스"]
+const FALLBACK_TAG := {"GJS": KOREAN_NAMES, "BUY": KOREAN_NAMES, "JIN": KOREAN_NAMES, "CAR": PUNIC_NAMES}
+## A Roman is a first name and a family name; once the famous consuls are used up,
+## new ones are put together from both, so Rome never elects a Greek.
+const PRAENOMINA := ["가이우스", "루키우스", "마르쿠스", "푸블리우스", "퀸투스", "티투스", "그나이우스", "아울루스",
+	"섹스투스", "티베리우스", "데키무스", "만니우스"]
+const NOMINA := ["코르넬리우스", "율리우스", "클라우디우스", "발레리우스", "아이밀리우스", "파비우스", "셈프로니우스",
+	"리키니우스", "카이킬리우스", "도미티우스", "칼푸르니우스", "술피키우스", "포스투미우스", "만리우스", "세르빌리우스",
+	"유니우스", "안토니우스", "아우렐리우스"]
 
 ## Ruler names: some nations have their own, the rest draw from their culture.
 const NAMES_TAG := {
@@ -205,6 +214,8 @@ func _crown(n: NationRegistry.Nation, age: int, name: String, traits: Array = []
 ## so the famous ones do not come back.
 func _pick_name(n: NationRegistry.Nation, culture_only := false) -> String:
 	var pool: Array = [] if culture_only else NAMES_TAG.get(n.tag, [])
+	if pool.is_empty() and n.tag == "ROM":
+		return "%s %s" % [PRAENOMINA[sim.rng.randi() % PRAENOMINA.size()], NOMINA[sim.rng.randi() % NOMINA.size()]]
 	if pool.is_empty():
 		pool = FALLBACK_TAG.get(n.tag, [])
 	if pool.is_empty():
