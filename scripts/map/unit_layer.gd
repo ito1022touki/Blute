@@ -368,7 +368,7 @@ func _draw_civ() -> void:
 				near.append(e)
 			else:
 				far.append(e)
-		spots = near + _group(far, zoom)
+		spots = near + _group(far, zoom, 2.2)   # a province or two apart: one army
 	_spread(spots, zoom)
 	spots.sort_custom(func(a, b): return (a[2] as Vector2).y < (b[2] as Vector2).y)
 	for e in spots:
@@ -392,10 +392,10 @@ func _draw_civ() -> void:
 ## (its best unit) with a count, the way a strategy map shows an army: Italy
 ## with eleven figures was a red smear. The selected unit and units on the
 ## move are never folded in, so orders and marches stay visible.
-func _group(spots: Array, zoom: float) -> Array:
+func _group(spots: Array, zoom: float, reach := 1.0) -> Array:
 	if spots.size() < 2:
 		return spots
-	var r := GROUP_PX / zoom
+	var r := GROUP_PX * reach / zoom
 	var order := range(spots.size())
 	order.sort_custom(func(a, b):
 		var ua: Dictionary = spots[a][0]
@@ -446,14 +446,18 @@ func _group(spots: Array, zoom: float) -> Array:
 func _count_badge(at: Vector2, count: int, zoom: float) -> void:
 	var off := Vector2(8.0, -9.0) if zoom < CHIP_ZOOM else Vector2(clampf(24.0 * zoom, 30.0, 60.0) * 0.36, -clampf(24.0 * zoom, 30.0, 60.0) * 0.62)
 	var c := at + off / zoom
-	var rr := 8.0 / zoom
-	draw_circle(c + Vector2(0.6, 0.9) / zoom, rr, Color(0, 0, 0, 0.45))
-	draw_circle(c, rr, UiTheme.GILT)
-	draw_circle(c, rr * 0.8, UiTheme.WALNUT)
-	var fs := maxi(int(round(11.0 / zoom)), 4)
+	# drawn at screen size, so the number is crisp at any zoom (a 7-unit font
+	# scaled up read as a smudge)
+	draw_set_transform(c, 0.0, Vector2.ONE / zoom)
+	var rr := 10.0
+	draw_circle(Vector2(0.8, 1.2), rr, Color(0, 0, 0, 0.5))
+	draw_circle(Vector2.ZERO, rr, UiTheme.GILT)
+	draw_circle(Vector2.ZERO, rr - 1.8, UiTheme.WALNUT)
+	var fs := 13
 	var txt := str(count)
 	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	draw_string(font, c + Vector2(-tw * 0.5, fs * 0.36), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiTheme.IVORY)
+	draw_string(font, Vector2(-tw * 0.5, fs * 0.36), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiTheme.IVORY)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Small provinces (Greece, the Levant) put tokens on top of each other.
