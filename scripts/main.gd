@@ -75,6 +75,7 @@ func _ready() -> void:
 	sim.civil_war_started.connect(_on_civil_war)
 	_set_mode(MapView.Mode.POLITICAL)
 	ui.show_menu(FileAccess.file_exists(QUICKSAVE))
+	_menu_view()
 	Sfx.music("peace")
 	print("Blüte: %d provinces, map %dx%d, loaded in %d ms" % [
 		map_data.province_count(), map_data.width, map_data.height, Time.get_ticks_msec() - t0])
@@ -135,6 +136,7 @@ func _to_menu() -> void:
 	ui.autoplay = false
 	unit_layer.selected_ids.clear()
 	ui.show_menu(FileAccess.file_exists(QUICKSAVE))
+	_menu_view()
 
 
 func _switch_player(nid: int) -> void:
@@ -386,9 +388,29 @@ func _center_on(pid: int) -> void:
 	camera.clamp_view()
 
 
+## The title page looks down on the Mediterranean and drifts slowly round it.
+const MENU_CENTER := Vector2(4650, 1080)
+var _menu_t := 0.0
+
+
+func _menu_view() -> void:
+	_menu_t = 0.0
+	camera.zoom = Vector2.ONE * camera.min_zoom() * 2.4
+	camera.position = MENU_CENTER
+	camera.clamp_view()
+
+
 func _process(delta: float) -> void:
 	if map_data.id_image == null:
 		return
+	var on_title: bool = not in_game and not picking and ui._menu != null and is_instance_valid(ui._menu)
+	if city_layer.visible == on_title:
+		city_layer.visible = not on_title     # a clean atlas behind the title page
+		unit_layer.visible = not on_title
+	if on_title and not _bench_active:
+		_menu_t += delta
+		camera.position = MENU_CENTER + Vector2(cos(_menu_t * 0.04) * 320.0 - 320.0, sin(_menu_t * 0.04) * 110.0)
+		camera.clamp_view()
 	map_view.set_hovered(map_view.province_at_world(get_global_mouse_position()))
 	if in_game and ui.autoplay and not ui.has_dialog():
 		_auto_timer += delta

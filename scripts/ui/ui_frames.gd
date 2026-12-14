@@ -267,3 +267,16 @@ static func medal(kind: String, px: int) -> Texture2D:
 	var t := ImageTexture.create_from_image(base)
 	_cache[key] = t
 	return t
+
+
+## The game's seal: a five-petalled blossom (Blüte) in crimson and brass, for the
+## title page.
+static func blossom(px: int) -> Texture2D:
+	var svg := """<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="-60 -60 120 120"><defs>%s
+<radialGradient id="pe" cx="50%%" cy="85%%" r="80%%"><stop offset="0" stop-color="#5e1210"/><stop offset=".55" stop-color="#9c1f1f"/><stop offset="1" stop-color="#c8443a"/></radialGradient></defs>
+<circle r="57" fill="none" stroke="#6a4a20" stroke-width="2.5"/>
+<circle r="53" fill="none" stroke="#c29550" stroke-width="1.2" stroke-dasharray="2 4"/>
+<g><path d="M0 0 C-14 -10 -16 -34 0 -44 C16 -34 14 -10 0 0 Z" transform="rotate(0)" fill="url(#pe)" stroke="#f2d68e" stroke-width="2"/><path d="M0 0 C-14 -10 -16 -34 0 -44 C16 -34 14 -10 0 0 Z" transform="rotate(72)" fill="url(#pe)" stroke="#f2d68e" stroke-width="2"/><path d="M0 0 C-14 -10 -16 -34 0 -44 C16 -34 14 -10 0 0 Z" transform="rotate(144)" fill="url(#pe)" stroke="#f2d68e" stroke-width="2"/><path d="M0 0 C-14 -10 -16 -34 0 -44 C16 -34 14 -10 0 0 Z" transform="rotate(216)" fill="url(#pe)" stroke="#f2d68e" stroke-width="2"/><path d="M0 0 C-14 -10 -16 -34 0 -44 C16 -34 14 -10 0 0 Z" transform="rotate(288)" fill="url(#pe)" stroke="#f2d68e" stroke-width="2"/><path d="M0 -6 L0 -30" transform="rotate(0)" stroke="#5e1210" stroke-width="1.4" opacity=".7"/><path d="M0 -6 L0 -30" transform="rotate(72)" stroke="#5e1210" stroke-width="1.4" opacity=".7"/><path d="M0 -6 L0 -30" transform="rotate(144)" stroke="#5e1210" stroke-width="1.4" opacity=".7"/><path d="M0 -6 L0 -30" transform="rotate(216)" stroke="#5e1210" stroke-width="1.4" opacity=".7"/><path d="M0 -6 L0 -30" transform="rotate(288)" stroke="#5e1210" stroke-width="1.4" opacity=".7"/></g>
+<circle r="11" fill="url(#b)" stroke="#3a2410" stroke-width="1.5"/>
+<circle r="4" fill="#6a4a20"/></svg>""" % _grad()
+	return _tex("blossom|%d" % px, svg, float(px) / 120.0)

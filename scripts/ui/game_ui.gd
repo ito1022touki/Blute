@@ -173,27 +173,64 @@ func show_menu(has_quicksave: bool) -> void:
 	_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(_menu)
 	root.move_child(_menu, 0)
-	var shade := ColorRect.new()
-	shade.color = Color(UiTheme.WALNUT, 0.55)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_menu.add_child(shade)
+	# the old world drifts by under a dark vignette, as if seen by lamplight
+	var vig := TextureRect.new()
+	var g := Gradient.new()
+	g.set_color(0, Color("140d07", 0.0))
+	g.set_color(1, Color("140d07", 0.9))
+	g.set_offset(0, 0.25)
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.05, 1.05)
+	gt.width = 256
+	gt.height = 256
+	vig.texture = gt
+	vig.stretch_mode = TextureRect.STRETCH_SCALE
+	vig.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vig.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu.add_child(vig)
+	var sepia := ColorRect.new()
+	sepia.color = Color(0.35, 0.22, 0.08, 0.18)
+	sepia.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sepia.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu.add_child(sepia)
 
-	var card := UiTheme.placard()
-	card.custom_minimum_size = Vector2(520, 0)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiFrames.scroll())
+	card.custom_minimum_size = Vector2(500, 0)
 	_place(card, Control.PRESET_CENTER, 0, 0, 0, 0)
 	card.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	card.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_menu.add_child(card)
-	var v := _vbox(10)
+	var v := _vbox(8)
 	card.add_child(v)
-	var title := UiTheme.label("Blüte", "Title")
+	var seal := TextureRect.new()
+	seal.texture = UiFrames.blossom(104)
+	seal.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	seal.custom_minimum_size = Vector2(0, 104)
+	seal.pivot_offset = Vector2(250, 52)
+	v.add_child(seal)
+	var title := Label.new()
+	title.text = "Blüte"
+	if UiTheme.display != null:
+		title.add_theme_font_override("font", UiTheme.display)
+	title.add_theme_font_size_override("font_size", 72)
+	title.add_theme_color_override("font_color", UiFrames.INK)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 64)
 	v.add_child(title)
-	var sub := UiTheme.label("블뤼테. 역사가 갈라지는 자리에서 나라를 이끕니다.", "Lead", true)
+	var sub := Label.new()
+	sub.text = "블뤼테. 역사가 갈라지는 자리에서 나라를 이끕니다."
+	sub.add_theme_font_size_override("font_size", 17)
+	sub.add_theme_color_override("font_color", UiFrames.INK_SOFT)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
-	v.add_child(HSeparator.new())
+	var rule := ColorRect.new()
+	rule.color = Color(UiFrames.INK, 0.35)
+	rule.custom_minimum_size = Vector2(0, 1)
+	v.add_child(rule)
 	_menu_entry(v, "고대에서 시작", "기원전 200년, 65개 나라. 군대를 직접 움직이고 땅을 개척합니다.",
 		func(): start_requested.emit("res://data/scenarios/ancient.json"), "PrimaryButton")
 	# the modern start stays in the code but is off the menu: this build is about antiquity
@@ -201,9 +238,12 @@ func show_menu(has_quicksave: bool) -> void:
 	lb.disabled = not has_quicksave
 	if not has_quicksave:
 		lb.tooltip_text = "아직 저장한 게임이 없습니다"
-	var foot := UiTheme.label("시험판: 고대 한 시대에 집중했습니다. 기원전 200년에 시작합니다.", "Caption", true)
-	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(foot)
+	# the one moment of motion: the seal turns once into place as the page opens
+	seal.rotation = -0.6
+	seal.modulate.a = 0.0
+	var tw := seal.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(seal, "rotation", 0.0, 0.9)
+	tw.tween_property(seal, "modulate:a", 1.0, 0.6)
 
 
 func _menu_entry(parent: Control, text: String, caption: String, cb: Callable, variation := "") -> Button:
@@ -213,6 +253,7 @@ func _menu_entry(parent: Control, text: String, caption: String, cb: Callable, v
 	parent.add_child(b)
 	var c := UiTheme.label(caption, "Caption", true)
 	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	c.add_theme_color_override("font_color", UiFrames.INK_SOFT)
 	parent.add_child(c)
 	return b
 
@@ -796,16 +837,31 @@ func open_drawer(title: String) -> void:
 	else:
 		_tab_index = idx
 		_tabs.current_tab = idx
-		_nation_panel.visible = true
+		if not _nation_panel.visible:
+			_nation_panel.visible = true
+			_drawer_in(_nation_panel)
 	_sync_drawers()
 	_fit_ledger.call_deferred()
 	_fit_province.call_deferred()
+
+
+## The ledger opens like a drawer pulled out from the left column: a short
+## slide and fade, so the eye sees where it came from.
+func _drawer_in(p: Control) -> void:
+	p.pivot_offset = Vector2(0, 0)
+	p.modulate.a = 0.0
+	p.scale = Vector2(0.96, 1.0)
+	var tw := p.create_tween().set_parallel(true).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	tw.tween_property(p, "modulate:a", 1.0, 0.16)
+	tw.tween_property(p, "scale", Vector2.ONE, 0.2)
 
 
 func toggle_ledger() -> void:
 	if _nation_panel == null or not is_instance_valid(_nation_panel):
 		return
 	_nation_panel.visible = not _nation_panel.visible
+	if _nation_panel.visible:
+		_drawer_in(_nation_panel)
 	_sync_drawers()
 	_fit_ledger.call_deferred()
 	_fit_province.call_deferred()

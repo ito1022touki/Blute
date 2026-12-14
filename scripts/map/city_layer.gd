@@ -33,11 +33,21 @@ func setup(s: Simulation, l: NationLabels = null, data: MapData = null) -> void:
 	queue_redraw()
 
 
-func _process(_d: float) -> void:
+var _wind := 0.0
+var _wind_acc := 0.0
+
+
+func _process(d: float) -> void:
 	var t := get_viewport().get_canvas_transform()
 	var key := Vector3(t.get_scale().x, t.origin.x, t.origin.y)
+	_wind += d
+	_wind_acc += d
 	if key != get_meta("k", Vector3.ZERO):
 		set_meta("k", key)
+		queue_redraw()
+	elif _wind_acc >= 1.0 / 15.0 and t.get_scale().x >= SHOW_GREAT:
+		# pennants stir in the wind; fifteen frames a second is enough for cloth
+		_wind_acc = 0.0
 		queue_redraw()
 
 
@@ -226,7 +236,19 @@ func _banner(pl: Array, z: float) -> void:
 		draw_line(top, foot, Color(0.12, 0.08, 0.05), 1.6, true)
 		var fw := isz * 0.30
 		var fh := isz * 0.20
-		var flag := PackedVector2Array([top, top + Vector2(fw, fh * 0.15), top + Vector2(fw * 0.82, fh * 0.55), top + Vector2(fw, fh), top + Vector2(0, fh)])
+		# a swallow-tailed pennant whose cloth ripples more toward the fly
+		var ph := float(pid % 97) * 0.7
+		var upper := PackedVector2Array()
+		var lower := PackedVector2Array()
+		for k in 5:
+			var u := float(k) / 4.0
+			var wave := sin(_wind * 3.2 + ph - u * 4.0) * fh * 0.16 * u
+			upper.append(top + Vector2(fw * u, fh * 0.15 * u + wave))
+			lower.append(top + Vector2(fw * u, fh - fh * 0.0 * u + wave))
+		var flag := PackedVector2Array(upper)
+		flag.append(top + Vector2(fw * 0.8, fh * 0.55 + sin(_wind * 3.2 + ph - 3.2) * fh * 0.13))
+		for k in range(4, -1, -1):
+			flag.append(lower[k])
 		draw_colored_polygon(flag, col)
 		var hem := flag.duplicate()
 		hem.append(flag[0])
