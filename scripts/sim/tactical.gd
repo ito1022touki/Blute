@@ -647,9 +647,15 @@ func step() -> void:
 		var calm := ["양쪽 전열이 거리를 재며 천천히 다가섭니다.", "먼지 속에서 두 군대가 서로를 살핍니다.",
 			"북소리만 울릴 뿐, 아직 누구도 먼저 나서지 않습니다.", "양쪽 장교들이 대열을 다듬으며 때를 기다립니다."]
 		var grind := ["맞붙은 전열이 숨을 고르며 밀고 밀립니다.", "지친 병사들이 방패를 맞댄 채 버팁니다.",
-			"쓰러진 자리를 뒷줄이 메우며 싸움이 이어집니다."]
+			"쓰러진 자리를 뒷줄이 메우며 싸움이 이어집니다.", "창끝이 엉키고, 한 걸음씩 땅을 주고받습니다.",
+			"고함과 쇠 부딪는 소리가 들판을 덮습니다.", "백부장들이 무너지려는 줄을 다시 세웁니다."]
 		var pool: Array = calm if close.min() > 0 else grind
-		_log(round_no, _pick("calm" if close.min() > 0 else "grind", pool), "")
+		var text := _pick("calm" if close.min() > 0 else "grind", pool)
+		if close.min() == 0 and (la >= 1.0 or ld >= 1.0):
+			var na := mil.sim.nation(a_nid)
+			var nd := mil.sim.nation(d_nid)
+			text = text.trim_suffix(".") + " (%s −%d, %s −%d)" % [na.name if na else "공격", int(la), nd.name if nd else "방어", int(ld)]
+		_log(round_no, text, "")
 	_check_end()
 
 
