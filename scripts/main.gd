@@ -6,7 +6,7 @@ extends Node2D
 ##   --benchmark                      camera fly-through, prints FPS, quits
 ##   --screenshot=out.png             saves one frame and quits, with optional
 ##     --screen=menu|pick|game  --scen=ancient|modern  --nation=TAG  --turns=N
-##     --mode=N  --view=x,y,zoom  --select=pid  --tab=N  --focus=TAG  --dialog=event|era|battle|wargoal|chronicle  --war=TAG
+##     --mode=N  --view=x,y,zoom  --select=pid  --tab=N  --focus=TAG  --dialog=event|era|battle|wargoal|chronicle  --war=TAG  --hover=pid
 
 const PROVINCES_JSON := "res://data/map/provinces.json"
 const PROVINCE_IDS := "res://data/map/province_ids.png"
@@ -21,6 +21,7 @@ const AUTOPLAY_DELAY := 0.6
 @onready var labels: NationLabels = $NationLabels
 @onready var city_layer: CityLayer = $CityLayer
 @onready var camera: MapCamera = $MapCamera
+var _shot_hover := 0  # screenshots only: keep the hover card on this province
 @onready var ui: GameUI = $GameUI
 
 var map_data := MapData.new()
@@ -518,6 +519,15 @@ func _process(delta: float) -> void:
 		camera.position = MENU_CENTER + Vector2(cos(_menu_t * 0.04) * 320.0 - 320.0, sin(_menu_t * 0.04) * 110.0)
 		camera.clamp_view()
 	map_view.set_hovered(map_view.province_at_world(get_global_mouse_position()))
+	if in_game or picking:
+		# over a panel the card stays away; over the map it follows the cursor
+		if _shot_hover > 0:
+			var sp: Vector2 = get_viewport().get_canvas_transform() * Vector2(map_data.get_province(_shot_hover)["center"])
+			map_view.set_hovered(_shot_hover)
+			ui.hover_province(_shot_hover, delta, sp)
+		else:
+			var over_ui := get_viewport().gui_get_hovered_control() != null
+			ui.hover_province(0 if over_ui else map_view.hovered_id, delta)
 	if in_game and ui.autoplay and not ui.has_dialog():
 		_auto_timer += delta
 		var wait := AUTOPLAY_DELAY if sim.player == 0 else (1.0 if ui.auto_fast else 2.4)
@@ -570,6 +580,9 @@ func _save_screenshot(path: String) -> void:
 							best = up
 					spid = best
 				_click(spid)
+			if opts.has("hover"):
+				var hv := String(opts["hover"])
+				_shot_hover = int(hv) if hv.is_valid_int() else (sim.player_nation().capital if sim.player_nation() else 0)
 			if opts.has("focus"):
 				var fn := sim.nation_by_tag(String(opts["focus"]))
 				if fn != null:

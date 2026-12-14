@@ -86,6 +86,69 @@ func _ready() -> void:
 	root.add_child(_dialog_layer)
 
 
+var _hover_tip: PanelContainer
+var _hover_pid := 0
+var _hover_t := 0.0
+
+
+## Resting the mouse on a province for a moment shows its name and owner by the
+## cursor, as in other map games, so the map can be learned without clicking.
+## pid 0 (sea, or the mouse over a panel) hides it.
+func hover_province(pid: int, delta: float, at_screen := Vector2(-1, -1)) -> void:
+	if pid != _hover_pid:
+		_hover_pid = pid
+		_hover_t = 0.0
+		if _hover_tip != null and is_instance_valid(_hover_tip):
+			_hover_tip.visible = false
+		return
+	if pid <= 0 or sim == null or has_dialog():
+		if _hover_tip != null and is_instance_valid(_hover_tip):
+			_hover_tip.visible = false
+		return
+	_hover_t += delta
+	if _hover_t < 0.45:
+		return
+	if _hover_tip == null or not is_instance_valid(_hover_tip):
+		_hover_tip = PanelContainer.new()
+		_hover_tip.add_theme_stylebox_override("panel", UiFrames.panel(false, false, 0.94))
+		_hover_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(_hover_tip)
+	if not _hover_tip.visible or _hover_tip.get_meta("pid", 0) != pid:
+		_clear(_hover_tip)
+		_hover_tip.set_meta("pid", pid)
+		var v := _vbox(0)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hover_tip.add_child(v)
+		var owner := sim.nation(sim.nations.owner_of[pid])
+		var ctrl := sim.nation(sim.controller[pid])
+		var head := _hbox(6)
+		if owner != null:
+			var a := TextureRect.new()
+			a.texture = UiIcons.arms(owner.tag, owner.color, 20)
+			a.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+			a.custom_minimum_size = Vector2(20, 20)
+			head.add_child(a)
+		var nm := UiTheme.label(sim.place_name(pid))
+		nm.add_theme_font_override("font", UiTheme.bold)
+		nm.add_theme_color_override("font_color", UiTheme.IVORY)
+		head.add_child(nm)
+		v.add_child(head)
+		var terrain: Dictionary = sim.map.terrain_of(pid)
+		v.add_child(UiTheme.label("%s, %s" % [owner.name if owner else "주인 없는 땅", terrain.get("name", "")], "Caption"))
+		if ctrl != null and owner != null and ctrl.id != owner.id:
+			var oc := UiTheme.label("%s 점령 중" % ctrl.name, "Caption")
+			oc.add_theme_color_override("font_color", UiTheme.BAD)
+			v.add_child(oc)
+		_hover_tip.reset_size()
+	_hover_tip.visible = true
+	var vp := root.get_viewport_rect().size
+	var at := (at_screen if at_screen.x >= 0 else root.get_local_mouse_position()) + Vector2(18, 20)
+	var sz := _hover_tip.get_combined_minimum_size()
+	at.x = minf(at.x, vp.x - sz.x - 6)
+	at.y = minf(at.y, vp.y - sz.y - 6)
+	_hover_tip.position = at
+
+
 func bind(s: Simulation) -> void:
 	sim = s
 	sim.notified.connect(_on_notified)
