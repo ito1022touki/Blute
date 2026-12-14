@@ -1,0 +1,34 @@
+{
+  "_comment": "Research costs are in research points. stats apply to the whole nation once researched.",
+  "list": [
+    {"id": "bronze",       "name": "청동 가공",   "era": "ancient", "cost": 60,  "requires": [], "desc": "전차를 만들 수 있습니다.", "stats": {"combat": 0.05}},
+    {"id": "agriculture",  "name": "농경 개량",   "era": "ancient", "cost": 60,  "requires": [], "desc": "농장을 지을 수 있습니다.", "stats": {"food": 0.10}},
+    {"id": "writing",      "name": "문자",        "era": "ancient", "cost": 70,  "requires": [], "desc": "도서관을 지을 수 있습니다.", "stats": {"research": 0.05}},
+    {"id": "masonry",      "name": "석조 건축",   "era": "ancient", "cost": 70,  "requires": [], "desc": "성벽을 지을 수 있습니다.", "stats": {}},
+    {"id": "horseback",    "name": "기마술",      "era": "ancient", "cost": 80,  "requires": [], "desc": "기병을 만들 수 있습니다.", "stats": {}},
+    {"id": "currency",     "name": "화폐",        "era": "ancient", "cost": 100, "requires": ["writing"], "desc": "시장을 지을 수 있습니다.", "stats": {"tax": 0.05}},
+    {"id": "iron",         "name": "철기",        "era": "ancient", "cost": 120, "requires": ["bronze"], "desc": "검병을 만들 수 있습니다.", "stats": {"combat": 0.10}},
+    {"id": "sailing",      "name": "항해술",      "era": "ancient", "cost": 100, "requires": [], "desc": "항구를 짓고 바다 건너로 군대를 보낼 수 있습니다.", "stats": {}},
+    {"id": "mathematics",  "name": "수학",        "era": "ancient", "cost": 130, "requires": ["writing"], "desc": "", "stats": {"research": 0.05, "production": 0.05}},
+    {"id": "law",          "name": "법전",        "era": "ancient", "cost": 130, "requires": ["writing"], "desc": "", "stats": {"stability": 3}},
+    {"id": "philosophy",   "name": "철학",        "era": "ancient", "cost": 150, "requires": ["writing"], "desc": "", "stats": {"research": 0.10}},
+    {"id": "roads",        "name": "도로 건설",   "era": "ancient", "cost": 150, "requires": ["masonry"], "desc": "도로를 놓을 수 있습니다.", "stats": {}},
+    {"id": "astronomy",    "name": "천문학",      "era": "ancient", "cost": 180, "requires": ["mathematics"], "desc": "", "stats": {"research": 0.05, "food": 0.05}},
+    {"id": "theology",     "name": "신학",        "era": "ancient", "cost": 180, "requires": ["philosophy"], "desc": "신정을 세울 수 있습니다.", "stats": {"stability": 2}},
+    {"id": "political_theory", "name": "정치 이론", "era": "ancient", "cost": 200, "requires": ["philosophy", "law"], "desc": "공화정을 세울 수 있습니다.", "stats": {}},
+    {"id": "siegecraft",   "name": "공성술",      "era": "ancient", "cost": 200, "requires": ["mathematics", "iron"], "desc": "공성병기를 만들 수 있습니다.", "stats": {}},
+    {"id": "engineering",  "name": "공학",        "era": "ancient", "cost": 230, "requires": ["roads", "mathematics"], "desc": "수도교를 지을 수 있습니다.", "stats": {"production": 0.10}},
+    {"id": "medicine",     "name": "의학",        "era": "ancient", "cost": 230, "requires": ["philosophy"], "desc": "", "stats": {"growth": 0.25}},
+    {"id": "bureaucracy",  "name": "관료제",      "era": "ancient", "cost": 260, "requires": ["law", "currency"], "desc": "", "stats": {"tax": 0.10, "stability": 3}},
+    {"id": "logistics",    "name": "병참",        "era": "ancient", "cost": 260, "requires": ["roads", "iron"], "desc": "", "stats": {"upkeep": -0.20, "combat": 0.05}},
+
+    {"id": "industry",       "name": "산업화",     "era": "modern", "cost": 120, "requires": [], "desc": "공장을 지을 수 있습니다.", "stats": {"production": 0.10}},
+    {"id": "mass_education", "name": "대중 교육",  "era": "modern", "cost": 120, "requires": [], "desc": "대학을 지을 수 있습니다.", "stats": {"research": 0.10}},
+    {"id": "fortification",  "name": "요새 공학",  "era": "modern", "cost": 140, "requires": ["industry"], "desc": "요새선을 지을 수 있습니다.", "stats": {}},
+    {"id": "motorization",   "name": "차량화",     "era": "modern", "cost": 180, "requires": ["industry"], "desc": "", "stats": {"combat": 0.10}},
+    {"id": "radio",          "name": "무선 통신",  "era": "modern", "cost": 160, "requires": ["mass_education"], "desc": "", "stats": {"combat": 0.05, "stability": 2}},
+    {"id": "armor",          "name": "기갑",       "era": "modern", "cost": 260, "requires": ["motorization"], "desc": "", "stats": {"combat": 0.20}},
+    {"id": "air_power",      "name": "항공력",     "era": "modern", "cost": 280, "requires": ["motorization", "radio"], "desc": "", "stats": {"combat": 0.15}},
+    {"id": "computing",      "name": "전산",       "era": "modern", "cost": 300, "requires": ["radio", "mass_education"], "desc": "", "stats": {"research": 0.20, "production": 0.05}}
+  ]
+}

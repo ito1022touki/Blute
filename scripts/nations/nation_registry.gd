@@ -16,8 +16,81 @@ class Nation:
 	var color := Color.GRAY
 	var province_count := 0
 
+	# --- simulation state (stage 2+) ---
+	var name_en := ""
+	var culture := "generic"
+	var gov := ""                  ## ruling ideology key
+	var previous_gov := ""
+	var support := {}              ## ideology key -> percent (sums to 100)
+	var capital := 0
+	var stability := 55.0
+	var discontent := 20.0         ## military discontent
+	var war_exhaustion := 0.0
+	var gold := 50.0
+	var production := 0.0
+	var manpower := 20.0
+	var divisions := 0.0           ## modern armies (front mode)
+	var techs := {}                ## tech id -> true
+	var research_tech := ""
+	var research_progress := 0.0
+	var route_set := ""
+	var route_node := ""
+	var route_progress := 0
+	var route_done: Array = []
+	var derail_count := 0
+	var derail_cooldown := 0
+	var big_event_cooldown := 0
+	var response_cooldown := 0
+	var modifiers: Array = []      ## {id, name, turns (0 = permanent), stats}
+	var claims := {}               ## nation id -> true
+	var junta := false
+	var exiled := false
+	var parent := 0                ## nation this one split from
+	var founded_turn := 0
+	var cores_count := 0
+	var stance := "balanced"       ## fronts: offensive / balanced / defensive
+	var focus_target := 0          ## fronts: nation to push against
+	var last := {}                 ## last turn's income figures for the UI
+	var history: Array = []        ## short log of big events
+
 	func is_alive() -> bool:
 		return province_count > 0
+
+	const SAVE_FIELDS := ["id", "tag", "name", "name_en", "province_count", "culture", "gov", "previous_gov",
+		"support", "capital", "stability", "discontent", "war_exhaustion", "gold", "production", "manpower",
+		"divisions", "techs", "research_tech", "research_progress", "route_set", "route_node", "route_progress",
+		"route_done", "derail_count", "derail_cooldown", "big_event_cooldown", "response_cooldown", "modifiers",
+		"claims", "junta", "exiled", "parent", "founded_turn", "stance", "focus_target", "last", "history"]
+
+	func to_dict() -> Dictionary:
+		var d := {"color": color.to_html(false)}
+		for f in SAVE_FIELDS:
+			d[f] = get(f)
+		return d
+
+	func load_dict(d: Dictionary) -> void:
+		for f in SAVE_FIELDS:
+			if d.has(f):
+				var v = d[f]
+				var cur = get(f)
+				if typeof(cur) == TYPE_INT:
+					v = int(v)
+				elif typeof(cur) == TYPE_FLOAT:
+					v = float(v)
+				set(f, v)
+		color = Color.html(d.get("color", "888888"))
+		# JSON turns int keys into strings
+		var c := {}
+		for k in claims:
+			c[int(k)] = true
+		claims = c
+		for k in last:
+			if typeof(last[k]) == TYPE_FLOAT and k == "battles":
+				last[k] = int(last[k])
+		for m in modifiers:
+			m["turns"] = int(m.get("turns", 0))
+		for h in history:
+			h["turn"] = int(h["turn"])
 
 
 ## nation id -> Nation. Ids are never reused, so saved references stay valid.
@@ -112,3 +185,21 @@ func load_scenario(path: String) -> Error:
 				ids.append(int(pid))
 		transfer(ids, nid)
 	return OK
+
+
+func to_dict() -> Dictionary:
+	var list := []
+	for n in nations.values():
+		list.append(n.to_dict())
+	return {"next_id": _next_id, "nations": list, "owner_of": Array(owner_of)}
+
+
+func load_dict(d: Dictionary) -> void:
+	nations.clear()
+	for nd in d["nations"]:
+		var n := Nation.new()
+		n.load_dict(nd)
+		nations[n.id] = n
+	_next_id = int(d["next_id"])
+	owner_of = PackedInt32Array(d["owner_of"])
+	ownership_changed.emit(PackedInt32Array(range(owner_of.size())))

@@ -1,0 +1,530 @@
+class_name Diplomacy
+extends RefCounted
+## Relations, alliances, claims, wars and peace.
+## A war is {id, attackers, defenders, start, battle: {"a": score, "d": score}}.
+## attackers[0] and defenders[0] lead their sides and are the only ones who negotiate.
+
+const MAX_ALLIANCES := 3
+
+var sim: Simulation
+
+
+func _init(s: Simulation) -> void:
+	sim = s
+
+
+# ------------------------------------------------------------------ relations
+
+func init_relations() -> void:
+	sim.relations.clear()
+	for n in sim.alive_nations():
+		for o in sim.neighbor_nations(n.id):
+			if o < n.id:
+				continue
+			var m := sim.nation(o)
+			sim.relations[sim.pair_key(n.id, o)] = base_relation(n, m) + sim.rng.randf_range(-15.0, 15.0)
+
+
+func base_relation(a: NationRegistry.Nation, b: NationRegistry.Nation) -> float:
+	var r := -10.0
+	if a.culture == b.culture:
+		r += 15.0
+	if a.gov == b.gov:
+		r += 10.0
+	elif sim.rules.is_elective(a.gov) != sim.rules.is_elective(b.gov):
+		r -= 5.0
+	if a.claims.has(b.id) or b.claims.has(a.id):
+		r -= 25.0
+	return r
+
+
+func relation(a: int, b: int) -> float:
+	return float(sim.relations.get(sim.pair_key(a, b), 0.0))
+
+
+func change_relation(a: int, b: int, amount: float) -> void:
+	if a == b:
+		return
+	var k := sim.pair_key(a, b)
+	sim.relations[k] = clampf(float(sim.relations.get(k, 0.0)) + amount, -100.0, 100.0)
+
+
+func allied(a: int, b: int) -> bool:
+	return a != 0 and b != 0 and sim.alliances.has(sim.pair_key(a, b))
+
+
+func allies_of(nid: int) -> Array:
+	var out := []
+	for k in sim.alliances:
+		var parts: PackedStringArray = k.split(":")
+		var a := int(parts[0])
+		var b := int(parts[1])
+		if a == nid:
+			out.append(b)
+		elif b == nid:
+			out.append(a)
+	return out
+
+
+func make_alliance(a: int, b: int) -> void:
+	if a == b or at_war_with(a, b):
+		return
+	sim.alliances[sim.pair_key(a, b)] = true
+	change_relation(a, b, 10.0)
+	var na := sim.nation(a)
+	var nb := sim.nation(b)
+	sim.notify("%s %s 동맹을 맺었습니다" % [Simulation.jo(na.name, "와"), Simulation.jo(nb.name, "가")], "diplomacy", [a, b])
+
+
+func break_alliance(a: int, b: int) -> void:
+	if sim.alliances.erase(sim.pair_key(a, b)):
+		change_relation(a, b, -25.0)
+		sim.notify("%s %s의 동맹이 깨졌습니다" % [Simulation.jo(sim.nation(a).name, "와"), sim.nation(b).name], "diplomacy", [a, b])
+
+
+## Would `b` accept an alliance with `a`? Empty string = yes, otherwise the reason.
+func alliance_refusal(a: int, b: int) -> String:
+	if allied(a, b):
+		return "이미 동맹입니다"
+	if at_war_with(a, b):
+		return "전쟁 중입니다"
+	if allies_of(b).size() >= MAX_ALLIANCES:
+		return "상대가 동맹을 더 맺지 않습니다"
+	var r := relation(a, b)
+	var na := sim.nation(a)
+	var nb := sim.nation(b)
+	var need := 40.0
+	if na.gov == nb.gov:
+		need -= 15.0
+	if _common_enemy(a, b):
+		need -= 15.0
+	if r < need:
+		return "관계가 %d 이상이어야 합니다 (지금 %d)" % [int(need), int(r)]
+	return ""
+
+
+func _common_enemy(a: int, b: int) -> bool:
+	for x in at_war_with_list(a):
+		if x in at_war_with_list(b):
+			return true
+	var na := sim.neighbor_nations(a, false)
+	for x in sim.neighbor_nations(b, false):
+		if na.has(x) and relation(a, x) < -30 and relation(b, x) < -30:
+			return true
+	return false
+
+
+## Gift to improve relations (player action).
+func improve_relations(a: int, b: int) -> String:
+	var n := sim.nation(a)
+	var cost := 15.0 + n.province_count * 0.3
+	if n.gold < cost:
+		return "금 %d가 필요합니다" % int(cost)
+	n.gold -= cost
+	change_relation(a, b, 15.0)
+	return ""
+
+
+func add_claims(n: NationRegistry.Nation, what: Variant) -> void:
+	var targets := []
+	if typeof(what) == TYPE_STRING and what == "neighbors":
+		targets = sim.neighbor_nations(n.id).keys()
+	elif typeof(what) == TYPE_STRING and what == "siblings":
+		for o in sim.alive_nations():
+			if o.id != n.id and (o.parent == n.id or n.parent == o.id or (n.parent != 0 and o.parent == n.parent) \
+					or (o.culture == n.culture and sim.neighbor_nations(n.id).has(o.id))):
+				targets.append(o.id)
+	elif typeof(what) == TYPE_ARRAY:
+		for tag in what:
+			var o := sim.nation_by_tag(tag)
+			if o != null and o.id != n.id:
+				targets.append(o.id)
+	for t in targets:
+		if not allied(n.id, t):
+			n.claims[t] = true
+			change_relation(n.id, t, -10.0)
+
+
+# ------------------------------------------------------------------ wars
+
+func war_of(a: int, b: int) -> Dictionary:
+	for w in sim.wars:
+		if (a in w["attackers"] and b in w["defenders"]) or (b in w["attackers"] and a in w["defenders"]):
+			return w
+	return {}
+
+
+func at_war_with(a: int, b: int) -> bool:
+	if a == 0 or b == 0 or a == b:
+		return false
+	return not war_of(a, b).is_empty()
+
+
+func at_war_with_list(a: int) -> Array:
+	var out := []
+	for w in sim.wars:
+		if a in w["attackers"]:
+			out.append_array(w["defenders"])
+		elif a in w["defenders"]:
+			out.append_array(w["attackers"])
+	return out
+
+
+func is_at_war(a: int) -> bool:
+	for w in sim.wars:
+		if a in w["attackers"] or a in w["defenders"]:
+			return true
+	return false
+
+
+func wars_of(a: int) -> Array:
+	var out := []
+	for w in sim.wars:
+		if a in w["attackers"] or a in w["defenders"]:
+			out.append(w)
+	return out
+
+
+func truce_left(a: int, b: int) -> int:
+	return maxi(0, int(sim.truces.get(sim.pair_key(a, b), 0)) - sim.turn)
+
+
+## Empty string = can declare, otherwise the reason (Korean, shown in the UI).
+func can_declare(a: int, b: int) -> String:
+	var na := sim.nation(a)
+	var nb := sim.nation(b)
+	if na == null or nb == null or not na.is_alive() or not nb.is_alive() or a == b:
+		return "상대가 없습니다"
+	if at_war_with(a, b):
+		return "이미 전쟁 중입니다"
+	if allied(a, b):
+		return "동맹국입니다"
+	if truce_left(a, b) > 0:
+		return "휴전 중입니다 (%d턴 남음)" % truce_left(a, b)
+	if not sim.neighbor_nations(a).has(b):
+		return "국경이나 바닷길이 닿지 않습니다"
+	return ""
+
+
+func declare_war(a: int, b: int) -> bool:
+	if can_declare(a, b) != "":
+		return false
+	var na := sim.nation(a)
+	var nb := sim.nation(b)
+	if not na.claims.has(b):
+		# War without a claim upsets everybody, at home and abroad.
+		na.stability = maxf(0.0, na.stability - 8.0)
+		for o in sim.neighbor_nations(a):
+			change_relation(a, o, -5.0)
+	var w := {"id": sim.next_war_id, "attackers": [a], "defenders": [b], "start": sim.turn,
+		"battle": {"a": 0.0, "d": 0.0}}
+	sim.next_war_id += 1
+	sim.wars.append(w)
+	change_relation(a, b, -40.0)
+	for ally in allies_of(b):
+		if ally != a and not (ally in w["defenders"]) and not allied(ally, a):
+			w["defenders"].append(ally)
+	for ally in allies_of(a):
+		if ally != b and not (ally in w["attackers"]) and not allied(ally, b) and sim.neighbor_nations(ally).has(b):
+			w["attackers"].append(ally)
+	sim.notify("%s %s에 선전포고했습니다" % [Simulation.jo(na.name, "가"), nb.name], "war", [a, b] + w["attackers"] + w["defenders"])
+	if na.gov != "" and sim.rules.is_elective(na.gov):
+		na.war_exhaustion = minf(100.0, na.war_exhaustion + 5.0)
+	return true
+
+
+func side_of(w: Dictionary, nid: int) -> String:
+	if nid in w["attackers"]:
+		return "a"
+	if nid in w["defenders"]:
+		return "d"
+	return ""
+
+
+func add_battle_score(winner: int, loser: int, amount: float) -> void:
+	var w := war_of(winner, loser)
+	if w.is_empty():
+		return
+	var s := side_of(w, winner)
+	w["battle"][s] = minf(20.0, float(w["battle"][s]) + amount * 0.6)
+
+
+func on_capture(_pid: int, _prev: int, _new: int) -> void:
+	pass  # warscore is computed from the map, nothing to store
+
+
+## Share (0..100) of `side_b`'s land that `side_a` controls, weighted by population, capital counts double.
+func _occupied_pct(side_a: Array, side_b: Array) -> float:
+	var total := 0.0
+	var held := 0.0
+	for nid in side_b:
+		var n := sim.nation(nid)
+		if n == null:
+			continue
+		for pid in sim.provinces_of(nid):
+			var v := 1.0 + sqrt(sim.pop[pid]) * 0.1
+			if pid == n.capital:
+				v *= 3.0
+			total += v
+			if sim.controller[pid] in side_a:
+				held += v
+	return 0.0 if total <= 0.0 else held / total * 100.0
+
+
+## Warscore from the attackers' point of view, -100..100.
+func warscore(w: Dictionary) -> float:
+	var s := _occupied_pct(w["attackers"], w["defenders"]) - _occupied_pct(w["defenders"], w["attackers"])
+	s += float(w["battle"]["a"]) - float(w["battle"]["d"])
+	return clampf(s, -100.0, 100.0)
+
+
+func warscore_for(w: Dictionary, nid: int) -> float:
+	var s := warscore(w)
+	return s if side_of(w, nid) == "a" else -s
+
+
+func best_warscore(nid: int) -> float:
+	var best := -100.0
+	var any := false
+	for w in wars_of(nid):
+		best = maxf(best, warscore_for(w, nid))
+		any = true
+	return best if any else 0.0
+
+
+func leader(w: Dictionary, nid: int) -> int:
+	return int(w["attackers"][0]) if side_of(w, nid) == "a" else int(w["defenders"][0])
+
+
+func enemy_leader(w: Dictionary, nid: int) -> int:
+	return int(w["defenders"][0]) if side_of(w, nid) == "a" else int(w["attackers"][0])
+
+
+## What the side of `nid` would get with "demand" terms: every occupied province
+## it holds, but only up to what the warscore pays for.
+func demand_provinces(w: Dictionary, nid: int) -> Array:
+	var mine: Array = w["attackers"] if side_of(w, nid) == "a" else w["defenders"]
+	var theirs: Array = w["defenders"] if side_of(w, nid) == "a" else w["attackers"]
+	var score := warscore_for(w, nid)
+	var budget := score / 100.0
+	var out := []
+	var enemy_total := 0
+	for e in theirs:
+		enemy_total += sim.provinces_of(e).size()
+	var cap := int(ceil(budget * enemy_total * 1.2))
+	for e in theirs:
+		for pid in sim.provinces_of(e):
+			if sim.controller[pid] in mine and pid != sim.nation(e).capital:
+				out.append(pid)
+	if out.size() > cap:
+		# keep the ones nearest to the taker's own land
+		out.sort_custom(func(x, y): return _border_score(x, mine) > _border_score(y, mine))
+		out.resize(maxi(cap, 0))
+	return out
+
+
+func _border_score(pid: int, mine: Array) -> int:
+	var c := 0
+	for q in sim.neighbors_of(pid):
+		if sim.nations.owner_of[q] in mine:
+			c += 1
+	return c
+
+
+## Would the leader of the other side accept these terms from `proposer`?
+func peace_acceptable(w: Dictionary, proposer: int, terms: String) -> bool:
+	var other := enemy_leader(w, proposer)
+	var s := warscore_for(w, other)   # from the accepting side
+	var on := sim.nation(other)
+	var length := sim.turn - int(w["start"])
+	if terms == "white":
+		return s < 15.0 or (length >= 4 and s < 30.0) or on.war_exhaustion > 60.0
+	if terms == "demand":
+		return s < -20.0 or (s < 0.0 and on.war_exhaustion > 40.0)
+	if terms == "concede":
+		return true
+	return false
+
+
+## Ends the whole war. terms: "white", "demand" (proposer takes), "concede" (proposer gives).
+func make_peace(w: Dictionary, proposer: int, terms: String) -> void:
+	if not (w in sim.wars):
+		return
+	var taker := 0
+	if terms == "demand":
+		taker = proposer
+	elif terms == "concede":
+		taker = enemy_leader(w, proposer)
+	var gained := []
+	if taker != 0:
+		gained = demand_provinces(w, taker)
+		var by_new := {}
+		for pid in gained:
+			var c := sim.controller[pid]
+			if not by_new.has(c):
+				by_new[c] = PackedInt32Array()
+			by_new[c].append(pid)
+		for c in by_new:
+			sim.nations.transfer(by_new[c], c)
+	var paid := 0.0
+	if taker != 0:
+		# Reparations: the loser pays more when the winner took little land.
+		var payer := sim.nation(enemy_leader(w, taker))
+		var share := clampf(warscore_for(w, taker) / 100.0, 0.1, 0.6) * (1.0 if gained.is_empty() else 0.3)
+		paid = maxf(0.0, payer.gold) * share
+		payer.gold -= paid
+		sim.nation(taker).gold += paid
+	_end_war(w)
+	var a := sim.nation(int(w["attackers"][0]))
+	var d := sim.nation(int(w["defenders"][0]))
+	var label := "백지 평화"
+	if taker != 0:
+		label = "%s 지역 %d개" % [Simulation.jo(sim.nation(taker).name, "가"), gained.size()]
+		if paid >= 1.0:
+			label += ", 배상금 %d" % int(paid)
+		label += " 획득"
+	sim.notify("%s %s 강화: %s" % [Simulation.jo(a.name, "와"), d.name, label], "peace", w["attackers"] + w["defenders"])
+	if taker != 0:
+		var loser_side: Array = w["defenders"] if side_of(w, taker) == "a" else w["attackers"]
+		for l in loser_side:
+			var ln := sim.nation(l)
+			if ln != null:
+				ln.stability = maxf(0.0, ln.stability - 6.0)
+				ln.claims[taker] = true
+		var tn := sim.nation(taker)
+		tn.stability = minf(100.0, tn.stability + 5.0)
+		tn.discontent = maxf(0.0, tn.discontent - 8.0)
+		tn.claims.erase(int(loser_side[0]))
+
+
+func _end_war(w: Dictionary) -> void:
+	sim.wars.erase(w)
+	var all: Array = w["attackers"] + w["defenders"]
+	var truce_turns := int(sim.era_rule("truce_turns"))
+	for a in w["attackers"]:
+		for d in w["defenders"]:
+			sim.truces[sim.pair_key(a, d)] = sim.turn + truce_turns
+	# Occupations end: everything goes back to its owner unless another war still holds it.
+	for pid in range(1, sim.controller.size()):
+		var c := sim.controller[pid]
+		var o := sim.nations.owner_of[pid]
+		if c == o:
+			continue
+		if (c in all or o in all) and not at_war_with(c, o):
+			sim.controller[pid] = o
+			sim.siege[pid] = 0
+	# Armies standing where they no longer may go home.
+	for u in sim.units:
+		var nid := int(u["n"])
+		if nid in all and not sim.military.passable(nid, int(u["p"])):
+			var n := sim.nation(nid)
+			if n != null and n.is_alive():
+				u["p"] = n.capital if sim.nations.owner_of[n.capital] == nid else sim.provinces_of(nid)[0]
+				u["path"] = []
+	sim.military.mark_dirty()
+	sim.map_changed.emit()
+
+
+## Separate peace for a side member that is not the leader: it simply leaves the war.
+func leave_war(w: Dictionary, nid: int) -> void:
+	if nid == leader(w, nid):
+		return
+	w["attackers"].erase(nid)
+	w["defenders"].erase(nid)
+	for pid in range(1, sim.controller.size()):
+		if sim.controller[pid] == nid and not at_war_with(nid, sim.nations.owner_of[pid]):
+			sim.controller[pid] = sim.nations.owner_of[pid]
+		elif sim.nations.owner_of[pid] == nid and not at_war_with(nid, sim.controller[pid]):
+			sim.controller[pid] = nid
+
+
+## A nation whose every province is occupied is annexed by its occupiers and goes into exile.
+func _check_capitulation() -> void:
+	for w in sim.wars.duplicate():
+		for nid in (w["attackers"] + w["defenders"]).duplicate():
+			var n := sim.nation(nid)
+			if n == null or not n.is_alive():
+				continue
+			var provs := sim.provinces_of(nid)
+			var free := 0
+			for pid in provs:
+				if sim.controller[pid] == nid:
+					free += 1
+					break
+			if free > 0:
+				continue
+			_capitulate(n)
+
+
+func _capitulate(n: NationRegistry.Nation) -> void:
+	var by_new := {}
+	for pid in sim.provinces_of(n.id):
+		var c := sim.controller[pid]
+		if not by_new.has(c):
+			by_new[c] = PackedInt32Array()
+		by_new[c].append(pid)
+	var takers := []
+	for c in by_new:
+		takers.append(sim.nation(c).name)
+	sim.military.remove_units_of(n.id)
+	for c in by_new:
+		sim.nations.transfer(by_new[c], c)
+	sim.notify("%s 무너졌습니다. 땅은 %s에게 넘어갔습니다" % [Simulation.jo(n.name, "가"), ", ".join(takers)], "world", [n.id] + by_new.keys())
+	for w in sim.wars.duplicate():
+		if n.id in w["attackers"] or n.id in w["defenders"]:
+			if leader(w, n.id) == n.id:
+				_end_war(w)
+			else:
+				leave_war(w, n.id)
+	for k in sim.alliances.keys():
+		if k.begins_with("%d:" % n.id) or k.ends_with(":%d" % n.id):
+			sim.alliances.erase(k)
+	sim.politics.go_into_exile(n)
+
+
+# ------------------------------------------------------------------ turn
+
+func process_turn() -> void:
+	_check_capitulation()
+	var at_war := {}
+	for w in sim.wars:
+		for nid in w["attackers"] + w["defenders"]:
+			at_war[nid] = true
+	for n in sim.alive_nations():
+		if at_war.has(n.id):
+			var mult := 1.0 + sim.stat(n, "war_exhaustion")
+			n.war_exhaustion = minf(100.0, n.war_exhaustion + 1.5 * mult)
+		else:
+			n.war_exhaustion = maxf(0.0, n.war_exhaustion - 4.0)
+	# Relations drift back toward their natural level.
+	for k in sim.relations.keys():
+		var parts: PackedStringArray = k.split(":")
+		var a := sim.nation(int(parts[0]))
+		var b := sim.nation(int(parts[1]))
+		if a == null or b == null or not a.is_alive() or not b.is_alive():
+			sim.relations.erase(k)
+			continue
+		var target := -60.0 if at_war_with(a.id, b.id) else base_relation(a, b)
+		if allied(a.id, b.id):
+			target += 30.0
+		sim.relations[k] = float(sim.relations[k]) + (target - float(sim.relations[k])) * 0.08
+	# Alliances fall apart when relations sour.
+	for k in sim.alliances.keys():
+		var parts2: PackedStringArray = k.split(":")
+		var a2 := int(parts2[0])
+		var b2 := int(parts2[1])
+		var na := sim.nation(a2)
+		var nb := sim.nation(b2)
+		if na == null or nb == null or not na.is_alive() or not nb.is_alive():
+			sim.alliances.erase(k)
+		elif relation(a2, b2) < -10.0:
+			break_alliance(a2, b2)
+	# Wars that nobody fights any more (a leader vanished) end.
+	for w in sim.wars.duplicate():
+		var la := sim.nation(int(w["attackers"][0]))
+		var ld := sim.nation(int(w["defenders"][0]))
+		if la == null or ld == null or not la.is_alive() or not ld.is_alive():
+			_end_war(w)
+	for k in sim.truces.keys():
+		if int(sim.truces[k]) <= sim.turn:
+			sim.truces.erase(k)

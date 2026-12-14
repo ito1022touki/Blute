@@ -1,0 +1,17 @@
+{
+  "_comment": "Era rules. years_per_turn sets the calendar; war_mode 'units' moves armies by hand (Civ style), 'fronts' resolves wars along borders (HOI style).",
+  "ancient": {"name": "고대", "years_per_turn": 10, "war_mode": "units", "growth": 0.03,
+              "ideologies": ["monarchy", "republic", "theocracy", "tribal"],
+              "truce_turns": 3, "election_interval": 2, "big_event_cooldown": 18,
+              "response_cooldown": 2, "derail_cooldown": 6, "next": "modern"},
+  "modern":  {"name": "현대", "years_per_turn": 0.25, "war_mode": "fronts", "growth": 0.003,
+              "ideologies": ["democracy", "communism", "fascism", "authoritarian"],
+              "truce_turns": 12, "election_interval": 16, "big_event_cooldown": 60,
+              "response_cooldown": 4, "derail_cooldown": 12, "start_year": 1936, "next": ""},
+  "transition": {
+    "_comment": "How an ancient save turns into the modern prototype.",
+    "ideology_map": {"monarchy": "authoritarian", "republic": "democracy", "theocracy": "authoritarian", "tribal": "authoritarian"},
+    "population_scale": 9.0,
+    "divisions_per_unit": 1.0
+  }
+}

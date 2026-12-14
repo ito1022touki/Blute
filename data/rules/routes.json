@@ -1,0 +1,1736 @@
+{
+ "_comment": "Route graphs. A node can start when all requires_all and at least one requires_any are done, none of excludes is done or active, and its conditions hold. Nodes marked branch are the points where a nation may derail on purpose.",
+ "sets": {
+  "ROM": {
+   "name": "로마의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "rom_senate",
+     "name": "원로원의 결속",
+     "desc": "원로원과 민회가 한목소리를 낸다.",
+     "turns": 2,
+     "effects": {
+      "stability": 8,
+      "modifier": {
+       "id": "rom_senate",
+       "name": "원로원의 결속",
+       "turns": 0,
+       "stats": {
+        "research": 0.05
+       }
+      }
+     }
+    },
+    {
+     "id": "rom_legions",
+     "name": "군단 정비",
+     "desc": "시민병을 군단으로 묶는다.",
+     "turns": 2,
+     "effects": {
+      "units": 2,
+      "modifier": {
+       "id": "rom_legions",
+       "name": "로마 군단",
+       "turns": 0,
+       "stats": {
+        "combat": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "rom_senate"
+     ]
+    },
+    {
+     "id": "rom_italia",
+     "name": "이탈리아 동맹 체제",
+     "desc": "동맹 도시에 병력 의무를 지운다.",
+     "turns": 2,
+     "effects": {
+      "stability": 5,
+      "modifier": {
+       "id": "rom_italia",
+       "name": "동맹시 병력",
+       "turns": 0,
+       "stats": {
+        "manpower": 0.2
+       }
+      }
+     },
+     "requires_all": [
+      "rom_senate"
+     ]
+    },
+    {
+     "id": "rom_mare",
+     "name": "우리 바다",
+     "desc": "지중해를 로마의 바다로 만든다.",
+     "turns": 3,
+     "effects": {
+      "claims": "neighbors",
+      "modifier": {
+       "id": "rom_mare",
+       "name": "지중해 교역",
+       "turns": 0,
+       "stats": {
+        "tax": 0.1
+       }
+      }
+     },
+     "requires_any": [
+      "rom_legions",
+      "rom_italia"
+     ],
+     "branch": true
+    },
+    {
+     "id": "rom_gracchi",
+     "name": "그라쿠스 개혁",
+     "desc": "토지를 재분배해 평민을 달랜다.",
+     "turns": 2,
+     "effects": {
+      "support": {
+       "republic": 8
+      },
+      "stability": -5,
+      "pop_growth": 0.05
+     },
+     "requires_all": [
+      "rom_italia"
+     ],
+     "excludes": [
+      "rom_optimates"
+     ],
+     "conditions": {
+      "ideology": [
+       "republic"
+      ]
+     }
+    },
+    {
+     "id": "rom_optimates",
+     "name": "벌족파의 우위",
+     "desc": "원로원 귀족이 국정을 쥔다.",
+     "turns": 2,
+     "effects": {
+      "stability": 8,
+      "discontent": 10
+     },
+     "requires_all": [
+      "rom_italia"
+     ],
+     "excludes": [
+      "rom_gracchi"
+     ],
+     "conditions": {
+      "ideology": [
+       "republic"
+      ]
+     },
+     "branch": true
+    },
+    {
+     "id": "rom_dictator",
+     "name": "종신 독재관",
+     "desc": "한 사람에게 비상 권한을 준다. 공화정이 끝날 수 있다.",
+     "turns": 2,
+     "effects": {
+      "set_gov": "monarchy",
+      "stability": -10,
+      "modifier": {
+       "id": "rom_dictator",
+       "name": "독재관의 군대",
+       "turns": 0,
+       "stats": {
+        "combat": 0.1
+       }
+      }
+     },
+     "requires_any": [
+      "rom_optimates",
+      "rom_mare"
+     ],
+     "excludes": [
+      "rom_res_publica"
+     ],
+     "conditions": {
+      "min_support": {
+       "monarchy": 15
+      }
+     },
+     "branch": true,
+     "ai_weight": 0.6
+    },
+    {
+     "id": "rom_principate",
+     "name": "원수정",
+     "desc": "황제가 공화정의 형식을 빌려 다스린다.",
+     "turns": 3,
+     "effects": {
+      "stability": 15,
+      "modifier": {
+       "id": "rom_principate",
+       "name": "원수정",
+       "turns": 0,
+       "stats": {
+        "tax": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "rom_dictator"
+     ],
+     "conditions": {
+      "ideology": [
+       "monarchy"
+      ]
+     }
+    },
+    {
+     "id": "rom_res_publica",
+     "name": "공화정의 수호",
+     "desc": "독재를 막고 공화정을 지킨다.",
+     "turns": 3,
+     "effects": {
+      "stability": 10,
+      "support": {
+       "republic": 10
+      },
+      "modifier": {
+       "id": "rom_res_publica",
+       "name": "공화정의 전통",
+       "turns": 0,
+       "stats": {
+        "research": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "rom_gracchi"
+     ],
+     "excludes": [
+      "rom_dictator"
+     ],
+     "conditions": {
+      "ideology": [
+       "republic"
+      ]
+     }
+    },
+    {
+     "id": "rom_limes",
+     "name": "변경 방벽",
+     "desc": "국경을 따라 요새와 길을 놓는다.",
+     "turns": 3,
+     "effects": {
+      "build": "walls",
+      "modifier": {
+       "id": "rom_limes",
+       "name": "리메스",
+       "turns": 0,
+       "stats": {
+        "defense": 0.25
+       }
+      }
+     },
+     "requires_any": [
+      "rom_principate",
+      "rom_res_publica"
+     ]
+    }
+   ]
+  },
+  "HAN": {
+   "name": "한의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "han_heqin",
+     "name": "화친 정책",
+     "desc": "흉노와 혼인 동맹을 맺고 공물을 보낸다.",
+     "turns": 1,
+     "effects": {
+      "gold": -15,
+      "stability": 5,
+      "relations_tag": {
+       "XIO": 40
+      }
+     },
+     "excludes": [
+      "han_northern"
+     ],
+     "conditions": {
+      "neighbor_tag": "XIO"
+     },
+     "ai_weight": 1.2
+    },
+    {
+     "id": "han_huanglao",
+     "name": "황로의 치세",
+     "desc": "세금을 줄이고 백성을 쉬게 한다.",
+     "turns": 2,
+     "effects": {
+      "stability": 8,
+      "pop_growth": 0.05,
+      "modifier": {
+       "id": "han_huanglao",
+       "name": "무위의 정치",
+       "turns": 0,
+       "stats": {
+        "tax": -0.05,
+        "growth": 0.15
+       }
+      }
+     }
+    },
+    {
+     "id": "han_salt_iron",
+     "name": "염철 전매",
+     "desc": "소금과 철을 나라가 맡는다.",
+     "turns": 2,
+     "effects": {
+      "stability": -3,
+      "modifier": {
+       "id": "han_salt_iron",
+       "name": "염철 전매",
+       "turns": 0,
+       "stats": {
+        "tax": 0.2
+       }
+      }
+     },
+     "requires_all": [
+      "han_huanglao"
+     ]
+    },
+    {
+     "id": "han_confucian",
+     "name": "유학의 국교화",
+     "desc": "유학으로 관리를 뽑는다.",
+     "turns": 3,
+     "effects": {
+      "stability": 5,
+      "modifier": {
+       "id": "han_confucian",
+       "name": "유학 관료",
+       "turns": 0,
+       "stats": {
+        "research": 0.1,
+        "stability": 2
+       }
+      }
+     },
+     "requires_all": [
+      "han_huanglao"
+     ],
+     "branch": true
+    },
+    {
+     "id": "han_northern",
+     "name": "북방 원정",
+     "desc": "흉노를 몰아낸다.",
+     "turns": 2,
+     "effects": {
+      "claims": [
+       "XIO"
+      ],
+      "units": 3,
+      "war_exhaustion": 5,
+      "modifier": {
+       "id": "han_northern",
+       "name": "원정군",
+       "turns": 5,
+       "stats": {
+        "combat": 0.1
+       }
+      }
+     },
+     "requires_any": [
+      "han_salt_iron",
+      "han_heqin"
+     ]
+    },
+    {
+     "id": "han_silk",
+     "name": "비단길 개척",
+     "desc": "서역으로 사신과 상인을 보낸다.",
+     "turns": 3,
+     "effects": {
+      "tech": "horseback",
+      "modifier": {
+       "id": "han_silk",
+       "name": "비단길",
+       "turns": 0,
+       "stats": {
+        "tax": 0.1
+       }
+      }
+     },
+     "requires_any": [
+      "han_northern",
+      "han_confucian"
+     ]
+    },
+    {
+     "id": "han_commanderies",
+     "name": "동방 군현 설치",
+     "desc": "동북으로 군현을 넓힌다.",
+     "turns": 2,
+     "effects": {
+      "claims": [
+       "GJS",
+       "BUY"
+      ],
+      "units": 2
+     },
+     "requires_all": [
+      "han_northern"
+     ]
+    },
+    {
+     "id": "han_consort",
+     "name": "외척의 득세",
+     "desc": "황후의 집안이 조정을 쥔다.",
+     "turns": 2,
+     "effects": {
+      "stability": -10,
+      "discontent": 10,
+      "gold": 20
+     },
+     "requires_all": [
+      "han_confucian"
+     ],
+     "conditions": {
+      "max_stability": 55
+     },
+     "branch": true,
+     "ai_weight": 0.5
+    },
+    {
+     "id": "han_gentry",
+     "name": "호족과의 타협",
+     "desc": "지방 호족에게 권한을 나눈다.",
+     "turns": 2,
+     "effects": {
+      "stability": 12,
+      "modifier": {
+       "id": "han_gentry",
+       "name": "호족 연합",
+       "turns": 0,
+       "stats": {
+        "tax": -0.1,
+        "manpower": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "han_consort"
+     ]
+    },
+    {
+     "id": "han_mandate",
+     "name": "천명의 회복",
+     "desc": "황실의 권위를 다시 세운다.",
+     "turns": 3,
+     "effects": {
+      "stability": 10,
+      "support": {
+       "monarchy": 10
+      }
+     },
+     "requires_any": [
+      "han_commanderies",
+      "han_silk",
+      "han_gentry"
+     ]
+    }
+   ]
+  },
+  "GJS": {
+   "name": "고조선의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "gjs_8laws",
+     "name": "범금 8조",
+     "desc": "여덟 조목의 법으로 질서를 세운다.",
+     "turns": 1,
+     "effects": {
+      "stability": 8,
+      "modifier": {
+       "id": "gjs_8laws",
+       "name": "8조법",
+       "turns": 0,
+       "stats": {
+        "stability": 2
+       }
+      }
+     }
+    },
+    {
+     "id": "gjs_iron",
+     "name": "철기 문화의 확산",
+     "desc": "철제 농기구와 무기를 널리 쓴다.",
+     "turns": 2,
+     "effects": {
+      "tech": "iron",
+      "modifier": {
+       "id": "gjs_iron",
+       "name": "철기 문화",
+       "turns": 0,
+       "stats": {
+        "production": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "gjs_refugees",
+     "name": "망명객 수용",
+     "desc": "중원에서 넘어온 유민과 장수를 받아들인다.",
+     "turns": 1,
+     "effects": {
+      "pop_growth": 0.03,
+      "manpower": 20,
+      "discontent": 12
+     },
+     "requires_all": [
+      "gjs_8laws"
+     ],
+     "excludes": [
+      "gjs_closed"
+     ],
+     "branch": true
+    },
+    {
+     "id": "gjs_closed",
+     "name": "국경 봉쇄",
+     "desc": "서쪽 국경을 닫고 방비를 굳힌다.",
+     "turns": 1,
+     "effects": {
+      "stability": 5,
+      "modifier": {
+       "id": "gjs_closed",
+       "name": "국경 방비",
+       "turns": 0,
+       "stats": {
+        "defense": 0.2
+       }
+      }
+     },
+     "requires_all": [
+      "gjs_8laws"
+     ],
+     "excludes": [
+      "gjs_refugees"
+     ]
+    },
+    {
+     "id": "gjs_trade",
+     "name": "중계 무역",
+     "desc": "한과 남쪽 나라들 사이의 교역을 쥔다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "gjs_trade",
+       "name": "중계 무역",
+       "turns": 0,
+       "stats": {
+        "tax": 0.15
+       }
+      },
+      "relations_tag": {
+       "HAN": 10,
+       "JIN": 15
+      }
+     },
+     "requires_all": [
+      "gjs_iron"
+     ]
+    },
+    {
+     "id": "gjs_wanggeom",
+     "name": "왕검성 축성",
+     "desc": "도읍에 단단한 성을 쌓는다.",
+     "turns": 2,
+     "effects": {
+      "build": "walls",
+      "modifier": {
+       "id": "gjs_wanggeom",
+       "name": "왕검성",
+       "turns": 0,
+       "stats": {
+        "defense": 0.2
+       }
+      }
+     },
+     "requires_any": [
+      "gjs_closed",
+      "gjs_trade"
+     ]
+    },
+    {
+     "id": "gjs_jin",
+     "name": "진국과의 연합",
+     "desc": "남쪽의 진국과 손을 잡는다.",
+     "turns": 1,
+     "effects": {
+      "relations_tag": {
+       "JIN": 40
+      },
+      "ally_tag": "JIN"
+     },
+     "requires_all": [
+      "gjs_trade"
+     ]
+    },
+    {
+     "id": "gjs_liaodong",
+     "name": "요동 경략",
+     "desc": "서북으로 세력을 넓힌다.",
+     "turns": 2,
+     "effects": {
+      "claims": "neighbors",
+      "units": 2
+     },
+     "requires_all": [
+      "gjs_iron"
+     ],
+     "branch": true
+    },
+    {
+     "id": "gjs_buyeo",
+     "name": "부여와의 맹약",
+     "desc": "북쪽의 부여와 맹약한다.",
+     "turns": 1,
+     "effects": {
+      "relations_tag": {
+       "BUY": 30
+      },
+      "stability": 5
+     },
+     "requires_any": [
+      "gjs_liaodong",
+      "gjs_jin"
+     ]
+    },
+    {
+     "id": "gjs_unify",
+     "name": "삼한 통합의 꿈",
+     "desc": "반도 전체를 하나로 묶으려 한다.",
+     "turns": 3,
+     "effects": {
+      "claims": [
+       "JIN",
+       "BUY"
+      ],
+      "support": {
+       "monarchy": 10
+      },
+      "stability": 5
+     },
+     "requires_any": [
+      "gjs_jin",
+      "gjs_buyeo"
+     ]
+    }
+   ]
+  },
+  "culture:mediterranean": {
+   "name": "지중해 문화권의 길",
+   "tier": "culture",
+   "nodes": [
+    {
+     "id": "med_polis",
+     "name": "도시의 자치",
+     "desc": "도시마다 자치를 허락한다.",
+     "turns": 2,
+     "effects": {
+      "stability": 5,
+      "modifier": {
+       "id": "med_polis",
+       "name": "자치 도시",
+       "turns": 0,
+       "stats": {
+        "tax": 0.08
+       }
+      }
+     }
+    },
+    {
+     "id": "med_mercenary",
+     "name": "용병 고용",
+     "desc": "돈으로 병사를 산다.",
+     "turns": 1,
+     "effects": {
+      "gold": -20,
+      "units": 2
+     }
+    },
+    {
+     "id": "med_sea",
+     "name": "해상 교역",
+     "desc": "바다 건너 교역로를 연다.",
+     "turns": 2,
+     "effects": {
+      "tech": "sailing",
+      "modifier": {
+       "id": "med_sea",
+       "name": "해상 교역",
+       "turns": 0,
+       "stats": {
+        "tax": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "med_polis"
+     ]
+    },
+    {
+     "id": "med_academy",
+     "name": "학당 설립",
+     "desc": "철학자들을 불러 모은다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "med_academy",
+       "name": "학당",
+       "turns": 0,
+       "stats": {
+        "research": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "med_polis"
+     ],
+     "branch": true
+    },
+    {
+     "id": "med_colony",
+     "name": "식민 도시 건설",
+     "desc": "해안에 새 도시를 세운다.",
+     "turns": 2,
+     "effects": {
+      "pop_growth": 0.05,
+      "claims": "neighbors"
+     },
+     "requires_any": [
+      "med_sea",
+      "med_mercenary"
+     ]
+    },
+    {
+     "id": "med_league",
+     "name": "동맹 체제",
+     "desc": "이웃 도시들과 동맹을 맺는다.",
+     "turns": 2,
+     "effects": {
+      "relations_neighbors": 15,
+      "stability": 5
+     },
+     "requires_any": [
+      "med_academy",
+      "med_colony"
+     ]
+    }
+   ]
+  },
+  "culture:east_asia": {
+   "name": "동아시아 문화권의 길",
+   "tier": "culture",
+   "nodes": [
+    {
+     "id": "ea_agri",
+     "name": "농본 정책",
+     "desc": "농사를 나라의 근본으로 삼는다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "ea_agri",
+       "name": "농본",
+       "turns": 0,
+       "stats": {
+        "food": 0.1,
+        "growth": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "ea_rites",
+     "name": "제사 체계 정비",
+     "desc": "조상과 하늘에 대한 제사를 정비한다.",
+     "turns": 1,
+     "effects": {
+      "stability": 8
+     }
+    },
+    {
+     "id": "ea_officials",
+     "name": "관리 등용",
+     "desc": "능력 있는 관리를 뽑는다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "ea_officials",
+       "name": "관리 등용",
+       "turns": 0,
+       "stats": {
+        "tax": 0.08,
+        "research": 0.05
+       }
+      }
+     },
+     "requires_all": [
+      "ea_rites"
+     ],
+     "branch": true
+    },
+    {
+     "id": "ea_iron_tools",
+     "name": "철제 농기구",
+     "desc": "철로 만든 농기구를 보급한다.",
+     "turns": 2,
+     "effects": {
+      "tech": "iron",
+      "pop_growth": 0.03
+     },
+     "requires_all": [
+      "ea_agri"
+     ]
+    },
+    {
+     "id": "ea_fort",
+     "name": "산성 정비",
+     "desc": "험한 곳에 성을 쌓는다.",
+     "turns": 2,
+     "effects": {
+      "build": "walls",
+      "modifier": {
+       "id": "ea_fort",
+       "name": "산성",
+       "turns": 0,
+       "stats": {
+        "defense": 0.15
+       }
+      }
+     },
+     "requires_any": [
+      "ea_officials",
+      "ea_iron_tools"
+     ]
+    },
+    {
+     "id": "ea_tribute",
+     "name": "조공 외교",
+     "desc": "큰 나라와 예물을 주고받는다.",
+     "turns": 1,
+     "effects": {
+      "relations_neighbors": 12,
+      "gold": 15
+     },
+     "requires_any": [
+      "ea_officials",
+      "ea_fort"
+     ]
+    }
+   ]
+  },
+  "culture:middle_east": {
+   "name": "중동 문화권의 길",
+   "tier": "culture",
+   "nodes": [
+    {
+     "id": "me_canals",
+     "name": "관개 수로",
+     "desc": "강물을 끌어 들판을 적신다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "me_canals",
+       "name": "관개 수로",
+       "turns": 0,
+       "stats": {
+        "food": 0.15
+       }
+      }
+     }
+    },
+    {
+     "id": "me_caravan",
+     "name": "대상 교역로",
+     "desc": "사막을 건너는 대상을 보호한다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "me_caravan",
+       "name": "대상 교역",
+       "turns": 0,
+       "stats": {
+        "tax": 0.12
+       }
+      }
+     }
+    },
+    {
+     "id": "me_kingsroad",
+     "name": "왕의 길",
+     "desc": "역참과 길을 놓는다.",
+     "turns": 2,
+     "effects": {
+      "tech": "roads",
+      "modifier": {
+       "id": "me_kingsroad",
+       "name": "왕의 길",
+       "turns": 0,
+       "stats": {
+        "stability": 2
+       }
+      }
+     },
+     "requires_all": [
+      "me_caravan"
+     ]
+    },
+    {
+     "id": "me_temple",
+     "name": "신전 경제",
+     "desc": "신전이 곡식과 은을 맡는다.",
+     "turns": 2,
+     "effects": {
+      "support": {
+       "theocracy": 8
+      },
+      "stability": 6
+     },
+     "requires_all": [
+      "me_canals"
+     ],
+     "branch": true
+    },
+    {
+     "id": "me_cataphract",
+     "name": "중기병 육성",
+     "desc": "갑옷 입은 기병을 키운다.",
+     "turns": 2,
+     "effects": {
+      "tech": "horseback",
+      "units": 2,
+      "modifier": {
+       "id": "me_cataphract",
+       "name": "중기병",
+       "turns": 0,
+       "stats": {
+        "combat": 0.08
+       }
+      }
+     },
+     "requires_any": [
+      "me_kingsroad",
+      "me_temple"
+     ]
+    },
+    {
+     "id": "me_satraps",
+     "name": "총독제",
+     "desc": "지방마다 총독을 둔다.",
+     "turns": 2,
+     "effects": {
+      "stability": 5,
+      "modifier": {
+       "id": "me_satraps",
+       "name": "총독제",
+       "turns": 0,
+       "stats": {
+        "tax": 0.08
+       }
+      }
+     },
+     "requires_any": [
+      "me_kingsroad",
+      "me_cataphract"
+     ]
+    }
+   ]
+  },
+  "culture:south_asia": {
+   "name": "남아시아 문화권의 길",
+   "tier": "culture",
+   "nodes": [
+    {
+     "id": "sa_dharma",
+     "name": "다르마의 정치",
+     "desc": "법과 의무로 나라를 다스린다.",
+     "turns": 2,
+     "effects": {
+      "stability": 8
+     }
+    },
+    {
+     "id": "sa_ports",
+     "name": "항구 교역",
+     "desc": "향신료와 면직물을 바다로 판다.",
+     "turns": 2,
+     "effects": {
+      "tech": "sailing",
+      "modifier": {
+       "id": "sa_ports",
+       "name": "인도양 교역",
+       "turns": 0,
+       "stats": {
+        "tax": 0.12
+       }
+      }
+     }
+    },
+    {
+     "id": "sa_buddhist",
+     "name": "불교 후원",
+     "desc": "승가와 사원을 후원한다.",
+     "turns": 2,
+     "effects": {
+      "stability": 6,
+      "modifier": {
+       "id": "sa_buddhist",
+       "name": "불교 후원",
+       "turns": 0,
+       "stats": {
+        "research": 0.08
+       }
+      }
+     },
+     "requires_all": [
+      "sa_dharma"
+     ],
+     "excludes": [
+      "sa_brahmin"
+     ],
+     "branch": true
+    },
+    {
+     "id": "sa_brahmin",
+     "name": "브라만 후원",
+     "desc": "제사와 브라만 계층을 후원한다.",
+     "turns": 2,
+     "effects": {
+      "support": {
+       "theocracy": 10
+      },
+      "stability": 8
+     },
+     "requires_all": [
+      "sa_dharma"
+     ],
+     "excludes": [
+      "sa_buddhist"
+     ],
+     "branch": true
+    },
+    {
+     "id": "sa_elephants",
+     "name": "코끼리 부대",
+     "desc": "전투 코끼리를 기른다.",
+     "turns": 2,
+     "effects": {
+      "units": 2,
+      "modifier": {
+       "id": "sa_elephants",
+       "name": "전투 코끼리",
+       "turns": 0,
+       "stats": {
+        "combat": 0.1
+       }
+      }
+     },
+     "requires_any": [
+      "sa_buddhist",
+      "sa_brahmin"
+     ]
+    },
+    {
+     "id": "sa_roads",
+     "name": "대간선 도로",
+     "desc": "갠지스 평원을 잇는 길을 놓는다.",
+     "turns": 2,
+     "effects": {
+      "tech": "roads",
+      "modifier": {
+       "id": "sa_roads",
+       "name": "대간선",
+       "turns": 0,
+       "stats": {
+        "tax": 0.05,
+        "stability": 2
+       }
+      }
+     },
+     "requires_any": [
+      "sa_ports",
+      "sa_elephants"
+     ]
+    }
+   ]
+  },
+  "culture:steppe": {
+   "name": "초원의 길",
+   "tier": "culture",
+   "nodes": [
+    {
+     "id": "st_archers",
+     "name": "기마 궁수",
+     "desc": "말 위에서 활 쏘는 전사를 키운다.",
+     "turns": 1,
+     "effects": {
+      "tech": "horseback",
+      "modifier": {
+       "id": "st_archers",
+       "name": "기마 궁수",
+       "turns": 0,
+       "stats": {
+        "combat": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "st_raids",
+     "name": "약탈 원정",
+     "desc": "이웃 정주민을 약탈한다.",
+     "turns": 1,
+     "effects": {
+      "gold": 25,
+      "relations_neighbors": -15,
+      "discontent": -10
+     },
+     "requires_all": [
+      "st_archers"
+     ]
+    },
+    {
+     "id": "st_kurultai",
+     "name": "대집회",
+     "desc": "부족장들이 모여 지도자를 세운다.",
+     "turns": 1,
+     "effects": {
+      "stability": 10,
+      "support": {
+       "tribal": 5
+      }
+     },
+     "branch": true
+    },
+    {
+     "id": "st_markets",
+     "name": "교역 시장",
+     "desc": "정주민과 말과 곡식을 바꾼다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "st_markets",
+       "name": "초원 시장",
+       "turns": 0,
+       "stats": {
+        "tax": 0.1
+       }
+      },
+      "relations_neighbors": 10
+     },
+     "requires_all": [
+      "st_kurultai"
+     ]
+    },
+    {
+     "id": "st_settle",
+     "name": "정주화",
+     "desc": "도시를 세우고 왕을 둔다.",
+     "turns": 3,
+     "effects": {
+      "set_gov": "monarchy",
+      "stability": -8,
+      "modifier": {
+       "id": "st_settle",
+       "name": "정주 국가",
+       "turns": 0,
+       "stats": {
+        "tax": 0.15,
+        "manpower": -0.1
+       }
+      }
+     },
+     "requires_all": [
+      "st_markets"
+     ],
+     "conditions": {
+      "min_support": {
+       "monarchy": 15
+      }
+     },
+     "branch": true
+    },
+    {
+     "id": "st_horde",
+     "name": "대연맹",
+     "desc": "초원 부족을 하나로 묶는다.",
+     "turns": 2,
+     "effects": {
+      "claims": "neighbors",
+      "units": 3
+     },
+     "requires_any": [
+      "st_raids",
+      "st_kurultai"
+     ]
+    }
+   ]
+  },
+  "culture:european_tribal": {
+   "name": "부족 세계의 길",
+   "tier": "culture",
+   "nodes": [
+    {
+     "id": "tr_council",
+     "name": "족장 회의",
+     "desc": "족장들이 모여 일을 정한다.",
+     "turns": 1,
+     "effects": {
+      "stability": 6
+     }
+    },
+    {
+     "id": "tr_druids",
+     "name": "제사장 의식",
+     "desc": "제사장이 부족을 하나로 묶는다.",
+     "turns": 1,
+     "effects": {
+      "support": {
+       "theocracy": 6
+      },
+      "stability": 4
+     }
+    },
+    {
+     "id": "tr_iron",
+     "name": "철제 무기",
+     "desc": "좋은 철검을 만든다.",
+     "turns": 2,
+     "effects": {
+      "tech": "iron",
+      "modifier": {
+       "id": "tr_iron",
+       "name": "철제 무기",
+       "turns": 0,
+       "stats": {
+        "combat": 0.08
+       }
+      }
+     }
+    },
+    {
+     "id": "tr_oppidum",
+     "name": "성채 도시",
+     "desc": "언덕 위에 성채 도시를 세운다.",
+     "turns": 2,
+     "effects": {
+      "build": "walls",
+      "pop_growth": 0.03
+     },
+     "requires_all": [
+      "tr_council"
+     ]
+    },
+    {
+     "id": "tr_mercenary",
+     "name": "용병 수출",
+     "desc": "전사를 남쪽 나라에 판다.",
+     "turns": 1,
+     "effects": {
+      "gold": 20,
+      "manpower": -10
+     },
+     "requires_all": [
+      "tr_iron"
+     ]
+    },
+    {
+     "id": "tr_kingship",
+     "name": "왕권의 등장",
+     "desc": "강한 족장이 왕이 된다.",
+     "turns": 2,
+     "effects": {
+      "set_gov": "monarchy",
+      "stability": -6,
+      "modifier": {
+       "id": "tr_king",
+       "name": "왕권",
+       "turns": 0,
+       "stats": {
+        "tax": 0.15
+       }
+      }
+     },
+     "requires_any": [
+      "tr_oppidum",
+      "tr_mercenary"
+     ],
+     "conditions": {
+      "min_support": {
+       "monarchy": 12
+      }
+     },
+     "branch": true
+    }
+   ]
+  },
+  "generic": {
+   "name": "범용 루트",
+   "tier": "generic",
+   "nodes": [
+    {
+     "id": "gen_clear",
+     "name": "토지 개간",
+     "desc": "숲과 습지를 밭으로 바꾼다.",
+     "turns": 2,
+     "effects": {
+      "pop_growth": 0.04,
+      "modifier": {
+       "id": "gen_clear",
+       "name": "개간지",
+       "turns": 0,
+       "stats": {
+        "food": 0.08
+       }
+      }
+     }
+    },
+    {
+     "id": "gen_warband",
+     "name": "전사 공동체",
+     "desc": "젊은이를 전사로 키운다.",
+     "turns": 1,
+     "effects": {
+      "units": 2
+     }
+    },
+    {
+     "id": "gen_trade",
+     "name": "교역로",
+     "desc": "이웃과 물건을 사고판다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "gen_trade",
+       "name": "교역로",
+       "turns": 0,
+       "stats": {
+        "tax": 0.08
+       }
+      },
+      "relations_neighbors": 5
+     }
+    },
+    {
+     "id": "gen_shrine",
+     "name": "신앙의 중심",
+     "desc": "큰 성소를 세운다.",
+     "turns": 2,
+     "effects": {
+      "stability": 6,
+      "build": "temple"
+     },
+     "requires_any": [
+      "gen_clear",
+      "gen_trade"
+     ],
+     "branch": true
+    },
+    {
+     "id": "gen_walls",
+     "name": "방벽",
+     "desc": "도읍을 지킬 벽을 쌓는다.",
+     "turns": 2,
+     "effects": {
+      "build": "walls"
+     },
+     "requires_any": [
+      "gen_warband",
+      "gen_shrine"
+     ]
+    },
+    {
+     "id": "gen_rule",
+     "name": "통치 체계",
+     "desc": "다스리는 방식을 정비한다.",
+     "turns": 2,
+     "effects": {
+      "stability": 6,
+      "modifier": {
+       "id": "gen_rule",
+       "name": "통치 체계",
+       "turns": 0,
+       "stats": {
+        "tax": 0.06
+       }
+      }
+     },
+     "requires_any": [
+      "gen_shrine",
+      "gen_walls"
+     ]
+    }
+   ]
+  },
+  "hidden:exile": {
+   "name": "망명 정부",
+   "tier": "hidden",
+   "nodes": [
+    {
+     "id": "ex_court",
+     "name": "망명 궁정",
+     "desc": "남은 신하들이 망명지에서 정부를 이어 간다.",
+     "turns": 1,
+     "effects": {
+      "stability": 5
+     }
+    },
+    {
+     "id": "ex_movement",
+     "name": "독립 운동 지원",
+     "desc": "옛 땅의 저항 세력을 돕는다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "ex_movement",
+       "name": "독립 운동",
+       "turns": 0,
+       "stats": {
+        "revive": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "ex_court"
+     ]
+    },
+    {
+     "id": "ex_patron",
+     "name": "외국 후원",
+     "desc": "외국에 지원을 청한다.",
+     "turns": 1,
+     "effects": {
+      "gold": 20,
+      "modifier": {
+       "id": "ex_patron",
+       "name": "외국 후원",
+       "turns": 0,
+       "stats": {
+        "revive": 0.05
+       }
+      }
+     },
+     "requires_all": [
+      "ex_court"
+     ]
+    }
+   ]
+  },
+  "hidden:junta": {
+   "name": "군사정권",
+   "tier": "hidden",
+   "nodes": [
+    {
+     "id": "jt_martial",
+     "name": "계엄령",
+     "desc": "군이 거리를 장악한다.",
+     "turns": 1,
+     "effects": {
+      "stability": 10,
+      "discontent": -15,
+      "modifier": {
+       "id": "jt_martial",
+       "name": "계엄",
+       "turns": 4,
+       "stats": {
+        "tax": -0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "jt_purge",
+     "name": "군 숙청",
+     "desc": "정권에 반대하는 장교를 몰아낸다.",
+     "turns": 1,
+     "effects": {
+      "discontent": -10,
+      "stability": -5,
+      "modifier": {
+       "id": "jt_purge",
+       "name": "숙청의 그늘",
+       "turns": 4,
+       "stats": {
+        "combat": -0.05
+       }
+      }
+     },
+     "requires_all": [
+      "jt_martial"
+     ]
+    },
+    {
+     "id": "jt_civil",
+     "name": "민정 이양",
+     "desc": "권력을 민간에 넘긴다.",
+     "turns": 2,
+     "effects": {
+      "set_gov": "previous",
+      "stability": 5,
+      "support": {
+       "ruling": 5
+      }
+     },
+     "requires_all": [
+      "jt_martial"
+     ],
+     "branch": true,
+     "ai_weight": 0.7
+    },
+    {
+     "id": "jt_rearm",
+     "name": "재무장",
+     "desc": "군을 키워 정권을 굳힌다.",
+     "turns": 2,
+     "effects": {
+      "units": 3,
+      "divisions": 6,
+      "modifier": {
+       "id": "jt_rearm",
+       "name": "재무장",
+       "turns": 0,
+       "stats": {
+        "combat": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "jt_purge"
+     ]
+    }
+   ]
+  },
+  "hidden:reunification": {
+   "name": "재통일",
+   "tier": "hidden",
+   "nodes": [
+    {
+     "id": "ru_cause",
+     "name": "통일의 명분",
+     "desc": "갈라진 땅을 되찾을 명분을 세운다.",
+     "turns": 1,
+     "effects": {
+      "claims": "siblings",
+      "stability": 5
+     }
+    },
+    {
+     "id": "ru_propaganda",
+     "name": "분단 지역 선전",
+     "desc": "갈라진 쪽 백성에게 손을 내민다.",
+     "turns": 2,
+     "effects": {
+      "support": {
+       "ruling": 6
+      }
+     },
+     "requires_all": [
+      "ru_cause"
+     ]
+    },
+    {
+     "id": "ru_war",
+     "name": "재통일 준비",
+     "desc": "군을 모아 통일 전쟁을 준비한다.",
+     "turns": 2,
+     "effects": {
+      "units": 3,
+      "divisions": 8,
+      "modifier": {
+       "id": "ru_war",
+       "name": "통일 의지",
+       "turns": 6,
+       "stats": {
+        "combat": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "ru_cause"
+     ]
+    }
+   ]
+  },
+  "modern:generic": {
+   "name": "현대 국가의 길",
+   "tier": "generic",
+   "nodes": [
+    {
+     "id": "md_plan",
+     "name": "산업 계획",
+     "desc": "공업 생산을 늘린다.",
+     "turns": 8,
+     "effects": {
+      "tech": "industry",
+      "modifier": {
+       "id": "md_plan",
+       "name": "산업 계획",
+       "turns": 0,
+       "stats": {
+        "production": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "md_school",
+     "name": "교육 확대",
+     "desc": "대중 교육을 넓힌다.",
+     "turns": 8,
+     "effects": {
+      "tech": "mass_education",
+      "modifier": {
+       "id": "md_school",
+       "name": "교육 확대",
+       "turns": 0,
+       "stats": {
+        "research": 0.08
+       }
+      }
+     }
+    },
+    {
+     "id": "md_rearm",
+     "name": "재무장",
+     "desc": "군을 늘리고 무기를 바꾼다.",
+     "turns": 8,
+     "effects": {
+      "divisions": 6,
+      "modifier": {
+       "id": "md_rearm",
+       "name": "재무장",
+       "turns": 0,
+       "stats": {
+        "combat": 0.08
+       }
+      }
+     },
+     "requires_any": [
+      "md_plan"
+     ]
+    },
+    {
+     "id": "md_bloc",
+     "name": "국제 협력",
+     "desc": "같은 이념의 나라들과 손잡는다.",
+     "turns": 6,
+     "effects": {
+      "relations_neighbors": 10,
+      "stability": 5
+     },
+     "requires_any": [
+      "md_school"
+     ]
+    },
+    {
+     "id": "md_mobilize",
+     "name": "국민 동원",
+     "desc": "온 나라를 전쟁에 대비시킨다.",
+     "turns": 6,
+     "effects": {
+      "divisions": 10,
+      "stability": -5,
+      "modifier": {
+       "id": "md_mobilize",
+       "name": "총동원",
+       "turns": 0,
+       "stats": {
+        "manpower": 0.3,
+        "tax": -0.1
+       }
+      }
+     },
+     "requires_any": [
+      "md_rearm"
+     ],
+     "branch": true
+    },
+    {
+     "id": "md_reform",
+     "name": "민주 개혁",
+     "desc": "선거와 언론의 자유를 넓힌다.",
+     "turns": 8,
+     "effects": {
+      "support": {
+       "democracy": 12
+      },
+      "stability": -4
+     },
+     "requires_any": [
+      "md_bloc"
+     ],
+     "conditions": {
+      "not_ideology": [
+       "democracy"
+      ]
+     },
+     "branch": true
+    },
+    {
+     "id": "md_party",
+     "name": "일당 체제",
+     "desc": "하나의 당이 나라를 이끈다.",
+     "turns": 8,
+     "effects": {
+      "support": {
+       "ruling": 10
+      },
+      "stability": 6
+     },
+     "requires_any": [
+      "md_bloc",
+      "md_rearm"
+     ],
+     "conditions": {
+      "not_ideology": [
+       "democracy"
+      ]
+     },
+     "branch": true
+    },
+    {
+     "id": "md_welfare",
+     "name": "복지 국가",
+     "desc": "사회 보장을 넓힌다.",
+     "turns": 8,
+     "effects": {
+      "stability": 10,
+      "modifier": {
+       "id": "md_welfare",
+       "name": "복지",
+       "turns": 0,
+       "stats": {
+        "tax": -0.05,
+        "growth": 0.2
+       }
+      }
+     },
+     "requires_any": [
+      "md_bloc",
+      "md_reform"
+     ]
+    }
+   ]
+  }
+ }
+}

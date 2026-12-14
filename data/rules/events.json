@@ -1,0 +1,830 @@
+{
+ "_comment": "Events fire with probability 1/mtth per turn while their conditions hold. Effects use the same keys as routes.",
+ "list": [
+  {
+   "id": "famine",
+   "title": "흉년",
+   "desc": "가뭄으로 곡식이 말랐습니다. 백성들이 굶주립니다.",
+   "mtth": 40,
+   "era": [
+    "ancient",
+    "modern"
+   ],
+   "options": [
+    {
+     "text": "창고를 열어 나눠 준다",
+     "effects": {
+      "gold": -15,
+      "stability": 2
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "버틴다",
+     "effects": {
+      "pop_growth": -0.04,
+      "stability": -6
+     },
+     "ai": 0.6
+    }
+   ]
+  },
+  {
+   "id": "bumper",
+   "title": "풍년",
+   "desc": "하늘이 도와 곡식이 넘칩니다.",
+   "mtth": 40,
+   "era": [
+    "ancient",
+    "modern"
+   ],
+   "options": [
+    {
+     "text": "세금을 더 걷는다",
+     "effects": {
+      "gold": 20,
+      "stability": -2
+     },
+     "ai": 0.6
+    },
+    {
+     "text": "백성에게 남긴다",
+     "effects": {
+      "pop_growth": 0.03,
+      "stability": 3
+     },
+     "ai": 1.0
+    }
+   ]
+  },
+  {
+   "id": "plague",
+   "title": "역병",
+   "desc": "도시마다 병이 돕니다.",
+   "mtth": 70,
+   "era": [
+    "ancient"
+   ],
+   "options": [
+    {
+     "text": "격리한다",
+     "effects": {
+      "gold": -10,
+      "pop_growth": -0.02
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "신에게 기도한다",
+     "effects": {
+      "pop_growth": -0.05,
+      "support": {
+       "theocracy": 4,
+       "ruling": -2
+      }
+     },
+     "ai": 0.4
+    }
+   ]
+  },
+  {
+   "id": "sage",
+   "title": "현자의 등장",
+   "desc": "이름난 학자가 조정을 찾아왔습니다.",
+   "mtth": 50,
+   "era": [
+    "ancient",
+    "modern"
+   ],
+   "options": [
+    {
+     "text": "등용한다",
+     "effects": {
+      "gold": -10,
+      "research": 40
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "돌려보낸다",
+     "effects": {
+      "stability": 1
+     },
+     "ai": 0.2
+    }
+   ]
+  },
+  {
+   "id": "border_clash",
+   "title": "국경 분쟁",
+   "desc": "국경에서 이웃 나라와 충돌이 있었습니다.",
+   "mtth": 45,
+   "era": [
+    "ancient",
+    "modern"
+   ],
+   "options": [
+    {
+     "text": "보복한다",
+     "effects": {
+      "relations_neighbors": -10,
+      "discontent": -5
+     },
+     "ai": 0.7
+    },
+    {
+     "text": "참는다",
+     "effects": {
+      "discontent": 6
+     },
+     "ai": 0.6
+    }
+   ]
+  },
+  {
+   "id": "merchants",
+   "title": "상인 조합",
+   "desc": "상인들이 특권을 요구합니다.",
+   "mtth": 50,
+   "era": [
+    "ancient",
+    "modern"
+   ],
+   "options": [
+    {
+     "text": "들어준다",
+     "effects": {
+      "modifier": {
+       "id": "ev_guild",
+       "name": "상인 특권",
+       "turns": 5,
+       "stats": {
+        "tax": 0.1,
+        "stability": -1
+       }
+      }
+     },
+     "ai": 0.8
+    },
+    {
+     "text": "거절한다",
+     "effects": {
+      "stability": -3
+     },
+     "ai": 0.5
+    }
+   ]
+  },
+  {
+   "id": "barbarians",
+   "title": "이민족의 침입",
+   "desc": "변경에 이민족이 몰려옵니다.",
+   "mtth": 55,
+   "era": [
+    "ancient"
+   ],
+   "options": [
+    {
+     "text": "막아선다",
+     "effects": {
+      "gold": -10,
+      "war_exhaustion": 4,
+      "units": 1
+     },
+     "ai": 0.8
+    },
+    {
+     "text": "땅을 내주고 정착시킨다",
+     "effects": {
+      "pop_growth": 0.02,
+      "stability": -5,
+      "support": {
+       "tribal": 5
+      }
+     },
+     "ai": 0.4
+    }
+   ]
+  },
+  {
+   "id": "omen",
+   "title": "하늘의 징조",
+   "desc": "하늘에 이상한 별이 나타났습니다.",
+   "mtth": 60,
+   "era": [
+    "ancient"
+   ],
+   "options": [
+    {
+     "text": "왕의 덕이라 선포한다",
+     "effects": {
+      "support": {
+       "ruling": 4
+      },
+      "stability": 2
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "제사를 크게 올린다",
+     "effects": {
+      "gold": -8,
+      "support": {
+       "theocracy": 5
+      },
+      "stability": 4
+     },
+     "ai": 0.6
+    }
+   ]
+  },
+  {
+   "id": "succession",
+   "title": "왕위 계승 분쟁",
+   "desc": "왕자들 사이에 계승 다툼이 벌어졌습니다.",
+   "mtth": 35,
+   "era": [
+    "ancient"
+   ],
+   "options": [
+    {
+     "text": "장자를 세운다",
+     "effects": {
+      "stability": -4,
+      "discontent": 4
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "유능한 왕자를 세운다",
+     "effects": {
+      "stability": -8,
+      "modifier": {
+       "id": "ev_able",
+       "name": "유능한 군주",
+       "turns": 6,
+       "stats": {
+        "tax": 0.08,
+        "combat": 0.05
+       }
+      }
+     },
+     "ai": 0.6
+    }
+   ],
+   "conditions": {
+    "ideology": [
+     "monarchy"
+    ]
+   }
+  },
+  {
+   "id": "senate_feud",
+   "title": "원로원의 대립",
+   "desc": "원로원이 두 패로 갈라졌습니다.",
+   "mtth": 35,
+   "era": [
+    "ancient"
+   ],
+   "options": [
+    {
+     "text": "중재한다",
+     "effects": {
+      "gold": -12,
+      "stability": 2
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "한쪽 편을 든다",
+     "effects": {
+      "stability": -6,
+      "support": {
+       "monarchy": 5
+      }
+     },
+     "ai": 0.4
+    }
+   ],
+   "conditions": {
+    "ideology": [
+     "republic"
+    ]
+   }
+  },
+  {
+   "id": "prophecy",
+   "title": "예언",
+   "desc": "신관이 나라의 앞날을 예언했습니다.",
+   "mtth": 40,
+   "era": [
+    "ancient"
+   ],
+   "options": [
+    {
+     "text": "널리 알린다",
+     "effects": {
+      "stability": 5,
+      "support": {
+       "theocracy": 4
+      }
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "입을 막는다",
+     "effects": {
+      "stability": -3,
+      "support": {
+       "theocracy": -4
+      }
+     },
+     "ai": 0.4
+    }
+   ],
+   "conditions": {
+    "ideology": [
+     "theocracy"
+    ]
+   }
+  },
+  {
+   "id": "chieftains",
+   "title": "족장들의 불만",
+   "desc": "족장들이 몫을 더 달라고 합니다.",
+   "mtth": 35,
+   "era": [
+    "ancient"
+   ],
+   "options": [
+    {
+     "text": "나눠 준다",
+     "effects": {
+      "gold": -12,
+      "stability": 4
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "힘으로 누른다",
+     "effects": {
+      "stability": -5,
+      "discontent": -6,
+      "support": {
+       "monarchy": 4
+      }
+     },
+     "ai": 0.5
+    }
+   ],
+   "conditions": {
+    "ideology": [
+     "tribal"
+    ]
+   }
+  },
+  {
+   "id": "generals_feud",
+   "title": "장군들의 반목",
+   "desc": "장군들이 서로를 모함합니다.",
+   "mtth": 40,
+   "era": [
+    "ancient",
+    "modern"
+   ],
+   "options": [
+    {
+     "text": "한 장군을 내친다",
+     "effects": {
+      "discontent": 8,
+      "stability": 2
+     },
+     "ai": 0.6
+    },
+    {
+     "text": "모두 달랜다",
+     "effects": {
+      "gold": -15,
+      "discontent": -4
+     },
+     "ai": 1.0
+    }
+   ],
+   "conditions": {
+    "min_discontent": 35
+   }
+  },
+  {
+   "id": "war_weariness",
+   "title": "전쟁 피로",
+   "desc": "오랜 전쟁에 백성이 지쳤습니다.",
+   "mtth": 12,
+   "era": [
+    "ancient",
+    "modern"
+   ],
+   "options": [
+    {
+     "text": "전쟁을 계속한다",
+     "effects": {
+      "stability": -6,
+      "support": {
+       "ruling": -4
+      }
+     },
+     "ai": 0.6
+    },
+    {
+     "text": "세금을 줄인다",
+     "effects": {
+      "modifier": {
+       "id": "ev_relief",
+       "name": "전시 감세",
+       "turns": 3,
+       "stats": {
+        "tax": -0.15
+       }
+      },
+      "stability": 3
+     },
+     "ai": 1.0
+    }
+   ],
+   "conditions": {
+    "at_war": true,
+    "min_war_exhaustion": 40
+   }
+  },
+  {
+   "id": "victory_parade",
+   "title": "개선 행진",
+   "desc": "장군이 승리를 거두고 돌아왔습니다.",
+   "mtth": 20,
+   "era": [
+    "ancient",
+    "modern"
+   ],
+   "options": [
+    {
+     "text": "개선식을 연다",
+     "effects": {
+      "gold": -10,
+      "stability": 6,
+      "support": {
+       "ruling": 3
+      }
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "장군을 견제한다",
+     "effects": {
+      "discontent": 6
+     },
+     "ai": 0.3
+    }
+   ],
+   "conditions": {
+    "at_war": true,
+    "min_warscore": 20
+   }
+  },
+  {
+   "id": "rome_crisis",
+   "title": "공화정의 위기",
+   "desc": "민회와 원로원의 싸움이 칼부림으로 번졌습니다. 독재를 요구하는 목소리가 큽니다.",
+   "mtth": 25,
+   "era": [
+    "ancient",
+    "modern"
+   ],
+   "options": [
+    {
+     "text": "비상 권한을 준다",
+     "effects": {
+      "support": {
+       "monarchy": 10
+      },
+      "stability": 4
+     },
+     "ai": 0.7
+    },
+    {
+     "text": "공화정을 지킨다",
+     "effects": {
+      "stability": -8,
+      "support": {
+       "republic": 5
+      }
+     },
+     "ai": 1.0
+    }
+   ],
+   "conditions": {
+    "tag": [
+     "ROM"
+    ],
+    "ideology": [
+     "republic"
+    ],
+    "max_stability": 55
+   }
+  },
+  {
+   "id": "han_xiongnu",
+   "title": "흉노의 사신",
+   "desc": "흉노 선우가 공주와 공물을 요구합니다.",
+   "mtth": 20,
+   "era": [
+    "ancient",
+    "modern"
+   ],
+   "options": [
+    {
+     "text": "화친한다",
+     "effects": {
+      "gold": -15,
+      "relations_tag": {
+       "XIO": 25
+      },
+      "stability": 2
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "거절하고 전쟁을 준비한다",
+     "effects": {
+      "claims": [
+       "XIO"
+      ],
+      "discontent": -5,
+      "relations_tag": {
+       "XIO": -30
+      }
+     },
+     "ai": 0.6
+    }
+   ],
+   "conditions": {
+    "tag": [
+     "HAN"
+    ],
+    "neighbor_tag": "XIO",
+    "at_war": false
+   }
+  },
+  {
+   "id": "gjs_wiman",
+   "title": "위만의 망명",
+   "desc": "연나라에서 위만이 무리 천여 명을 이끌고 넘어왔습니다.",
+   "mtth": 6,
+   "era": [
+    "ancient",
+    "modern"
+   ],
+   "options": [
+    {
+     "text": "서쪽 변경을 맡긴다",
+     "effects": {
+      "manpower": 10,
+      "discontent": 15,
+      "modifier": {
+       "id": "ev_wiman",
+       "name": "위만의 세력",
+       "turns": 8,
+       "stats": {
+        "combat": 0.05
+       }
+      }
+     },
+     "ai": 0.8
+    },
+    {
+     "text": "받아들이지 않는다",
+     "effects": {
+      "stability": -3,
+      "relations_tag": {
+       "HAN": -5
+      }
+     },
+     "ai": 0.5
+    }
+   ],
+   "conditions": {
+    "tag": [
+     "GJS"
+    ],
+    "turn_max": 6
+   }
+  },
+  {
+   "id": "parthia_rise",
+   "title": "파르티아의 발흥",
+   "desc": "기마 부족이 셀레우코스의 동쪽 변경을 흔듭니다.",
+   "mtth": 25,
+   "era": [
+    "ancient",
+    "modern"
+   ],
+   "options": [
+    {
+     "text": "기병을 키운다",
+     "effects": {
+      "tech": "horseback",
+      "units": 2
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "정주민과 타협한다",
+     "effects": {
+      "stability": 5,
+      "support": {
+       "monarchy": 5
+      }
+     },
+     "ai": 0.6
+    }
+   ],
+   "conditions": {
+    "tag": [
+     "PAR"
+    ]
+   }
+  },
+  {
+   "id": "foreign_agitators",
+   "title": "외국 선동가",
+   "desc": "이웃 나라의 이념을 퍼뜨리는 자들이 나타났습니다.",
+   "mtth": 45,
+   "era": [
+    "ancient",
+    "modern"
+   ],
+   "options": [
+    {
+     "text": "추방한다",
+     "effects": {
+      "stability": -2,
+      "support": {
+       "rival": -4
+      }
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "내버려 둔다",
+     "effects": {
+      "support": {
+       "rival": 5
+      }
+     },
+     "ai": 0.4
+    }
+   ]
+  },
+  {
+   "id": "strike",
+   "title": "총파업",
+   "desc": "노동자들이 공장을 멈췄습니다.",
+   "mtth": 40,
+   "era": [
+    "modern"
+   ],
+   "options": [
+    {
+     "text": "임금을 올린다",
+     "effects": {
+      "gold": -20,
+      "stability": 3,
+      "support": {
+       "democracy": 3
+      }
+     },
+     "ai": 0.8
+    },
+    {
+     "text": "진압한다",
+     "effects": {
+      "stability": -6,
+      "support": {
+       "communism": 6
+      },
+      "discontent": -3
+     },
+     "ai": 0.5
+    }
+   ]
+  },
+  {
+   "id": "market_crash",
+   "title": "증시 폭락",
+   "desc": "금융 시장이 무너졌습니다.",
+   "mtth": 80,
+   "era": [
+    "modern"
+   ],
+   "options": [
+    {
+     "text": "공공사업을 벌인다",
+     "effects": {
+      "gold": -30,
+      "stability": 2,
+      "modifier": {
+       "id": "ev_newdeal",
+       "name": "공공사업",
+       "turns": 8,
+       "stats": {
+        "production": 0.1
+       }
+      }
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "긴축한다",
+     "effects": {
+      "gold": 10,
+      "stability": -10,
+      "support": {
+       "fascism": 5,
+       "communism": 5
+      }
+     },
+     "ai": 0.5
+    }
+   ]
+  },
+  {
+   "id": "election_scandal",
+   "title": "부정 선거 의혹",
+   "desc": "선거 부정 의혹이 터졌습니다.",
+   "mtth": 40,
+   "era": [
+    "modern"
+   ],
+   "options": [
+    {
+     "text": "조사한다",
+     "effects": {
+      "stability": -3,
+      "support": {
+       "democracy": 3
+      }
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "덮는다",
+     "effects": {
+      "stability": 2,
+      "support": {
+       "democracy": -5,
+       "authoritarian": 4
+      }
+     },
+     "ai": 0.5
+    }
+   ],
+   "conditions": {
+    "ideology": [
+     "democracy"
+    ]
+   }
+  },
+  {
+   "id": "officer_plot",
+   "title": "장교들의 음모",
+   "desc": "젊은 장교들이 정권을 비판하는 모임을 열고 있습니다.",
+   "mtth": 20,
+   "era": [
+    "ancient",
+    "modern"
+   ],
+   "options": [
+    {
+     "text": "체포한다",
+     "effects": {
+      "discontent": -10,
+      "stability": -4
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "요구를 듣는다",
+     "effects": {
+      "gold": -15,
+      "discontent": -15,
+      "support": {
+       "ruling": -3
+      }
+     },
+     "ai": 0.6
+    }
+   ],
+   "conditions": {
+    "min_discontent": 60
+   }
+  }
+ ]
+}

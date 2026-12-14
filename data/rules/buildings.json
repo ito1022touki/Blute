@@ -1,0 +1,18 @@
+{
+  "_comment": "Order matters: index = bit in the province building mask (max 31). stats are province multipliers (+0.5 = +50%).",
+  "list": [
+    {"id": "farm",      "name": "농장",   "era": "ancient", "cost_gold": 25, "cost_prod": 15, "turns": 1, "requires_tech": "agriculture", "stats": {"food": 0.5, "cap": 0.25}},
+    {"id": "market",    "name": "시장",   "era": "ancient", "cost_gold": 30, "cost_prod": 15, "turns": 1, "requires_tech": "currency",   "stats": {"tax": 0.5}},
+    {"id": "barracks",  "name": "병영",   "era": "ancient", "cost_gold": 25, "cost_prod": 20, "turns": 1, "stats": {"manpower": 0.5}},
+    {"id": "walls",     "name": "성벽",   "era": "ancient", "cost_gold": 35, "cost_prod": 30, "turns": 2, "requires_tech": "masonry", "stats": {"defense": 0.5, "siege": 2}},
+    {"id": "temple",    "name": "신전",   "era": "ancient", "cost_gold": 25, "cost_prod": 20, "turns": 1, "stats": {"stability": 1.0, "support:theocracy": 0.3}},
+    {"id": "library",   "name": "도서관", "era": "ancient", "cost_gold": 30, "cost_prod": 15, "turns": 1, "requires_tech": "writing", "stats": {"research": 0.5}},
+    {"id": "aqueduct",  "name": "수도교", "era": "ancient", "cost_gold": 40, "cost_prod": 35, "turns": 2, "requires_tech": "engineering", "stats": {"cap": 0.35, "growth": 0.3}},
+    {"id": "harbor",    "name": "항구",   "era": "ancient", "cost_gold": 30, "cost_prod": 25, "turns": 1, "requires_tech": "sailing", "coastal": true, "stats": {"tax": 0.3, "food": 0.3}},
+    {"id": "road",      "name": "도로",   "era": "ancient", "cost_gold": 20, "cost_prod": 20, "turns": 1, "requires_tech": "roads", "stats": {"move": -1}},
+    {"id": "factory",   "name": "공장",   "era": "modern",  "cost_gold": 60, "cost_prod": 40, "turns": 4, "requires_tech": "industry", "stats": {"production": 1.0}},
+    {"id": "university","name": "대학",   "era": "modern",  "cost_gold": 60, "cost_prod": 30, "turns": 4, "requires_tech": "mass_education", "stats": {"research": 0.6}},
+    {"id": "fortress",  "name": "요새선", "era": "modern",  "cost_gold": 50, "cost_prod": 50, "turns": 6, "requires_tech": "fortification", "stats": {"defense": 0.6}},
+    {"id": "rail",      "name": "철도",   "era": "modern",  "cost_gold": 40, "cost_prod": 40, "turns": 4, "stats": {"production": 0.3, "tax": 0.2}}
+  ]
+}

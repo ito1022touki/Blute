@@ -1,0 +1,12 @@
+{
+  "_comment": "Ancient units are moved by hand. manpower is in thousands of people. Modern wars use divisions instead (see divisions).",
+  "list": [
+    {"id": "spearman",  "name": "창병",     "era": "ancient", "attack": 4, "defense": 6, "moves": 2, "cost_gold": 18, "cost_prod": 10, "manpower": 4, "upkeep": 1.0, "anti_cavalry": 0.5},
+    {"id": "archer",    "name": "궁병",     "era": "ancient", "attack": 5, "defense": 5, "moves": 2, "cost_gold": 20, "cost_prod": 10, "manpower": 3, "upkeep": 1.0},
+    {"id": "chariot",   "name": "전차",     "era": "ancient", "attack": 6, "defense": 3, "moves": 3, "cost_gold": 26, "cost_prod": 16, "manpower": 2, "upkeep": 1.5, "requires_tech": "bronze", "cavalry": true},
+    {"id": "swordsman", "name": "검병",     "era": "ancient", "attack": 8, "defense": 6, "moves": 2, "cost_gold": 30, "cost_prod": 18, "manpower": 4, "upkeep": 1.5, "requires_tech": "iron"},
+    {"id": "cavalry",   "name": "기병",     "era": "ancient", "attack": 8, "defense": 4, "moves": 3, "cost_gold": 34, "cost_prod": 16, "manpower": 3, "upkeep": 2.0, "requires_tech": "horseback", "cavalry": true},
+    {"id": "siege",     "name": "공성병기", "era": "ancient", "attack": 3, "defense": 2, "moves": 1, "cost_gold": 30, "cost_prod": 25, "manpower": 2, "upkeep": 1.5, "requires_tech": "siegecraft", "siege": 2}
+  ],
+  "divisions": {"name": "사단", "cost_gold": 12, "cost_prod": 10, "manpower": 15, "upkeep": 0.6, "strength": 1.0}
+}

@@ -1,0 +1,20 @@
+{
+  "_comment": "Crisis responses. cost_gold is multiplied by (1 + provinces / 40). Every response has a side effect.",
+  "repress":     {"name": "탄압", "desc": "가장 강한 반대 이념을 누른다. 안정도가 당장 떨어지고 몇 턴 동안 계속 흔들린다.",
+                  "cost_gold": 15, "effects": {"rival_support": -10, "stability": -4, "discontent": -3,
+                  "modifier": {"id": "repression", "name": "탄압의 기억", "turns": 4, "stats": {"stability": -2}}}},
+  "reform":      {"name": "개혁", "desc": "제도를 고쳐 불만을 달랜다. 비싸고, 한동안 세금이 덜 걷힌다.",
+                  "cost_gold": 30, "effects": {"stability": 12, "ruling_support": -2, "rival_support": -3,
+                  "modifier": {"id": "reform", "name": "개혁 진행 중", "turns": 4, "stats": {"tax": -0.15}}}},
+  "concede":     {"name": "양보", "desc": "반대 세력의 요구를 일부 들어준다. 안정은 되찾지만 반대 이념이 힘을 얻는다.",
+                  "cost_gold": 5, "effects": {"stability": 15, "ruling_support": -6, "rival_support": 6}},
+  "propaganda":  {"name": "선전", "desc": "집권 이념을 홍보한다. 천천히 효과가 나고 그동안 연구가 느려진다.",
+                  "cost_gold": 12, "effects": {"stability": 2,
+                  "modifier": {"id": "propaganda", "name": "선전 활동", "turns": 3, "stats": {"support:ruling": 2.0, "research": -0.15}}}},
+  "pay_army":    {"name": "군 처우 개선", "desc": "군의 불만을 돈으로 달랜다. 세금 일부가 군으로 간다.",
+                  "cost_gold": 20, "effects": {"discontent": -20,
+                  "modifier": {"id": "army_pay", "name": "군 특별 수당", "turns": 3, "stats": {"tax": -0.10}}}},
+  "foreign_aid": {"name": "외국 지원 요청", "desc": "같은 이념의 큰 나라나 동맹에 도움을 청한다. 돈과 안정을 얻지만 그 나라의 이념이 퍼지고 빚이 남는다.",
+                  "cost_gold": 0, "needs_patron": true, "effects": {"gold": 40, "stability": 8, "patron_support": 5,
+                  "modifier": {"id": "foreign_debt", "name": "외국에 진 빚", "turns": 5, "stats": {"tax": -0.10}}}}
+}

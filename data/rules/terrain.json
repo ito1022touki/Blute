@@ -1,0 +1,10 @@
+{
+  "_comment": "food/production per province before population and buildings; move is the movement cost; defense multiplies defender strength; cap is people (thousands) the land feeds per 1,000 km2.",
+  "plains":    {"food": 3.0, "production": 1.0, "move": 1, "defense": 1.0, "cap": 22},
+  "hills":     {"food": 2.0, "production": 2.0, "move": 2, "defense": 1.3, "cap": 14},
+  "mountains": {"food": 1.0, "production": 2.0, "move": 3, "defense": 1.6, "cap": 6},
+  "desert":    {"food": 0.5, "production": 0.5, "move": 2, "defense": 1.1, "cap": 2},
+  "tundra":    {"food": 0.5, "production": 0.5, "move": 2, "defense": 1.1, "cap": 1},
+  "marsh":     {"food": 2.0, "production": 0.5, "move": 2, "defense": 1.3, "cap": 10},
+  "ice":       {"food": 0.0, "production": 0.0, "move": 3, "defense": 1.2, "cap": 0.1}
+}

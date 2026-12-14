@@ -1,0 +1,19 @@
+{
+  "_comment": "kind 'elective' governments change through elections; 'autocratic' ones through revolutions and coups. stats are modifiers applied while the ideology rules.",
+  "monarchy":   {"name": "왕정", "era": "ancient", "kind": "autocratic", "color": "#8a3b2e", "adjective": "왕당파",
+                 "stats": {"tax": 0.10, "stability": 5}},
+  "republic":   {"name": "공화정", "era": "ancient", "kind": "elective", "color": "#3e6f9a", "adjective": "공화파", "requires_tech": "political_theory",
+                 "stats": {"research": 0.15, "war_exhaustion": 0.25}},
+  "theocracy":  {"name": "신정", "era": "ancient", "kind": "autocratic", "color": "#c9a23f", "adjective": "신관파", "requires_tech": "theology",
+                 "stats": {"stability": 10, "research": -0.10}},
+  "tribal":     {"name": "부족 연맹", "era": "ancient", "kind": "autocratic", "color": "#5f7f3a", "adjective": "부족파",
+                 "stats": {"manpower": 0.25, "tax": -0.20}},
+  "democracy":  {"name": "민주주의", "era": "modern", "kind": "elective", "color": "#3e74b0", "adjective": "민주파",
+                 "stats": {"research": 0.15, "tax": 0.10, "war_exhaustion": 0.30}},
+  "communism":  {"name": "공산주의", "era": "modern", "kind": "autocratic", "color": "#b02e2e", "adjective": "공산파",
+                 "stats": {"production": 0.20, "stability": 5, "research": -0.05}},
+  "fascism":    {"name": "파시즘", "era": "modern", "kind": "autocratic", "color": "#5a4a3a", "adjective": "국수파",
+                 "stats": {"combat": 0.15, "manpower": 0.20, "stability": -5}},
+  "authoritarian": {"name": "권위주의", "era": "modern", "kind": "autocratic", "color": "#7a6a8a", "adjective": "군부·관료파",
+                 "stats": {"stability": 8, "research": -0.05}}
+}
