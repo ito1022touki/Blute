@@ -333,7 +333,7 @@ func refresh_pick() -> void:
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.icon = UiIcons.arms(sn.tag, sn.color, 26)
 			b.expand_icon = false
-			b.tooltip_text = "난이도: %s. %s" % [dif[0], dif[2]]
+			b.tooltip_text = "나라 난이도: %s. %s" % [dif[0], dif[2]]
 			var tag_lbl := Label.new()
 			tag_lbl.text = String(dif[0])
 			tag_lbl.add_theme_color_override("font_color", dif[1])
@@ -350,6 +350,7 @@ func refresh_pick() -> void:
 		_pick_card.add_child(UiTheme.label("아니면 지도에서 아무 나라나 누르세요. 큰 나라는 버티기 쉽지만 내전 위험이 크고, 작은 나라는 이웃의 눈치를 보며 자랍니다.", "Caption", true))
 	else:
 		_nation_summary(_pick_card, n)
+		_difficulty_row(_pick_card)
 		var start := _btn("%s 시작" % Simulation.jo(n.name, "로"), "", func(): nation_chosen.emit(n.id), "PrimaryButton")
 		start.custom_minimum_size = Vector2(0, 44)
 		_pick_card.add_child(start)
@@ -358,6 +359,46 @@ func refresh_pick() -> void:
 	_pick_card.add_child(_btn("처음 화면으로", "", func(): menu_requested.emit()))
 	var card := _pick_card.get_parent() as Control
 	card.set_deferred("size", Vector2(366, 0))
+
+
+## The game's difficulty, remembered between games.
+var game_difficulty := -1
+
+func difficulty_level() -> int:
+	if game_difficulty < 0:
+		var c := ConfigFile.new()
+		c.load("user://settings.cfg")
+		game_difficulty = clampi(int(c.get_value("game", "difficulty", 1)), 0, 2)
+	return game_difficulty
+
+
+func _difficulty_row(parent: Control) -> void:
+	parent.add_child(UiTheme.label("게임 난이도", "Lead"))
+	var row := _hbox(6)
+	var tips := ["우리 나라의 세금, 생산, 장정 +25%, 전투 +10%. 처음 해 보는 분께.",
+		"모든 나라가 같은 규칙으로 겨룹니다.",
+		"다른 모든 나라의 세금, 장정 +15%, 전투 +10%."]
+	for i in 3:
+		var b := UiTheme.button(Simulation.DIFFICULTY_NAMES[i])
+		b.toggle_mode = true
+		b.button_pressed = difficulty_level() == i
+		b.custom_minimum_size = Vector2(104, 32)
+		b.tooltip_text = tips[i]
+		b.focus_mode = Control.FOCUS_NONE
+		if difficulty_level() == i:
+			b.add_theme_color_override("font_color", UiTheme.GILT.lightened(0.3))
+		var lv := i
+		b.pressed.connect(func():
+			game_difficulty = lv
+			var c := ConfigFile.new()
+			c.load("user://settings.cfg")
+			c.set_value("game", "difficulty", lv)
+			c.save("user://settings.cfg")
+			refresh_pick())
+		row.add_child(b)
+	parent.add_child(row)
+	var cap := UiTheme.label(tips[difficulty_level()], "Caption", true)
+	parent.add_child(cap)
 
 
 func _nation_summary(parent: Control, n: NationRegistry.Nation) -> void:
@@ -378,7 +419,7 @@ func _nation_summary(parent: Control, n: NationRegistry.Nation) -> void:
 	if sim.rules.routes.has(n.tag):
 		parent.add_child(UiTheme.label("이 나라만의 노선: %s" % sim.rules.routes[n.tag]["name"], "", true))
 	var dif := _difficulty(n)
-	var dl := UiTheme.label("난이도: %s. %s" % [dif[0], dif[2]], "Lead", true)
+	var dl := UiTheme.label("나라 난이도: %s. %s" % [dif[0], dif[2]], "Lead", true)
 	dl.add_theme_color_override("font_color", dif[1])
 	parent.add_child(dl)
 	if sim.diplomacy.is_small(n):

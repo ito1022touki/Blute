@@ -478,6 +478,23 @@ func apply_effects(n: NationRegistry.Nation, eff: Dictionary) -> void:
 	invalidate_stats(n)
 
 
+## Game difficulty, chosen once at the start: 0 easy helps the player, 2 hard helps everyone else.
+const DIFFICULTY_NAMES := ["쉬움", "보통", "어려움"]
+
+func apply_difficulty(player_id: int, level: int) -> void:
+	var me := nation(player_id)
+	if me == null:
+		return
+	if level == 0:
+		add_modifier(me, {"id": "difficulty", "name": "게임 난이도: 쉬움", "turns": 0,
+			"stats": {"tax": 0.25, "production": 0.2, "manpower": 0.25, "combat": 0.1}})
+	elif level == 2:
+		for n in alive_nations():
+			if n.id != player_id:
+				add_modifier(n, {"id": "difficulty", "name": "게임 난이도: 어려움", "turns": 0,
+					"stats": {"tax": 0.15, "manpower": 0.15, "combat": 0.1}})
+
+
 func add_modifier(n: NationRegistry.Nation, m0: Dictionary) -> void:
 	var m := m0.duplicate(true)
 	m["turns"] = int(m.get("turns", 0))

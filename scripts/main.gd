@@ -167,6 +167,7 @@ func _on_nation_chosen(nid: int) -> void:
 	map_view.set_selected(0)
 	var n := sim.nation(nid)
 	if n != null:
+		sim.apply_difficulty(nid, ui.difficulty_level())
 		sim.notify("%s 이끌게 되었습니다." % Simulation.jo(n.name, "를"), "world")
 		_center_on(n.capital)
 	else:
