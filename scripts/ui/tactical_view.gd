@@ -13,10 +13,10 @@ signal finished(tb: TacticalBattle)
 const PANEL_W := 404.0
 const HEAD_H := 70.0
 const FOOT_H := 66.0
-const BAND_H := 84.0          ## reserve strip at the top (enemy) and bottom (us)
+const BAND_H := 92.0          ## reserve strip at the top (enemy) and bottom (us)
 const BW := 116.0             ## a unit's footprint: soldiers above, name plate below
-const BH := 72.0
-const FIG_H := 50.0           ## height of the soldiers' part
+const BH := 88.0
+const FIG_H := 66.0           ## height of the soldiers' part
 const FEAT := {"": 0, "hill": 1, "forest": 2, "marsh": 3, "river": 4, "town": 5}
 const ROUND_T := 1.5          ## seconds the picture of a round takes
 const INK := Color("23170c")
@@ -52,6 +52,7 @@ var shots: Array = []         ## [from, to] screen points
 var bursts: Array = []        ## [point, strength]
 var floats: Array = []        ## [point, text, colour]
 var _clock := 0.0
+var widths := {}               ## block id -> width: a lone unit spreads to fill its sector
 var hold_frame := false        ## screenshots: keep the round's picture where it is
 
 
@@ -104,7 +105,7 @@ func _col(s: int) -> Rect2:
 
 
 func _gap_px() -> float:
-	return _field().size.y * 0.075
+	return _field().size.y * 0.048
 
 
 ## Y of a side's front row in a sector (top-left corner of the counters).
@@ -112,6 +113,9 @@ func _front_y(side: String, s: int) -> float:
 	var c := _col(s)
 	var mid := c.position.y + c.size.y * 0.5
 	var g := float(tb.gaps[s]) * _gap_px() + 6.0
+	if String(tb.field[s]) == "river":
+		# the lines meet on the two banks, never standing in the water
+		g = maxf(g, _field().size.y * 0.082)
 	return mid + g if side == me else mid - g - BH
 
 
@@ -161,6 +165,7 @@ func _layout() -> void:
 ## Where every counter stands now.
 func _positions() -> Dictionary:
 	var out := {}
+	widths.clear()
 	for side in ["a", "d"]:
 		var groups := {}
 		for b in tb.side_blocks(side, true):
@@ -198,11 +203,18 @@ func _positions() -> Dictionary:
 				var line := i / per
 				var k := i % per
 				var n_here := mini(per, list.size() - line * per)
-				var x0 := c.position.x + (c.size.x - (n_here * (BW + gapx) - gapx)) * 0.5
+				# a thin line spreads out so the army fills the ground it holds
+				var w := clampf((c.size.x - 28.0 - gapx * float(n_here - 1)) / float(n_here), BW, 196.0)
+				var x0 := c.position.x + (c.size.x - (n_here * (w + gapx) - gapx)) * 0.5
 				var y := _row_y(side, s, r)
 				var dy := float(line) * (BH * 0.45)
-				out[int(list[i]["id"])] = Vector2(x0 + k * (BW + gapx) + float(line) * BW * 0.3, y + (dy if side == me else -dy))
+				widths[int(list[i]["id"])] = w
+				out[int(list[i]["id"])] = Vector2(x0 + k * (w + gapx) + float(line) * BW * 0.3, y + (dy if side == me else -dy))
 	return out
+
+
+func _bw(bid: int) -> float:
+	return float(widths.get(bid, BW))
 
 
 func _other(side: String) -> String:
@@ -247,7 +259,7 @@ func _block_at(p: Vector2) -> Dictionary:
 		for b in tb.side_blocks(side, true):
 			if bool(b["gone"]):
 				continue
-			var r := Rect2(_pos_of(int(b["id"])), Vector2(BW, BH))
+			var r := Rect2(_pos_of(int(b["id"])), Vector2(_bw(int(b["id"])), BH))
 			if r.has_point(p):
 				return b
 	return {}
@@ -289,19 +301,24 @@ func _ground_effect(s: int) -> Array:
 	var good := UiTheme.GOOD
 	var bad := UiTheme.BAD
 	var amber := Color("e6b450")
+	# always from our side: who gains, who pays
+	var who := "우리" if we_defend else "적"
+	var them := "적" if we_defend else "우리"
+	var mark := "▲" if we_defend else "▼"
+	var tone := good if we_defend else bad
 	match String(tb.field[s]):
 		"hill":
-			return ["%s 언덕: 방어 +18%%, 사격 +20%%" % ("▲" if we_defend else "▼"), good if we_defend else bad]
+			return ["%s 언덕: %s 방어 +18%%, 사격 +20%%" % [mark, who], tone]
 		"river":
 			if s == tb.ford:
-				return ["%s 여울: 건너는 쪽 -7%%" % ("▼" if we_defend else "▲"), bad if we_defend else good]
-			return ["%s 강: 건너는 쪽 -20%%, 느림" % ("▲" if we_defend else "▼"), good if we_defend else bad]
+				return ["%s 여울: %s가 건넘, %s -7%%" % [mark, them, them], tone]
+			return ["%s 강: %s가 건너야 함, %s -20%%, 느림" % [mark, them, them], tone]
 		"town":
-			return ["%s 마을 어귀: 방어 +20%%" % ("▲" if we_defend else "▼"), good if we_defend else bad]
+			return ["%s 마을 어귀: %s 방어 +20%%" % [mark, who], tone]
 		"forest":
-			return ["숲: 화살, 말 -40%", amber]
+			return ["숲: 양쪽 화살, 말 -40%", amber]
 		"marsh":
-			return ["늪: 모두 -15%, 말 -40%", amber]
+			return ["늪: 양쪽 모두 -15%, 말 -40%", amber]
 	return []
 
 
@@ -404,13 +421,14 @@ func _draw_overlay() -> void:
 func _draw_block(b: Dictionary, font: Font, reg: Font) -> void:
 	var bid := int(b["id"])
 	var p := _pos_of(bid)
+	var bw := _bw(bid)
 	var side := String(b["side"])
 	var n := sim.nation(tb.a_nid if side == "a" else tb.d_nid)
 	var tint: Color = n.color if n else Color("777777")
 	var alpha := 1.0
 	if bool(b["gone"]):
 		alpha = 1.0 - anim
-	var r := Rect2(p, Vector2(BW, BH))
+	var r := Rect2(p, Vector2(bw, BH))
 	# how far a broken unit has scattered
 	var scatter := 0.0
 	if bool(b["routed"]):
@@ -418,11 +436,11 @@ func _draw_block(b: Dictionary, font: Font, reg: Font) -> void:
 	# dust behind a charge
 	if bool(fx.get(bid, {}).get("charge", false)) and anim < 0.9:
 		var back_y := r.end.y - 18.0 if side == me else r.position.y + 10.0
-		for i in 6:
+		for i in int(bw / 19.0):
 			var dp := Vector2(r.position.x + 12.0 + i * 18.0, back_y + sin(float(i) * 2.1) * 4.0)
 			overlay.draw_circle(dp, 7.0 + anim * 8.0, Color(0.78, 0.68, 0.48, 0.32 * (1.0 - anim)))
 	# the ground they stand on, a little trodden
-	var foot := Rect2(p + Vector2(2.0, 8.0), Vector2(BW - 4.0, FIG_H - 6.0))
+	var foot := Rect2(p + Vector2(2.0, 8.0), Vector2(bw - 4.0, FIG_H - 6.0))
 	if scatter < 1.0:
 		var sbg := StyleBoxFlat.new()
 		sbg.bg_color = Color(0, 0, 0, 0.16 * alpha * (1.0 - scatter))
@@ -466,7 +484,7 @@ func _draw_block(b: Dictionary, font: Font, reg: Font) -> void:
 			overlay.draw_circle(pole + Vector2(0, -2.0), 3.6, Color(UiTheme.GILT, alpha))
 			overlay.draw_arc(pole + Vector2(0, -2.0), 3.6, 0.0, TAU, 12, Color(INK, alpha), 1.0)
 	# name plate
-	var plate := Rect2(p.x, p.y + FIG_H, BW, BH - FIG_H)
+	var plate := Rect2(p.x, p.y + FIG_H, bw, BH - FIG_H)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(INK, 0.86 * alpha)
 	sb.set_corner_radius_all(4)
@@ -479,20 +497,20 @@ func _draw_block(b: Dictionary, font: Font, reg: Font) -> void:
 	overlay.draw_style_box(sb, plate)
 	var ink := Color(UiTheme.IVORY, alpha)
 	var nm := String(b["name"])
-	overlay.draw_string(font, plate.position + Vector2(9, 13), nm, HORIZONTAL_ALIGNMENT_LEFT, BW - 50, 12, ink)
+	overlay.draw_string(font, plate.position + Vector2(9, 13), nm, HORIZONTAL_ALIGNMENT_LEFT, bw - 50, 12, ink)
 	var sub := String(FORM_GLYPH.get(String(b["formation"]), ""))
 	var sub_col := Color(PAPER, 0.7 * alpha)
 	if bool(b["routed"]):
 		sub = "무너짐"
 		sub_col = Color(UiTheme.BAD, alpha)
-	overlay.draw_string(reg, plate.position + Vector2(BW - 46, 13), sub, HORIZONTAL_ALIGNMENT_RIGHT, 40, 11, sub_col)
+	overlay.draw_string(reg, plate.position + Vector2(bw - 46, 13), sub, HORIZONTAL_ALIGNMENT_RIGHT, 40, 11, sub_col)
 	# where the ground helps or hurts this unit
 	var mark := _ground_mark(b)
 	if not mark.is_empty():
 		var mw := font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 		overlay.draw_string(font, plate.position + Vector2(13.0 + mw, 13), String(mark[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(mark[1], alpha))
 	var bx := plate.position.x + 9.0
-	var bwid := BW - 16.0
+	var bwid := bw - 16.0
 	var sy := plate.end.y - 6.0
 	overlay.draw_rect(Rect2(bx, sy - 3.0, bwid, 2.5), Color(1, 1, 1, 0.12 * alpha))
 	overlay.draw_rect(Rect2(bx, sy - 3.0, bwid * clampf(float(b["str"]) / 100.0, 0.0, 1.0), 2.5), Color(UiTheme.IVORY, alpha))
@@ -509,7 +527,7 @@ func _draw_block(b: Dictionary, font: Font, reg: Font) -> void:
 
 ## Where each soldier of a block stands (feet), by its formation and strength.
 func _figures(b: Dictionary, kind: String, area: Rect2) -> Array:
-	var full := int(BattleSprites.FULL.get(kind, 12))
+	var full := int(round(float(BattleSprites.FULL.get(kind, 12)) * clampf(area.size.x / (BW - 4.0), 1.0, 1.7)))
 	var n := maxi(1, int(round(float(full) * clampf(float(b["str"]) / 100.0, 0.0, 1.0))))
 	var form := String(b["formation"])
 	var side := String(b["side"])
@@ -518,14 +536,14 @@ func _figures(b: Dictionary, kind: String, area: Rect2) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(b["id"]) * 104729
 	var big := kind in ["horse", "light_horse", "horse_bow", "chariot", "elephant", "siege"]
-	var ranks := 2
+	var ranks := 2 if big else 3
 	var width := 1.0
 	match form:
 		"deep":
-			ranks = 3 if big else 4
+			ranks = 3 if big else 5
 			width = 0.62
 		"testudo":
-			ranks = 3
+			ranks = 4
 			width = 0.74
 		"wedge":
 			ranks = 3 if big else 4
@@ -637,7 +655,7 @@ func _draw_order(b: Dictionary, r: Rect2) -> void:
 			overlay.draw_polyline(pts, col, 3.0, true)
 			_arrow(pts[7], pts[8], col, 3.0)
 		"rally":
-			overlay.draw_arc(c, BW * 0.62, 0.0, TAU, 28, Color(UiTheme.GILT, 0.8), 2.0)
+			overlay.draw_arc(c, r.size.x * 0.62, 0.0, TAU, 28, Color(UiTheme.GILT, 0.8), 2.0)
 
 
 func _arrow(a: Vector2, b: Vector2, col: Color, w: float) -> void:
@@ -956,8 +974,8 @@ func _play_round() -> void:
 	for e in tb.events:
 		match String(e["kind"]):
 			"volley":
-				var a: Vector2 = cur_pos.get(int(e["block"]), Vector2.ZERO) + Vector2(BW * 0.5, BH * 0.5)
-				var t: Vector2 = cur_pos.get(int(e["target"]), Vector2.ZERO) + Vector2(BW * 0.5, BH * 0.5)
+				var a: Vector2 = cur_pos.get(int(e["block"]), Vector2.ZERO) + Vector2(_bw(int(e["block"])) * 0.5, BH * 0.5)
+				var t: Vector2 = cur_pos.get(int(e["target"]), Vector2.ZERO) + Vector2(_bw(int(e["target"])) * 0.5, BH * 0.5)
 				shots.append([a, t])
 			"clash":
 				var s := int(e["sector"])
@@ -968,7 +986,7 @@ func _play_round() -> void:
 	for b in tb.blocks:
 		var lost := float(str_before[int(b["id"])]) - float(b["str"])
 		if lost >= 0.5:
-			var p: Vector2 = cur_pos.get(int(b["id"]), Vector2.ZERO) + Vector2(BW * 0.5 - 40.0, BH + 30.0 if String(b["side"]) == me else -4.0)
+			var p: Vector2 = cur_pos.get(int(b["id"]), Vector2.ZERO) + Vector2(_bw(int(b["id"])) * 0.5 - 40.0, BH + 30.0 if String(b["side"]) == me else -4.0)
 			var col := UiTheme.BAD if String(b["side"]) == me else UiTheme.GOOD
 			floats.append([p, "-%d" % int(round(lost)), col])
 	anim = 0.0

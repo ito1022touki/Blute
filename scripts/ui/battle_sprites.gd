@@ -38,8 +38,8 @@ const OF_TYPE := {"spearman": "spear", "swordsman": "sword", "levy": "levy", "ar
 	"elephant": "elephant", "siege": "siege"}
 
 ## Figures in a block at full strength.
-const FULL := {"spear": 12, "sword": 12, "levy": 14, "bow": 10, "sling": 10, "horse": 6, "light_horse": 6,
-	"horse_bow": 6, "chariot": 3, "elephant": 2, "siege": 2}
+const FULL := {"spear": 18, "sword": 18, "levy": 21, "bow": 15, "sling": 15, "horse": 9, "light_horse": 9,
+	"horse_bow": 9, "chariot": 4, "elephant": 3, "siege": 3}
 
 static var _cache := {}
 
@@ -49,7 +49,7 @@ static func kind_of(unit_type: String) -> String:
 
 
 static func draw_size(kind: String) -> Vector2:
-	return KINDS.get(kind, KINDS["spear"])[1]
+	return KINDS.get(kind, KINDS["spear"])[1] * 1.12
 
 
 ## [figure, colours] textures for a kind.

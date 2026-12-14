@@ -150,6 +150,38 @@ func terrain_name() -> String:
 	return String(Military.TERRAIN_NAME.get(terr, terr))
 
 
+## One sentence on the ground as it is drawn: "평야이고, 가운데와 오른쪽에 강이 흐릅니다. 가운데에 여울이 있습니다."
+func field_sentence() -> String:
+	var by := {}
+	for s in 3:
+		var f := String(field[s])
+		if f == "":
+			continue
+		if not by.has(f):
+			by[f] = []
+		by[f].append(SECTOR_NAME[s])
+	if by.is_empty():
+		return "트인 %s에서 싸웁니다." % terrain_name()
+	var verb := {"river": ["강이 흐르고", "강이 흐릅니다"], "hill": ["언덕이 솟아 있고", "언덕이 솟아 있습니다"],
+		"forest": ["숲이 우거지고", "숲이 우거져 있습니다"], "marsh": ["늪이 있고", "늪이 있습니다"],
+		"town": ["마을이 있고", "마을이 있습니다"]}
+	var keys := by.keys()
+	var parts := []
+	for k in keys.size():
+		var f := String(keys[k])
+		var where: Array = by[f]
+		var w := "온 전장에"
+		if where.size() == 1:
+			w = "%s에" % where[0]
+		elif where.size() == 2:
+			w = "%s %s에" % [Simulation.jo(String(where[0]), "와"), where[1]]
+		parts.append("%s %s" % [w, verb[f][1 if k == keys.size() - 1 else 0]])
+	var out := "전장은 %s이고, %s." % [terrain_name(), ", ".join(parts)]
+	if ford >= 0:
+		out += " %s 강에는 건너기 쉬운 여울이 있습니다." % SECTOR_NAME[ford]
+	return out
+
+
 func feature_name(f: String) -> String:
 	return {"hill": "언덕", "forest": "숲", "river": "강", "marsh": "늪", "town": "마을 어귀"}.get(f, "트인 땅")
 
@@ -420,7 +452,7 @@ func move_general(b: Dictionary) -> void:
 
 func start() -> void:
 	phase = "fight"
-	_log(0, "%s 군이 %s 군에 맞섭니다. 전장은 %s입니다." % [_name("a"), _name("d"), terrain_name()], "")
+	_log(0, "%s 군이 %s 군에 맞섭니다. %s" % [_name("a"), _name("d"), field_sentence()], "")
 
 
 func _name(side: String) -> String:
