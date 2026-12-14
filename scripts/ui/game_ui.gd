@@ -1227,6 +1227,7 @@ func _fill_province() -> void:
 			t.tooltip_text = "%s 짓기, %d턴\n%s\n%s%s" % [b["name"], int(b.get("turns", 1)), UiText.cost(b["cost_gold"], b["cost_prod"]), UiText.stats(b.get("stats", {}), sim), ("\n\n" + why) if why != "" else ""]
 			t.pressed.connect(func():
 				if sim.economy.build(me, pid, bid):
+					Sfx.play("build")
 					toast("%s 공사를 시작했습니다" % b["name"])
 					refresh())
 			tiles.add_child(t)
@@ -1250,6 +1251,7 @@ func _fill_province() -> void:
 				ub.tooltip_text = "%s 모집 (다음 턴에 나옵니다)\n공격 %d, 방어 %d, 이동 %d\n%s, 유지비 %.1f%s" % [d["name"], d["attack"], d["defense"], d["moves"], UiText.cost(d["cost_gold"], d["cost_prod"], d["manpower"]), d["upkeep"], ("\n\n" + why2) if why2 != "" else ""]
 				ub.pressed.connect(func():
 					if sim.military.recruit(me, pid, tix):
+						Sfx.play("recruit")
 						toast("%s 모집했습니다" % Simulation.jo(d["name"], "를"))
 						refresh())
 				ug.add_child(ub)
@@ -1877,6 +1879,7 @@ func show_epilogue(reason: String) -> void:
 	var r := sim.legacy.ranking()
 	var lines := []
 	var title := "고대의 끝"
+	Sfx.play("fame")
 	if me != null:
 		if reason == "fallen":
 			title = "%s의 끝" % me.name
@@ -1970,6 +1973,7 @@ func _tab_overview(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 		var why2 := sim.military.can_recruit(n, n.capital, -1)
 		v.add_child(_ibtn("division", "사단 편성 (%s, 2턴)" % UiText.cost(dv["cost_gold"], dv["cost_prod"], dv["manpower"]), why2, func():
 			if sim.military.recruit(n, n.capital, -1):
+				Sfx.play("recruit")
 				toast("사단 편성을 시작했습니다")
 				refresh()))
 		var sh := _hbox(4)
@@ -2217,9 +2221,26 @@ func _on_notified(_text: String, _kind: String) -> void:
 		var l: Dictionary = sim.log_lines[-1]
 		if AlertRules.is_notice(l):
 			_add_notice(l)
+		_note_sound(l)
 		if AlertRules.big_pause(l, sim.player) and not _muted.has("big:" + String(l.get("tag", ""))):
 			_big_queue.append(l)
 	_rebuild_log()
+
+
+## One sound for a piece of news that touches the player.
+func _note_sound(l: Dictionary) -> void:
+	if sim.player == 0:
+		return
+	var tag := String(l.get("tag", ""))
+	var kind := String(l.get("kind", ""))
+	if tag == "ambition":
+		Sfx.play("fame")
+	elif kind == "war" and sim.player in l.get("about", []):
+		Sfx.play("war")
+	elif kind == "peace" and sim.player in l.get("about", []):
+		Sfx.play("peace")
+	elif AlertRules.is_notice(l):
+		Sfx.play("alert")
 
 
 # ================================================================== alerts and notices
@@ -2377,6 +2398,7 @@ func _show_big_next() -> void:
 		return
 	var l: Dictionary = _big_queue.pop_front()
 	var tag: String = l.get("tag", "")
+	Sfx.play("event")
 	var pid := int(l.get("pid", -1))
 	var opts := [["확인", func(): _show_big_next()]]
 	if pid > 0:
@@ -2446,6 +2468,7 @@ func _show_chronicle() -> void:
 ## options: [[label, callable, effects text?], ...]
 func dialog(title: String, body: String, options: Array, seed := -1.0, tint := UiTheme.GILT, extra: Control = null) -> void:
 	autoplay = false
+	Sfx.play("scroll")
 	_sync_speed()
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0, 0, 0.22 if seed >= 0.0 else 0.4)
@@ -2639,8 +2662,68 @@ func show_era_change() -> void:
 
 
 func _show_game_menu() -> void:
-	dialog("메뉴", "스페이스: 턴 넘기기\n1~6: 지도 바꾸기\n왼쪽 클릭: 지역과 내 부대 고르기\n오른쪽 클릭: 고른 부대 보내기\nTab: 장부 접기·펴기\nF5 저장, F9 불러오기", [["계속하기", func(): pass], ["빠른 저장 (F5)", func(): save_requested.emit()],
-		["불러오기 (F9)", func(): load_requested.emit()], ["처음 화면으로", func(): menu_requested.emit()]])
+	dialog("메뉴", "스페이스: 턴 넘기기\n1~6: 지도 바꾸기\n왼쪽 클릭: 지역과 내 부대 고르기\n오른쪽 클릭: 고른 부대 보내기\nTab: 장부 접고 펴기\nM: 소리 끄고 켜기\nF5 저장, F9 불러오기", [["계속하기", func(): pass], ["빠른 저장 (F5)", func(): save_requested.emit()],
+		["불러오기 (F9)", func(): load_requested.emit()], ["처음 화면으로", func(): menu_requested.emit()]], -1.0, UiTheme.GILT, _sound_panel())
+
+
+const SCROLL_INK := Color("2b1d10")
+
+## Three volume sliders and a mute box, saved as they move.
+func _sound_panel() -> Control:
+	var box := _vbox(4)
+	if Sfx.inst == null:
+		return box
+	var head := UiTheme.label("소리", "Lead")
+	head.add_theme_color_override("font_color", SCROLL_INK)
+	box.add_child(head)
+	for row in [["master", "전체"], ["music", "음악"], ["sfx", "효과음"]]:
+		var h := _hbox(10)
+		var l := UiTheme.label(row[1], "Small")
+		l.add_theme_color_override("font_color", SCROLL_INK)
+		l.custom_minimum_size.x = 70
+		h.add_child(l)
+		var sl := HSlider.new()
+		sl.min_value = 0.0
+		sl.max_value = 1.0
+		sl.step = 0.05
+		sl.value = float(Sfx.inst.vol[row[0]])
+		sl.custom_minimum_size = Vector2(260, 24)
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sl.focus_mode = Control.FOCUS_NONE
+		var track := StyleBoxFlat.new()
+		track.bg_color = Color("c9b48a")
+		track.set_corner_radius_all(3)
+		track.content_margin_top = 3
+		track.content_margin_bottom = 3
+		var fill := track.duplicate()
+		fill.bg_color = Color("8a5a24")
+		sl.add_theme_stylebox_override("slider", track)
+		sl.add_theme_stylebox_override("grabber_area", fill)
+		sl.add_theme_stylebox_override("grabber_area_highlight", fill)
+		var key: String = row[0]
+		var pct := UiTheme.label("%d%%" % int(round(sl.value * 100)), "Small")
+		pct.add_theme_color_override("font_color", SCROLL_INK)
+		pct.custom_minimum_size.x = 48
+		sl.value_changed.connect(func(v: float):
+			Sfx.inst.set_volume(key, v)
+			pct.text = "%d%%" % int(round(v * 100))
+			if key != "music":
+				Sfx.play("click"))
+		h.add_child(sl)
+		h.add_child(pct)
+		box.add_child(h)
+	var mute := CheckBox.new()
+	mute.text = "소리 끄기 (M)"
+	mute.button_pressed = Sfx.inst.muted
+	mute.add_theme_color_override("font_color", SCROLL_INK)
+	mute.add_theme_color_override("font_pressed_color", SCROLL_INK)
+	mute.add_theme_color_override("font_hover_color", SCROLL_INK)
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		mute.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	mute.focus_mode = Control.FOCUS_NONE
+	mute.toggled.connect(func(on: bool): Sfx.inst.set_muted(on))
+	box.add_child(mute)
+	return box
 
 
 ## Map-mode buttons for screens without the minimap (the nation picker).

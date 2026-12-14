@@ -957,6 +957,7 @@ func _play_round() -> void:
 	tb.step()
 	prev_pos = before
 	cur_pos = _positions()
+	_round_sound()
 	shots.clear()
 	bursts.clear()
 	floats.clear()
@@ -993,6 +994,21 @@ func _play_round() -> void:
 	_refresh()
 
 
+## The round heard: arrows, a cavalry charge, bronze on bronze, then the outcome.
+func _round_sound() -> void:
+	var kinds := {}
+	for e in tb.events:
+		kinds[String(e["kind"])] = true
+	if kinds.has("volley"):
+		Sfx.play("arrows")
+	if kinds.has("charge"):
+		Sfx.play("charge", -2.0)
+	if kinds.has("clash"):
+		Sfx.play("clash%d" % (randi() % 3 + 1))
+	if tb.phase == "done":
+		Sfx.play("win" if tb.winner == me else "loss")
+
+
 func _fx(bid: int, what: String) -> void:
 	if not fx.has(bid):
 		fx[bid] = {}
@@ -1007,6 +1023,7 @@ func _auto_finish() -> void:
 	while tb.phase != "done":
 		tb.step()
 	tb.player_side = keep
+	Sfx.play("win" if tb.winner == me else "loss")
 	floats.clear()
 	shots.clear()
 	bursts.clear()

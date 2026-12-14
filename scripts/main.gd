@@ -40,6 +40,7 @@ var _bench_path: Array[Vector3] = []
 
 func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
+	add_child(Sfx.new())
 	if map_data.load_from(PROVINCES_JSON, PROVINCE_IDS) != OK:
 		push_error("지도 데이터를 읽지 못했습니다.")
 		return
@@ -74,6 +75,7 @@ func _ready() -> void:
 	sim.civil_war_started.connect(_on_civil_war)
 	_set_mode(MapView.Mode.POLITICAL)
 	ui.show_menu(FileAccess.file_exists(QUICKSAVE))
+	Sfx.music("peace")
 	print("Blüte: %d provinces, map %dx%d, loaded in %d ms" % [
 		map_data.province_count(), map_data.width, map_data.height, Time.get_ticks_msec() - t0])
 
@@ -156,6 +158,7 @@ func _end_turn() -> void:
 	sim.military.interactive = sim.player != 0 and ui.battle_mode == "ask"
 	sim.end_turn()
 	_busy = false
+	Sfx.play("turn")
 	for uid in unit_layer.selected_ids.keys():
 		if sim.military.find_unit(uid).is_empty():
 			unit_layer.selected_ids.erase(uid)
@@ -216,6 +219,13 @@ func _after_world_change() -> void:
 	_refresh_map()
 	unit_layer.queue_redraw()
 	ui.refresh()
+	_sync_music()
+
+
+## War drums while the player's nation fights, the lyre in peace.
+func _sync_music() -> void:
+	var at_war := in_game and sim.player != 0 and sim.diplomacy.is_at_war(sim.player)
+	Sfx.music("war" if at_war else "peace")
 
 
 func _on_civil_war(old_id: int, new_id: int) -> void:
@@ -300,6 +310,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					ui.toggle_ledger()
 			KEY_F3:
 				_start_benchmark()
+			KEY_M:
+				if Sfx.inst != null:
+					Sfx.inst.set_muted(not Sfx.inst.muted)
+					ui.toast("소리를 껐습니다" if Sfx.inst.muted else "소리를 켰습니다")
 
 
 func _click(pid: int) -> void:
@@ -499,6 +513,8 @@ func _save_screenshot(path: String) -> void:
 							view.sel = int(b["id"])
 							break
 					view._refresh()
+			elif opts.get("dialog", "") == "menu":
+				ui._show_game_menu()
 			elif opts.get("dialog", "") == "epilogue":
 				sim.year = Legacy.END_YEAR
 				ui.show_epilogue("time")
