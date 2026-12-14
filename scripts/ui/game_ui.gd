@@ -3190,6 +3190,7 @@ func show_peace_offer(offer: Dictionary) -> void:
 			body = "%s 항복하며 우리가 점령한 지역 %d개를 내주겠다고 합니다." % [Simulation.jo(from.name, "가"), int(offer["provinces"])]
 	var fid := from.id
 	var terms: String = offer["terms"]
+	_next_art = "procession"
 	dialog("강화 제안", body, [["받아들인다", func():
 		sim.pending_peace.erase(offer)
 		if w in sim.wars:
@@ -3199,6 +3200,7 @@ func show_peace_offer(offer: Dictionary) -> void:
 func show_civil_war(old_id: int, new_id: int) -> void:
 	var o := sim.nation(old_id)
 	var r := sim.nation(new_id)
+	_next_art = "camp"
 	dialog("내전", "%s 나라가 둘로 갈라졌습니다. %s %d개 지역을 차지하고 %s 체제를 내세웁니다.\n어느 편을 이끌지 고르세요." % [
 		o.name, Simulation.jo(r.name, "가"), r.province_count, sim.rules.ideology_name(r.gov)],
 		[["%s 이끈다 (기존 정부)" % Simulation.jo(o.name, "를"), func(): pass],
@@ -3207,8 +3209,9 @@ func show_civil_war(old_id: int, new_id: int) -> void:
 
 
 func show_exiled() -> void:
+	_next_art = "ruins"
 	dialog("나라를 잃었습니다", "마지막 땅까지 점령당했습니다. 망명 정부로 남아 옛 땅의 주인이 흔들릴 때를 기다릴 수 있습니다.",
-		[["망명 정부로 기다린다", func(): pass], ["지켜보기로 바꾼다", func(): player_switch_requested.emit(0)]], 21.0, Color("5a5a66"))
+		[["망명 정부로 기다린다", func(): pass], ["지켜보기로 바꾼다", func(): player_switch_requested.emit(0)]], 21.0, Color("8a8a96"))
 
 
 func show_era_change() -> void:
