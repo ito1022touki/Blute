@@ -411,7 +411,7 @@ func _nation_summary(parent: Control, n: NationRegistry.Nation) -> void:
 	var lines := [
 		"체제: %s" % sim.rules.ideology_name(n.gov),
 		"땅: 지역 %d개, 인구 %s" % [n.province_count, UiText.pop(sim.total_pop(n.id))],
-		"수도: %s" % sim.map.get_province(n.capital).get("name", "-"),
+		"수도: %s" % sim.place_name(n.capital),
 		"안정: %d" % int(n.stability),
 		"이웃 나라: %d" % sim.neighbor_nations(n.id).size(),
 	]
@@ -1160,7 +1160,7 @@ func _refresh_ruler(me: NationRegistry.Nation) -> void:
 	g.add_theme_constant_override("h_separation", 14)
 	g.add_theme_constant_override("v_separation", 2)
 	_ruler_box.add_child(g)
-	var cap: String = sim.map.get_province(me.capital).get("name", "-") if me.capital > 0 else "없음"
+	var cap: String = sim.place_name(me.capital) if me.capital > 0 else "없음"
 	# four facts, large enough to read at a glance; the rest is in the ledger
 	var rows := [
 		["city", "%s" % cap, UiTheme.IVORY, "수도 %s\n인구 %s, 지역 %d개" % [cap, UiText.pop(sim.total_pop(me.id)), me.province_count]],
@@ -1385,8 +1385,12 @@ func _fill_province() -> void:
 	var hv := _vbox(-2)
 	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(hv)
-	hv.add_child(UiTheme.label(p.get("name", ""), "Heading", true))
-	hv.add_child(UiTheme.label("%s, %s%s" % [owner.name if owner else "주인 없는 땅", terrain.get("name", ""), ", 바닷가" if p.get("coastal", false) else ""], "Caption", true))
+	# the era's town name heads the card; today's name, when different, is a hint at where it is
+	var place := sim.place_name(pid)
+	var today := String(p.get("name", ""))
+	hv.add_child(UiTheme.label(place, "Heading", true))
+	hv.add_child(UiTheme.label("%s, %s%s%s" % [owner.name if owner else "주인 없는 땅", terrain.get("name", ""), ", 바닷가" if p.get("coastal", false) else "",
+		(", 오늘날 " + today) if today != place and today != "" else ""], "Caption", true))
 	if ctrl != null and owner != null and ctrl.id != owner.id:
 		var occ := _chip("war", "%s 점령 중" % ctrl.name, "적이 이 땅을 차지하고 있습니다. 세금과 생산이 끊기고 식량이 줄어듭니다.", UiTheme.BAD)
 		_prov_box.add_child(occ)
@@ -1785,7 +1789,7 @@ func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 		var u := sim.officers.unit_of(g)
 		var where := "대기 중"
 		if not u.is_empty():
-			where = String(sim.map.get_province(int(u["p"])).get("name", ""))
+			where = String(sim.place_name(int(u["p"])))
 		var risk := float(g["fame"]) > float(g["loyalty"])
 		var b := UiTheme.icon_button("general", "%s %s, %s (%s)" % [g["name"], "★".repeat(int(g["skill"])), sim.officers.trait_names(g), where], 18, "GhostButton")
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -1875,7 +1879,7 @@ func offer_next_battle() -> void:
 	var ours: Array = sides[0] if mine_att else sides[1]
 	var theirs: Array = sides[1] if mine_att else sides[0]
 	var foe := sim.nation(int(theirs[0]["n"]))
-	var place: String = _map_data.get_province(int(pb["pid"])).get("name", "")
+	var place: String = sim.place_name(int(pb["pid"]))
 	var sum := func(list: Array) -> int:
 		var t := 0.0
 		for u in list:
@@ -2929,7 +2933,7 @@ func _refresh_alerts() -> void:
 		var me := sim.player_nation()
 		if me != null:
 			_big_queue.append({"tag": "capital", "pid": me.capital,
-				"text": "적군이 수도 %s 가까이 왔습니다. 군대를 불러들이거나 강화를 서두르세요." % sim.map.get_province(me.capital).get("name", "")})
+				"text": "적군이 수도 %s 가까이 왔습니다. 군대를 불러들이거나 강화를 서두르세요." % sim.place_name(me.capital)})
 	_last_alert_keys = keys
 
 

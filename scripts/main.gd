@@ -474,7 +474,7 @@ func _order_move(pid: int) -> void:
 			ok += 1
 	unit_layer.queue_redraw()
 	if ok > 0:
-		ui.toast("%s 향해 출발합니다 (부대 %d)" % [Simulation.jo(map_data.get_province(pid).get("name", ""), "로"), ok])
+		ui.toast("%s 향해 출발합니다 (부대 %d)" % [Simulation.jo(sim.place_name(pid), "로"), ok])
 	else:
 		ui.toast("그곳으로 가는 길이 없습니다")
 

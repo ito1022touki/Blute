@@ -266,6 +266,18 @@ func player_nation() -> NationRegistry.Nation:
 	return nations.get_nation(player) if player != 0 else null
 
 
+## What a place is called in text: its main town's name for the era when it has one
+## (왕검성, not 남포특별시; 로마, not 로마 2), else the province's own name.
+func place_name(pid: int) -> String:
+	if pid <= 0:
+		return ""
+	if cities != null:
+		var c := cities.main_city(pid)
+		if not c.is_empty() and String(c.get("name", "")) != "":
+			return String(c["name"])
+	return String(map.get_province(pid).get("name", ""))
+
+
 func years_label(y: float = INF) -> String:
 	if y == INF:
 		y = year

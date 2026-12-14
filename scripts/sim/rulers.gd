@@ -22,6 +22,11 @@ const TRAITS := {
 }
 const GOOD_TRAITS := ["wise", "just", "brave", "builder", "shrewd", "beloved"]
 
+## Later rulers of these nations, once their own list is used up: plain names of
+## the same people, not famous figures from elsewhere.
+const KOREAN_NAMES := ["해부", "고루", "부여", "연타", "을두", "명림", "송양", "협보", "오이", "마리", "재사", "부분노"]
+const FALLBACK_TAG := {"GJS": KOREAN_NAMES, "BUY": KOREAN_NAMES, "JIN": KOREAN_NAMES}
+
 ## Ruler names: some nations have their own, the rest draw from their culture.
 const NAMES_TAG := {
 	"ROM": ["푸블리우스 코르넬리우스", "퀸투스 파비우스", "마르쿠스 클라우디우스", "티투스 퀸크티우스", "루키우스 아이밀리우스",
@@ -31,7 +36,7 @@ const NAMES_TAG := {
 	"SEL": ["안티오코스", "셀레우코스", "데메트리오스", "알렉산드로스"],
 	"MAC": ["필리포스", "페르세우스", "안티고노스", "데메트리오스"],
 	"PAR": ["아르사케스", "미트리다테스", "프라아테스", "아르타바누스"],
-	"HAN": ["유방", "유영", "유항", "유계", "유철", "유불릉", "유순", "유석"],
+	"HAN": ["유방", "유영", "유항", "유계", "유철", "유불릉", "유순", "유석", "유오", "유간", "유수", "유장", "유달", "유조", "유호", "유보", "유지", "유굉", "유협"],
 	"GJS": ["준왕", "위만", "우거", "기준", "부왕"],
 	"BUY": ["해부루", "금와", "대소", "해모수"],
 	"MRY": ["브리하드라타", "다샤라타", "삼프라티", "샬리슈카", "데바바르만"],
@@ -165,8 +170,19 @@ func _succeed(n: NationRegistry.Nation, why: String) -> void:
 
 
 func _crown(n: NationRegistry.Nation, age: int, name: String, traits: Array = []) -> void:
+	# Nations with their own list of rulers follow it in order (준왕, 위만, 우거…),
+	# so history does not run backwards; past its end the names are drawn at random.
+	var pool: Array = NAMES_TAG.get(n.tag, [])
+	var prev := int(n.ruler.get("pool_i", pool.find(String(n.ruler.get("name", "")))))
+	var pool_i := prev
+	if name == "" and not pool.is_empty():
+		pool_i = prev + 1
+		if pool_i < pool.size():
+			name = String(pool[pool_i])
+		else:
+			pool_i = pool.size()
 	if name == "":
-		name = _pick_name(n)
+		name = _pick_name(n, not pool.is_empty())
 	if traits.is_empty():
 		var keys := TRAITS.keys()
 		var a: String = GOOD_TRAITS[sim.rng.randi() % GOOD_TRAITS.size()]
@@ -181,12 +197,16 @@ func _crown(n: NationRegistry.Nation, age: int, name: String, traits: Array = []
 		ordinal = int(n.regnal.get(name, 0)) + 1
 		n.regnal[name] = ordinal
 	n.ruler = {"name": name, "ordinal": ordinal, "age": age, "traits": traits, "since": sim.turn,
-		"seed": sim.rng.randi() % 1000000}
+		"seed": sim.rng.randi() % 1000000, "pool_i": pool_i}
 	_apply_mod(n)
 
 
-func _pick_name(n: NationRegistry.Nation) -> String:
-	var pool: Array = NAMES_TAG.get(n.tag, [])
+## After a nation's own list runs out, later rulers take names from its culture,
+## so the famous ones do not come back.
+func _pick_name(n: NationRegistry.Nation, culture_only := false) -> String:
+	var pool: Array = [] if culture_only else NAMES_TAG.get(n.tag, [])
+	if pool.is_empty():
+		pool = FALLBACK_TAG.get(n.tag, [])
 	if pool.is_empty():
 		pool = Generals.GIVEN.get(n.culture, Generals.GIVEN["generic"])
 	return String(pool[sim.rng.randi() % pool.size()])

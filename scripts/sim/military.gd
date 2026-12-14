@@ -855,7 +855,7 @@ func battle(attackers: Array, pid: int, defenders: Array) -> bool:
 			if float(v["hp"]) > 5.0:
 				_retreat(v)
 	_remove_dead()
-	var place: String = sim.map.get_province(pid).get("name", "")
+	var place: String = sim.place_name(pid)
 	var rep := {
 		"id": sim.next_battle_id, "turn": sim.turn, "year": sim.years_label(), "pid": pid, "place": place,
 		"terrain": TERRAIN_NAME.get(terr, terr), "width": int(WIDTH.get(terr, 4)), "winner": "a" if won else "d",
@@ -1070,7 +1070,7 @@ func assault(nid: int, pid: int) -> bool:
 		u["mv"] = 0.0
 	var n := sim.nation(nid)
 	var defender := sim.nation(sim.controller[pid])
-	var place: String = sim.map.get_province(pid).get("name", "")
+	var place: String = sim.place_name(pid)
 	var rep := {
 		"id": sim.next_battle_id, "turn": sim.turn, "year": sim.years_label(), "pid": pid, "place": place,
 		"terrain": "성벽", "width": 0, "winner": "a" if won else "d", "assault": true,
@@ -1199,7 +1199,7 @@ func _sea_crossing_blocked(u: Dictionary, from: int, to: int) -> bool:
 	if not escort.is_empty():
 		_hit(escort, clampf(22.0 / maxf(r, 0.2), 5.0, 50.0))
 		_hit(foes, clampf(22.0 * r, 5.0, 50.0))
-	var place: String = sim.map.get_province(to).get("name", "")
+	var place: String = sim.place_name(to)
 	if r > 1.0:
 		sim.notify("%s 앞바다 해전: 호위 함대가 길을 열었습니다" % place, "battle", [nid, int(foes[0]["n"])], to, "battle")
 		_remove_dead()
@@ -1223,7 +1223,7 @@ func _sea_battle(attackers: Array, foes: Array, pid: int) -> bool:
 	var r := ap / maxf(dp, 0.1) * _roll()
 	_hit(attackers, clampf(22.0 / maxf(r, 0.2), 5.0, 50.0))
 	_hit(foes, clampf(22.0 * r, 5.0, 50.0))
-	var place: String = sim.map.get_province(pid).get("name", "")
+	var place: String = sim.place_name(pid)
 	sim.notify("%s 앞바다 해전: %s 승리" % [place, sim.nation(int(attackers[0]["n"])).name if r > 1.0 else sim.nation(int(foes[0]["n"])).name], "battle", [int(attackers[0]["n"]), int(foes[0]["n"])], pid, "battle")
 	_remove_dead()
 	return r > 1.0 and float(attackers[0]["hp"]) > 5.0

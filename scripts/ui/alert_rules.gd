@@ -94,17 +94,17 @@ static func collect(sim: Simulation) -> Array:
 						break
 		if cap_threat:
 			out.append(_a("capital", "siege", DANGER, "수도가 위협받습니다",
-				"!적군이 수도 %s 가까이 있습니다.\n수도를 잃으면 안정이 크게 떨어집니다." % sim.map.get_province(me.capital).get("name", ""), "", me.capital))
+				"!적군이 수도 %s 가까이 있습니다.\n수도를 잃으면 안정이 크게 떨어집니다." % sim.place_name(me.capital), "", me.capital))
 		if siege_pid > 0:
 			var occ := 0
 			for pid in provs:
 				if sim.controller[pid] != me.id:
 					occ += 1
 			out.append(_a("siege", "walls", DANGER, "적이 우리 땅에 있습니다",
-				"%s에 적군\n점령당한 땅 %d곳" % [sim.map.get_province(siege_pid).get("name", ""), occ], "", siege_pid))
+				"%s에 적군\n점령당한 땅 %d곳" % [sim.place_name(siege_pid), occ], "", siege_pid))
 		elif near_pid > 0:
 			out.append(_a("border", "army", WARN, "국경에 적군",
-				"%s에 적군이 모였습니다." % sim.map.get_province(near_pid).get("name", ""), "", near_pid))
+				"%s에 적군이 모였습니다." % sim.place_name(near_pid), "", near_pid))
 		var idle := 0
 		var idle_pid := -1
 		for u in sim.military.units_of(me.id):
@@ -148,7 +148,7 @@ static func collect(sim: Simulation) -> Array:
 				break
 		if can_storm > 0:
 			out.append(_a("assault", "assault", WARN, "강습할 수 있는 성",
-				"%s 성벽이 약해졌습니다.\n+강습하면 이길 가능성이 높습니다." % sim.map.get_province(can_storm).get("name", ""), "", can_storm))
+				"%s 성벽이 약해졌습니다.\n+강습하면 이길 가능성이 높습니다." % sim.place_name(can_storm), "", can_storm))
 	if me.war_exhaustion >= 40.0:
 		out.append(_a("exhaustion", "exhaustion", DANGER if me.war_exhaustion >= 70.0 else WARN, "전쟁 피로 %d%%" % int(me.war_exhaustion),
 			"전쟁 피로 %d%%\n안정 %+.1f\n강화를 맺으면 줄어듭니다." % [int(me.war_exhaustion), -me.war_exhaustion * 0.25], "외교"))

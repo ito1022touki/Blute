@@ -453,7 +453,7 @@ func _construction() -> void:
 			_finish_wonder(pid, item, by)
 		else:
 			sim.buildings[pid] |= 1 << item
-			sim.notify("%s에 %s 완공" % [sim.map.get_province(pid)["name"], sim.rules.buildings[item]["name"]], "build", [by])
+			sim.notify("%s에 %s 완공" % [sim.place_name(pid), sim.rules.buildings[item]["name"]], "build", [by])
 
 
 func _finish_wonder(pid: int, item: int, by: int) -> void:

@@ -1267,7 +1267,7 @@ func apply() -> bool:
 			"d": float(rl["d"]) / maxf(side_blocks("d", true).size(), 1.0), "note": rl["note"]})
 	var rep := {
 		"id": sim.next_battle_id, "turn": sim.turn, "year": sim.years_label(), "pid": pid,
-		"place": String(sim.map.get_province(pid).get("name", "")), "terrain": terrain_name(),
+		"place": String(sim.place_name(pid)), "terrain": terrain_name(),
 		"width": front_cap() * 3, "winner": winner, "tactical": true,
 		"a": _report_side("a"), "d": _report_side("d"), "phases": phases, "notes": notes,
 	}

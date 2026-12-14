@@ -728,7 +728,7 @@ func _fill_head() -> void:
 	for c in head_box.get_children():
 		c.queue_free()
 	var title := Label.new()
-	var place: String = sim.map.get_province(tb.pid).get("name", "")
+	var place: String = sim.place_name(tb.pid)
 	title.text = "%s 전투" % place
 	if UiTheme.display:
 		title.add_theme_font_override("font", UiTheme.display)
