@@ -62,6 +62,8 @@ func _carry_old_saves() -> void:
 func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	_carry_old_saves()
+	if not Array(OS.get_cmdline_user_args()).any(func(a): return String(a).begins_with("--screenshot")):
+		DisplayPrefs.apply_saved()
 	add_child(Sfx.new())
 	if map_data.load_from(PROVINCES_JSON, PROVINCE_IDS) != OK:
 		push_error("지도 데이터를 읽지 못했습니다.")
@@ -362,6 +364,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					ui.toggle_ledger()
 			KEY_F3:
 				_start_benchmark()
+			KEY_F11:
+				DisplayPrefs.set_fullscreen(not DisplayPrefs.is_fullscreen())
 			KEY_M:
 				if Sfx.inst != null:
 					Sfx.inst.set_muted(not Sfx.inst.muted)
