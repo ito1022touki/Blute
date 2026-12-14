@@ -110,6 +110,7 @@ func _ready() -> void:
 	ui.start_requested.connect(_on_start)
 	ui.nation_chosen.connect(_on_nation_chosen)
 	ui.load_requested.connect(_quick_load)
+	ui.quickload_requested.connect(_quick_load.bind(true))
 	ui.save_requested.connect(_quick_save)
 	ui.menu_requested.connect(_to_menu)
 	ui.end_turn_requested.connect(_end_turn)
@@ -326,8 +327,10 @@ func _latest_save() -> String:
 	return best
 
 
-func _quick_load() -> void:
-	var path := _latest_save()
+## F9 opens the quick save (F5) when there is one; the title's 이어 하기 opens
+## whichever save is newest.
+func _quick_load(prefer_quick := false) -> void:
+	var path := QUICKSAVE if prefer_quick and FileAccess.file_exists(QUICKSAVE) else _latest_save()
 	if path == "":
 		ui.toast("저장한 게임이 없습니다")
 		return
@@ -400,7 +403,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if in_game:
 					_quick_save()
 			KEY_F9:
-				_quick_load()
+				_quick_load(true)
 			KEY_TAB:
 				if in_game:
 					ui.toggle_ledger()

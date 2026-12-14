@@ -70,7 +70,7 @@ func _initialize() -> void:
 	main._quick_save()
 	var turn_saved := sim.turn
 	main._end_turn()
-	main._quick_load()
+	main._quick_load(true)
 	await process_frame
 	check(sim.turn == turn_saved and sim.player == rome.id, "quick save and load")
 
