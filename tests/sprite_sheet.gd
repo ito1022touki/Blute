@@ -1,4 +1,5 @@
 extends SceneTree
+## Renders the map pieces (towns, soldiers, galley) to /tmp/sheet/sprites.png for review.
 func _init() -> void:
 	var out := Image.create(96*6, 96, false, Image.FORMAT_RGBA8)
 	out.fill(Color("5d7a45"))
