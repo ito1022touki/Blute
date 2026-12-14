@@ -35,8 +35,13 @@ var _top_name: Label
 var _top_year: Label
 var _top_stats: HBoxContainer
 var _seal: UiSeal
-var _ledger_open_btn: Button
-var _fold_btn: Button
+var _top_arms: TextureRect
+var _drawer_btns: Array = []
+var _ledger_icon: TextureRect
+var _ledger_title: Label
+var _ledger_rule: ColorRect
+var _attention: VBoxContainer
+var _notes: VBoxContainer
 var _auto_btn: Button
 var _prov_box: VBoxContainer
 var _prov_panel: PanelContainer
@@ -127,6 +132,13 @@ func _btn(text: String, reason: String, cb: Callable, variation := "") -> Button
 		b.disabled = true
 		b.tooltip_text = reason
 	b.pressed.connect(cb)
+	return b
+
+
+func _ibtn(icon: String, text: String, reason: String, cb: Callable, variation := "") -> Button:
+	var b := _btn(text, reason, cb, variation)
+	b.icon = UiIcons.tex(icon, 22, UiTheme.cat(icon))
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	return b
 
 
@@ -285,6 +297,18 @@ func _nation_summary(parent: Control, n: NationRegistry.Nation) -> void:
 
 # ================================================================== in-game HUD
 
+## Drawers in the left column: [icon, title]. They open the ledger to that page.
+const DRAWERS := [["nation", "나라"], ["politics", "정치"], ["route", "노선"], ["diplomacy", "외교"], ["tech", "기술"]]
+const TOP_H := 60.0
+const COL_W := 64.0
+const LEDGER_W := 392.0
+
+
+## The playing screen, laid out like a blend of Civilization and Hearts of Iron:
+## the map fills the screen; a resource bar runs across the top; round drawer
+## buttons sit in a column on the left and open the ledger; the selected
+## province's card is bottom left with picture tiles; the turn seal is bottom
+## right with what still needs attention above it; news stacks on the right edge.
 func show_hud() -> void:
 	_hide_all()
 	_hud = Control.new()
@@ -293,145 +317,222 @@ func show_hud() -> void:
 	root.add_child(_hud)
 	root.move_child(_hud, 0)
 
-	# Top left: the nation's cartouche, then its accounts in one slim strip.
-	var top := _hbox(8)
-	_place(top, Control.PRESET_TOP_LEFT, 10, 10, 10, 10)
-	_hud.add_child(top)
-	var cart := UiTheme.placard("Mount")
-	top.add_child(cart)
-	var name_box := _vbox(-4)
-	name_box.custom_minimum_size = Vector2(190, 0)
+	# --- top bar
+	var bar := PanelContainer.new()
+	var bsb := StyleBoxFlat.new()
+	bsb.bg_color = Color(UiTheme.WALNUT, 0.96)
+	bsb.border_color = UiTheme.GILT_DARK
+	bsb.border_width_bottom = 2
+	bsb.content_margin_left = 12
+	bsb.content_margin_right = 10
+	bsb.content_margin_top = 4
+	bsb.content_margin_bottom = 4
+	bsb.shadow_color = Color(0, 0, 0, 0.4)
+	bsb.shadow_size = 6
+	bar.add_theme_stylebox_override("panel", bsb)
+	_place(bar, Control.PRESET_TOP_WIDE, 0, 0, 0, TOP_H)
+	_hud.add_child(bar)
+	var row := _hbox(10)
+	bar.add_child(row)
+	_top_arms = TextureRect.new()
+	_top_arms.custom_minimum_size = Vector2(44, 44)
+	_top_arms.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	_top_arms.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_top_arms)
+	var name_box := _vbox(0)
+	name_box.custom_minimum_size = Vector2(170, 0)
+	name_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_top_name = UiTheme.label("", "Display")
+	_top_name.add_theme_font_size_override("font_size", 24)
+	_top_name.add_theme_constant_override("line_spacing", -6)
 	_top_year = UiTheme.label("", "Caption")
 	name_box.add_child(_top_name)
 	name_box.add_child(_top_year)
-	var cart_row := _hbox(6)
-	cart.add_child(cart_row)
-	cart_row.add_child(name_box)
-	var strip := UiTheme.placard("Mount")
-	top.add_child(strip)
-	_top_stats = _hbox(4)
-	_top_stats.alignment = BoxContainer.ALIGNMENT_CENTER
-	strip.add_child(_top_stats)
-	var tools := _vbox(2)
-	top.add_child(tools)
-	var menu_btn := UiTheme.button("", "GhostButton")
-	menu_btn.custom_minimum_size = Vector2(36, 34)
+	row.add_child(name_box)
+	_top_stats = _hbox(2)
+	_top_stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_top_stats)
+	_auto_btn = UiTheme.icon_button("stance_offensive", "자동 진행", 18, "GhostButton")
+	_auto_btn.tooltip_text = "턴을 저절로 넘깁니다. 다시 누르면 멈춥니다."
+	_auto_btn.pressed.connect(func():
+		autoplay = not autoplay
+		_auto_btn.text = "멈추기" if autoplay else "자동 진행")
+	_auto_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_auto_btn)
+	var cr := UiTheme.icon_button("chronicle", "", 22, "GhostButton")
+	cr.tooltip_text = "연대기 (지금까지 일어난 일)"
+	cr.pressed.connect(_show_chronicle)
+	cr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(cr)
+	var menu_btn := UiTheme.icon_button("menu", "", 22, "GhostButton")
 	menu_btn.tooltip_text = "메뉴 (저장, 불러오기, 처음 화면)"
-	var mi := UiIcon.make("menu", 20, UiTheme.GILT)
-	mi.set_anchors_preset(Control.PRESET_CENTER)
-	mi.position = Vector2(8, 7)
-	menu_btn.add_child(mi)
 	menu_btn.pressed.connect(func(): _show_game_menu())
 	menu_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	cart_row.add_child(menu_btn)
-	_auto_btn = _btn("자동 진행", "", func():
-		autoplay = not autoplay
-		_auto_btn.text = "멈추기" if autoplay else "자동 진행", "GhostButton")
-	tools.add_child(_auto_btn)
+	row.add_child(menu_btn)
 
-	# Right: the ledger, slim and folding away (Tab key).
+	# --- left column of round drawer buttons
+	var col := _vbox(10)
+	_place(col, Control.PRESET_TOP_LEFT, 10, TOP_H + 14, 10 + 56, TOP_H + 14)
+	_hud.add_child(col)
+	_drawer_btns.clear()
+	for i in DRAWERS.size():
+		var d: Array = DRAWERS[i]
+		var b := UiTheme.button("", "RoundButton")
+		b.icon = UiIcons.tex(d[0], 30, UiTheme.cat(d[0]))
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.custom_minimum_size = Vector2(56, 56)
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.tooltip_text = "%s (Tab: 접기/펴기)" % d[1]
+		var title: String = d[1]
+		b.pressed.connect(func(): open_drawer(title))
+		col.add_child(b)
+		var cap := UiTheme.label(d[1], "Caption")
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cap.add_theme_color_override("font_color", UiTheme.IVORY)
+		cap.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		cap.add_theme_constant_override("outline_size", 5)
+		cap.custom_minimum_size = Vector2(56, 0)
+		col.add_child(cap)
+		col.move_child(cap, col.get_child_count() - 1)
+		_drawer_btns.append(b)
+
+	# --- the ledger, opened by the drawers
 	_nation_panel = UiTheme.placard("Mount")
-	_place(_nation_panel, Control.PRESET_TOP_RIGHT, -362, 10, -10, 600)
+	_place(_nation_panel, Control.PRESET_TOP_LEFT, 10 + COL_W + 4, TOP_H + 10, 10 + COL_W + 4 + LEDGER_W, 600)
 	_hud.add_child(_nation_panel)
-	var ledger := _vbox(0)
+	var ledger := _vbox(4)
 	_nation_panel.add_child(ledger)
+	var head := _hbox(8)
+	ledger.add_child(head)
+	_ledger_icon = TextureRect.new()
+	_ledger_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	_ledger_icon.custom_minimum_size = Vector2(28, 28)
+	head.add_child(_ledger_icon)
+	_ledger_title = UiTheme.label("", "Heading")
+	_ledger_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(_ledger_title)
+	var close := UiTheme.icon_button("expand", "", 16, "GhostButton")
+	close.tooltip_text = "접기 (Tab)"
+	close.pressed.connect(toggle_ledger)
+	head.add_child(close)
+	var rule := ColorRect.new()
+	rule.custom_minimum_size = Vector2(0, 2)
+	_ledger_rule = rule
+	ledger.add_child(rule)
 	_tabs = TabContainer.new()
+	_tabs.tabs_visible = false
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_tabs.tab_changed.connect(func(i):
-		_tab_index = i
-		_fit_ledger.call_deferred())
 	ledger.add_child(_tabs)
-	_fold_btn = UiTheme.button("", "GhostButton")
-	_fold_btn.tooltip_text = "장부 접기 (Tab)"
-	var fi := UiIcon.make("collapse", 16, UiTheme.GILT_DARK.lightened(0.3))
-	fi.position = Vector2(6, 7)
-	_fold_btn.add_child(fi)
-	_fold_btn.pressed.connect(toggle_ledger)
-	_place(_fold_btn, Control.PRESET_TOP_RIGHT, -48, 20, -20, 50)
-	_hud.add_child.call_deferred(_fold_btn)
-	_ledger_open_btn = UiTheme.button("장부", "GhostButton")
-	_ledger_open_btn.add_theme_font_override("font", UiTheme.display)
-	_ledger_open_btn.add_theme_font_size_override("font_size", UiTheme.SIZE_LEAD)
-	_ledger_open_btn.tooltip_text = "나라 장부 펴기 (Tab)"
-	_place(_ledger_open_btn, Control.PRESET_TOP_RIGHT, -86, 14, -12, 50)
-	_ledger_open_btn.pressed.connect(toggle_ledger)
-	_ledger_open_btn.visible = false
-	_hud.add_child(_ledger_open_btn)
+	_nation_panel.visible = false
 
-	# Bottom left: the province card, only while something is selected.
+	# --- bottom left: the province card, only while something is selected
 	_prov_panel = UiTheme.placard("Mount")
-	_place(_prov_panel, Control.PRESET_BOTTOM_LEFT, 10, -10, 340, -10)
+	_place(_prov_panel, Control.PRESET_BOTTOM_LEFT, 10, -10, 10 + 372, -10)
 	_prov_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_hud.add_child(_prov_panel)
 	var ps := ScrollContainer.new()
 	ps.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_prov_scroll = ps
 	_prov_panel.add_child(ps)
-	_prov_box = _vbox(6)
+	_prov_box = _vbox(8)
 	_prov_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ps.add_child(_prov_box)
 
-	# Bottom right: the seal that ends the turn, and the chronicle beside it.
+	# --- bottom right: the seal, and what still needs attention above it
 	_seal = UiSeal.new()
 	_place(_seal, Control.PRESET_BOTTOM_RIGHT, -142, -142, -14, -14)
 	_seal.tooltip_text = "명령을 봉인하고 다음 턴으로 (스페이스)"
 	_seal.pressed.connect(func(): end_turn_requested.emit())
 	_hud.add_child(_seal)
-	var feed_bg := ColorRect.new()
-	feed_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var mat := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = "shader_type canvas_item; void fragment(){ float a = smoothstep(0.0, 0.35, UV.x) * smoothstep(0.0, 0.25, UV.y); COLOR = vec4(0.10, 0.065, 0.045, 0.78 * a); }"
-	mat.shader = sh
-	feed_bg.material = mat
-	_place(feed_bg, Control.PRESET_BOTTOM_RIGHT, -620, -132, -150, -14)
-	_hud.add_child(feed_bg)
-	_log = RichTextLabel.new()
-	_log.bbcode_enabled = true
-	_log.scroll_active = false
-	_log.fit_content = false
-	_log.mouse_filter = Control.MOUSE_FILTER_PASS
-	_log.tooltip_text = "연대기. 눌러서 전체 보기"
-	_log.add_theme_font_size_override("normal_font_size", UiTheme.SIZE_SMALL)
-	_log.gui_input.connect(func(e):
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			_show_chronicle())
-	_place(_log, Control.PRESET_BOTTOM_RIGHT, -470, -124, -156, -18)
-	_hud.add_child(_log)
+	_attention = _vbox(4)
+	_attention.alignment = BoxContainer.ALIGNMENT_END
+	_place(_attention, Control.PRESET_BOTTOM_RIGHT, -330, -320, -14, -150)
+	_attention.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hud.add_child(_attention)
+
+	# --- right edge: news cards, newest on top
+	_notes = _vbox(6)
+	_place(_notes, Control.PRESET_TOP_RIGHT, -330, TOP_H + 12, -12, TOP_H + 12)
+	_hud.add_child(_notes)
+	_log = null
 
 	_mode_bar(_hud)
 	_toast = UiTheme.label("", "Heading")
-	_toast.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.02))
+	_toast.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.03))
 	_toast.add_theme_constant_override("outline_size", 8)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place(_toast, Control.PRESET_CENTER_TOP, -320, 96, 320, 136)
+	_place(_toast, Control.PRESET_CENTER_TOP, -320, TOP_H + 40, 320, TOP_H + 80)
 	_toast.visible = false
 	_hud.add_child(_toast)
 	_rebuild_log()
 	refresh()
 
 
+## Opens the ledger at a page; the same drawer again closes it.
+func open_drawer(title: String) -> void:
+	if _tabs == null or not is_instance_valid(_tabs):
+		return
+	var idx := -1
+	for i in _tabs.get_tab_count():
+		if _tabs.get_tab_title(i) == title:
+			idx = i
+	if idx < 0:
+		return
+	if _nation_panel.visible and _tabs.current_tab == idx:
+		_nation_panel.visible = false
+	else:
+		_tab_index = idx
+		_tabs.current_tab = idx
+		_nation_panel.visible = true
+	_sync_drawers()
+	_fit_ledger.call_deferred()
+	_fit_province.call_deferred()
+
+
 func toggle_ledger() -> void:
 	if _nation_panel == null or not is_instance_valid(_nation_panel):
 		return
 	_nation_panel.visible = not _nation_panel.visible
-	_ledger_open_btn.visible = not _nation_panel.visible
-	_fold_btn.visible = _nation_panel.visible
+	_sync_drawers()
+	_fit_ledger.call_deferred()
+	_fit_province.call_deferred()
+
+
+func _sync_drawers() -> void:
+	var title := _tabs.get_tab_title(_tabs.current_tab) if _tabs.get_tab_count() > 0 else ""
+	for i in _drawer_btns.size():
+		var b: Button = _drawer_btns[i]
+		var d: Array = DRAWERS[i]
+		b.set_pressed_no_signal(_nation_panel.visible and d[1] == title)
+		var present := false
+		for k in _tabs.get_tab_count():
+			if _tabs.get_tab_title(k) == d[1]:
+				present = true
+		b.visible = present
+		b.get_parent().get_child(b.get_index() + 1).visible = present
+		if d[1] == title:
+			_ledger_icon.texture = UiIcons.tex(d[0], 28, UiTheme.cat(d[0]))
+			_ledger_title.text = d[1]
+			_ledger_title.add_theme_color_override("font_color", UiTheme.cat(d[0]).lerp(UiTheme.IVORY, 0.25))
+			_ledger_rule.color = Color(UiTheme.cat(d[0]), 0.7)
 
 
 func _mode_bar(parent: Control) -> void:
 	var holder := UiTheme.placard("Mount")
-	_place(holder, Control.PRESET_CENTER_BOTTOM, 0, -10, 0, -10)
-	holder.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	# map modes sit by the seal, out of the way of the province card
+	_place(holder, Control.PRESET_BOTTOM_RIGHT, -158, -14, -158, -14)
+	holder.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	holder.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	holder.add_theme_stylebox_override("panel", _slim_mount())
 	parent.add_child(holder)
 	var bar := _hbox(2)
 	holder.add_child(bar)
 	_mode_btns.clear()
+	var icons := {MapView.Mode.POLITICAL: "nation", MapView.Mode.IDEOLOGY: "politics", MapView.Mode.DIPLOMACY: "diplomacy",
+		MapView.Mode.POPULATION: "population", MapView.Mode.TERRAIN: "farm", MapView.Mode.PROVINCE: "city"}
 	for m in MODES:
-		var b := UiTheme.button(m[1], "GhostButton")
+		var b := UiTheme.icon_button(icons.get(m[0], "nation"), m[1], 18, "GhostButton")
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.tooltip_text = "%s 지도 (숫자 %s)" % [m[1], m[2]]
@@ -463,6 +564,17 @@ func refresh() -> void:
 	_refresh_top()
 	refresh_province()
 	_refresh_nation_panel()
+	_refresh_attention()
+
+
+## "금 12.4" lines that add up to a figure, for tooltips.
+func _parts_tip(title: String, parts: Array, fmt := "%+.1f") -> String:
+	var lines := [title]
+	for pt in parts:
+		if absf(float(pt[1])) < 0.005 and not String(pt[0]).contains("("):
+			continue
+		lines.append("  %s  %s" % [fmt % float(pt[1]), pt[0]])
+	return "\n".join(lines)
 
 
 func _refresh_top() -> void:
@@ -477,68 +589,117 @@ func _refresh_top() -> void:
 	if me == null:
 		_top_name.text = "지켜보는 중"
 		_top_name.remove_theme_color_override("font_color")
-		_stat("", str(sim.alive_nations().size()), "나라", "살아 있는 나라 수", UiTheme.IVORY)
-		_stat("army", str(sim.wars.size()), "전쟁", "지금 벌어지는 전쟁 수", UiTheme.IVORY)
+		_top_arms.texture = UiIcons.tex("nation", 40, UiTheme.GILT)
+		_stat("nation", str(sim.alive_nations().size()), [], "살아 있는 나라 수")
+		_stat("war", str(sim.wars.size()), [], "지금 벌어지는 전쟁 수")
 		return
+	_top_arms.texture = UiIcons.arms(me.tag, me.color, 44)
 	_top_name.text = me.name + (" (망명)" if me.exiled else "")
-	_top_name.add_theme_color_override("font_color", me.color.lerp(UiTheme.IVORY, 0.45))
-	var inc: Dictionary = me.last
-	var net := float(inc.get("net", 0.0))
-	_stat("gold", UiText.num(me.gold), UiText.signed(net),
-		"금. 세금 %.1f, 군 유지비 %.1f" % [float(inc.get("tax", 0)), float(inc.get("upkeep", 0))],
-		UiTheme.LAKE.lightened(0.3) if me.gold < 0 or net < 0 else UiTheme.IVORY)
-	_stat("production", UiText.num(me.production), "+%.0f" % float(inc.get("production", 0)), "생산. 건물과 부대에 씁니다", UiTheme.IVORY)
-	_stat("manpower", UiText.num(me.manpower), "+%.1f" % float(inc.get("manpower", 0)), "인력. 부대를 만들 사람 (천 명 단위)", UiTheme.IVORY)
-	_sep()
+	_top_name.add_theme_color_override("font_color", me.color.lerp(UiTheme.IVORY, 0.55))
+	var inc := sim.economy.income(me, true)
+	var parts: Dictionary = inc["parts"]
+	var net := float(inc["net"])
+	_stat("gold", UiText.num(me.gold), UiTheme.delta(net, UiText.signed(net)),
+		_parts_tip("금: 턴마다 %s" % UiText.signed(net), parts["tax"] + [["군대 유지비", -float(inc["upkeep"])]]))
+	var pr := float(inc["production"])
+	_stat("production", UiText.num(me.production), UiTheme.delta(pr, "+%.0f" % pr),
+		_parts_tip("생산: 건물과 부대에 씁니다", parts["production"]))
+	var mp := float(inc["manpower"])
+	_stat("manpower", UiText.num(me.manpower), UiTheme.delta(mp, "+%.1f" % mp),
+		_parts_tip("인력: 부대를 만들 사람 (천 명 단위)", parts["manpower"]))
+	var fr := float(inc["food_ratio"])
+	_stat("food", "%d%%" % int(round(fr * 100.0)), UiTheme.delta(fr - 1.0, "남음" if fr >= 1.0 else "모자람"),
+		"식량: 먹을 것 대비 거두는 양\n100%%보다 낮으면 굶주려 인구가 줄고 안정이 떨어집니다.\n남을수록 인구와 도시가 빨리 큽니다.\n\n농촌 인구가 농사를 짓고, 도시는 먹기만 합니다.")
+	var ti := float(inc["trade_index"])
+	_stat("trade", "×%.2f" % ti, UiTheme.delta(ti - 1.0, "교역"),
+		_parts_tip("교역: 도시 세금에 곱해지고 도시를 키웁니다", parts["trade"], "%+.2f"))
 	var rt := me.research_tech
 	var rname: String = sim.rules.tech(rt).get("name", "") if rt != "" else "고르세요"
 	var rpct := 0.0
 	if rt != "":
 		rpct = me.research_progress / maxf(sim.economy.tech_cost(me, rt), 1.0) * 100.0
-	_stat("research", ("%d%%" % int(rpct)) if rt != "" else "-", rname,
-		"연구 +%.1f/턴. 장부의 기술 탭에서 고릅니다" % float(inc.get("research", 0)), UiTheme.IVORY if rt != "" else UiTheme.GILT)
-	_stat("stability", str(int(me.stability)), "목표 %d" % int(sim.politics.stability_target(me)),
-		"안정. 낮으면 세금이 줄고 위기가 다가옵니다",
-		UiTheme.LAKE.lightened(0.3) if me.stability < 35 else (UiTheme.VERDIGRIS.lightened(0.25) if me.stability > 60 else UiTheme.IVORY))
-	_sep()
+	_stat("research", ("%d%%" % int(rpct)) if rt != "" else "!", [rname, UiTheme.IVORY_DIM if rt != "" else UiTheme.BAD],
+		_parts_tip("연구: 턴마다 +%.1f (%s)" % [float(inc["research"]), rname], parts["research"]))
+	var sb := sim.politics.stability_breakdown(me)
+	var tgt := float(sb[0])
+	_stat("stability", str(int(me.stability)), UiTheme.delta(tgt - me.stability, "목표 %d" % int(tgt)),
+		_parts_tip("안정: 목표 %d를 향해 매 턴 움직입니다.\n낮으면 세금이 줄고 위기가 다가옵니다." % int(tgt), sb[1], "%+.0f"),
+		UiTheme.BAD if me.stability < 35 else UiTheme.IVORY)
 	if sim.era_rule("war_mode") == "fronts":
-		_stat("division", "%.1f" % me.divisions, "사단", "현대 전쟁은 사단 수와 기술로 전선을 밉니다", UiTheme.IVORY)
+		_stat("division", "%.1f" % me.divisions, [], "사단: 현대 전쟁은 사단 수와 기술로 전선을 밉니다")
 	else:
-		_stat("army", str(sim.military.units_of(me.id).size()), "부대", "지도에서 깃발을 눌러 고르고, 오른쪽 클릭으로 보냅니다", UiTheme.IVORY)
+		_stat("army", str(sim.military.units_of(me.id).size()), [], "부대: 지도에서 깃발을 눌러 고르고, 오른쪽 클릭으로 보냅니다")
 	var wars := sim.diplomacy.wars_of(me.id).size()
 	if wars > 0:
-		_stat("army", str(wars), "전쟁 중", "우리가 치르는 전쟁", UiTheme.LAKE.lightened(0.35))
+		_stat("war", str(wars), ["전쟁 중", UiTheme.BAD], "우리가 치르는 전쟁", UiTheme.BAD)
 
 
-func _sep() -> void:
-	var r := ColorRect.new()
-	r.color = Color(UiTheme.GILT_DARK, 0.6)
-	r.custom_minimum_size = Vector2(1, 30)
-	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_top_stats.add_child(r)
-
-
-## One account: glyph, figure in the display face, and a small note under it.
-func _stat(icon: String, big: String, small: String, tip: String, col: Color) -> void:
-	var h := _hbox(5)
+## One account in the top bar: coloured icon, the figure, and a small change under it.
+func _stat(icon: String, big: String, small: Array, tip: String, col := UiTheme.IVORY) -> void:
+	var h := _hbox(4)
 	h.tooltip_text = tip
-	h.mouse_filter = Control.MOUSE_FILTER_PASS
-	var pill := UiTheme.placard("Pill")
-	pill.mouse_filter = Control.MOUSE_FILTER_PASS
-	pill.tooltip_text = tip
-	pill.add_child(h)
-	if icon != "":
-		var ic := UiIcon.make(icon, 18, UiTheme.GILT)
-		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		h.add_child(ic)
-	var v := _vbox(-6)
+	h.mouse_filter = Control.MOUSE_FILTER_STOP
+	var wrap := MarginContainer.new()
+	wrap.add_theme_constant_override("margin_left", 6)
+	wrap.add_theme_constant_override("margin_right", 6)
+	wrap.mouse_filter = Control.MOUSE_FILTER_PASS
+	wrap.tooltip_text = tip
+	wrap.add_child(h)
+	h.add_child(UiTheme.icon_rect(icon, 26))
+	var v := _vbox(-2)
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var a := UiTheme.label(big, "Figure")
+	a.add_theme_font_size_override("font_size", 19)
 	a.add_theme_color_override("font_color", col)
-	var b := UiTheme.label(small, "Caption")
 	v.add_child(a)
-	v.add_child(b)
+	if small.size() == 2:
+		var b := UiTheme.label(small[0], "Caption")
+		b.add_theme_color_override("font_color", small[1])
+		v.add_child(b)
 	h.add_child(v)
-	_top_stats.add_child(pill)
+	_top_stats.add_child(wrap)
+
+
+## Things the player may want to handle before ending the turn. Each is a
+## button that opens the right page; the seal says when nothing is left.
+func _refresh_attention() -> void:
+	if _attention == null or not is_instance_valid(_attention):
+		return
+	_clear(_attention)
+	var me := sim.player_nation()
+	if me == null or me.exiled:
+		return
+	var items := []
+	if me.research_tech == "":
+		items.append(["research", "연구할 기술을 고르세요", "기술"])
+	var fr := float(me.last.get("food_ratio", 1.0))
+	if fr < 1.0:
+		items.append(["food", "식량이 모자랍니다 (%d%%)" % int(fr * 100.0), "나라"])
+	if me.gold < 0.0:
+		items.append(["gold", "금이 바닥났습니다", "나라"])
+	if me.stability < 35.0:
+		items.append(["stability", "안정이 위험합니다 (%d)" % int(me.stability), "나라"])
+	var r: Dictionary = sim.politics.risks(me)
+	for k in [[Politics.REVOLUTION, "revolution", "혁명"], [Politics.COUP, "coup", "쿠데타"], [Politics.CIVIL_WAR, "civil_war", "내전"]]:
+		if float(r[k[0]]) >= 50.0:
+			items.append([k[1], "%s 위험 %d" % [k[2], int(r[k[0]])], "나라"])
+	for w in sim.diplomacy.wars_of(me.id):
+		var ws := sim.diplomacy.warscore_for(w, me.id)
+		if ws <= -40.0:
+			var foe := sim.nation(sim.diplomacy.enemy_leader(w, me.id))
+			items.append(["war", "%s 전쟁에서 밀립니다" % Simulation.jo(foe.name, "와"), "외교"])
+	for it in items.slice(0, 4):
+		var b := UiTheme.icon_button(it[0], it[1], 20)
+		b.add_theme_color_override("font_color", UiTheme.IVORY)
+		b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		b.size_flags_horizontal = Control.SIZE_SHRINK_END
+		var page: String = it[2]
+		b.pressed.connect(func():
+			if not (_nation_panel.visible and _tabs.get_tab_title(_tabs.current_tab) == page):
+				open_drawer(page))
+		_attention.add_child(b)
+	_seal.subtitle = "할 일 %d" % items.size() if not items.is_empty() else "준비됐습니다"
+	_seal.queue_redraw()
 
 
 # ------------------------------------------------------------------ province card
@@ -555,10 +716,39 @@ func refresh_province() -> void:
 func _fit_province() -> void:
 	if _prov_scroll == null or not is_instance_valid(_prov_scroll):
 		return
-	var limit := root.size.y - 78.0 - 58.0 - 40.0
-	_prov_scroll.custom_minimum_size = Vector2(320, minf(_prov_box.get_combined_minimum_size().y, limit))
+	var limit := root.size.y - TOP_H - 58.0 - 40.0
+	# Beside the ledger when it is open, else in the corner by the drawer column.
+	var left := 10.0 + COL_W + 4.0 + LEDGER_W + 8.0 if _nation_panel.visible else 10.0 + COL_W + 4.0
+	_prov_panel.offset_left = left
+	_prov_panel.offset_right = left + 372.0
+	_prov_scroll.custom_minimum_size = Vector2(340, minf(_prov_box.get_combined_minimum_size().y, limit))
 	_prov_panel.reset_size()
 	_prov_panel.offset_top = _prov_panel.offset_bottom - _prov_panel.get_combined_minimum_size().y
+
+
+const UNIT_ICON := {"spearman": "spear", "archer": "bow", "chariot": "chariot", "swordsman": "army",
+	"cavalry": "horse", "siege": "siege"}
+
+
+## A small "icon figure" chip with a tooltip, for the province card.
+func _chip(kind: String, text: String, tip: String, col := UiTheme.IVORY) -> Control:
+	var h := _hbox(3)
+	h.mouse_filter = Control.MOUSE_FILTER_STOP
+	h.tooltip_text = tip
+	h.add_child(UiTheme.icon_rect(kind, 20))
+	var l := UiTheme.label(text)
+	l.add_theme_color_override("font_color", col)
+	h.add_child(l)
+	return h
+
+
+func _section(parent: Control, kind: String, title: String) -> void:
+	var h := _hbox(6)
+	h.add_child(UiTheme.icon_rect(kind, 18))
+	var l := UiTheme.label(title, "Lead")
+	l.add_theme_color_override("font_color", UiTheme.cat(kind).lerp(UiTheme.IVORY, 0.35))
+	h.add_child(l)
+	parent.add_child(h)
 
 
 func _fill_province() -> void:
@@ -568,45 +758,103 @@ func _fill_province() -> void:
 	if pid == 0:
 		return
 	var p := sim.map.get_province(pid)
-	_prov_box.add_child(UiTheme.label(p.get("name", ""), "Heading", true))
-	var terrain: Dictionary = sim.map.terrain_of(pid)
-	_prov_box.add_child(UiTheme.label("%s, %s%s" % [p.get("region", ""), terrain.get("name", ""), ", 바닷가" if p.get("coastal", false) else ""], "Caption", true))
 	var owner := sim.nation(sim.nations.owner_of[pid])
 	var ctrl := sim.nation(sim.controller[pid])
-	_prov_box.add_child(UiTheme.label("주인: %s" % (owner.name if owner else "주인 없는 땅"), "", true))
+	var terrain: Dictionary = sim.map.terrain_of(pid)
+
+	# header: owner's arms, the province, its land
+	var head := _hbox(10)
+	_prov_box.add_child(head)
+	var arms := TextureRect.new()
+	arms.texture = UiIcons.arms(owner.tag, owner.color, 48) if owner else UiIcons.tex("settle", 40, UiTheme.IVORY_DIM)
+	arms.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	arms.custom_minimum_size = Vector2(48, 48)
+	arms.tooltip_text = owner.name if owner else "주인 없는 땅"
+	head.add_child(arms)
+	var hv := _vbox(-2)
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(hv)
+	hv.add_child(UiTheme.label(p.get("name", ""), "Heading", true))
+	hv.add_child(UiTheme.label("%s, %s%s" % [owner.name if owner else "주인 없는 땅", terrain.get("name", ""), ", 바닷가" if p.get("coastal", false) else ""], "Caption", true))
 	if ctrl != null and owner != null and ctrl.id != owner.id:
-		var occ := UiTheme.label("%s 점령하고 있습니다" % Simulation.jo(ctrl.name, "가"), "", true)
-		occ.add_theme_color_override("font_color", UiTheme.LAKE.lightened(0.3))
+		var occ := _chip("war", "%s 점령 중" % ctrl.name, "적이 이 땅을 차지하고 있습니다. 세금과 생산이 끊기고 식량이 줄어듭니다.", UiTheme.BAD)
 		_prov_box.add_child(occ)
-	_prov_box.add_child(UiTheme.label("인구: %s (한도 %s)" % [UiText.pop(sim.pop[pid]), UiText.pop(sim.economy.pop_cap(pid, owner))], "", true))
-	var blist := []
-	for i in sim.rules.buildings.size():
-		if (sim.buildings[pid] >> i) & 1 == 1:
-			blist.append(sim.rules.buildings[i]["name"])
-	_prov_box.add_child(UiTheme.label("건물: %s" % (", ".join(blist) if not blist.is_empty() else "없음"), "", true))
-	if sim.build_item[pid] >= 0:
-		_prov_box.add_child(UiTheme.label("공사 중: %s (%d턴 남음)" % [sim.rules.buildings[sim.build_item[pid]]["name"], sim.build_left[pid]], "Caption", true))
-	elif sim.build_item[pid] == -2:
-		_prov_box.add_child(UiTheme.label("개척 중 (%d턴 남음)" % sim.build_left[pid], "Caption", true))
+
+	# the town: Civ-style banner line
+	var c := sim.cities.main_city(pid)
+	var u: float = sim.urban[pid] if sim.urban.size() > pid else 0.0
+	var town := _hbox(8)
+	_prov_box.add_child(town)
+	var sc := sim.cities.size_class(pid)
+	town.add_child(UiTheme.icon_rect("city", 22 + sc * 4))
+	var tv := _vbox(0)
+	town.add_child(tv)
+	var tname := UiTheme.label(sim.cities.town_name(pid) + ("  (위대한 도시)" if not c.is_empty() and c.get("great", false) else ""), "Lead")
+	tname.add_theme_color_override("font_color", UiTheme.cat("city").lightened(0.15))
+	tv.add_child(tname)
+	var share := u / maxf(sim.pop[pid], 0.001)
+	tv.add_child(UiTheme.label("%s, 도시 인구 %s (%d%%)" % [sim.cities.size_name(pid), UiText.pop(u), int(share * 100.0)], "Caption"))
+	if owner != null:
+		var ts := sim.cities.target_share(pid, owner)
+		var tip := _parts_tip("도시가 향하는 비율 %d%% (지금 %d%%)\n매 턴 조금씩 다가갑니다." % [int(float(ts[0]) * 100.0), int(share * 100.0)], ts[1], "%+.2f")
+		town.tooltip_text = tip
+		town.mouse_filter = Control.MOUSE_FILTER_STOP
+	var others := sim.cities.cities_in(pid)
+	if others.size() > 1:
+		var names := []
+		for k in range(1, others.size()):
+			names.append(others[k]["name"])
+		_prov_box.add_child(UiTheme.label("그 밖의 도시: " + ", ".join(names), "Caption", true))
+
+	# figures as chips
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 14)
+	_prov_box.add_child(chips)
+	var cap := sim.economy.pop_cap(pid, owner)
+	chips.add_child(_chip("population", UiText.pop(sim.pop[pid]), "인구 %s, 한도 %s\n농촌이 농사짓고, 도시는 세금과 연구를 냅니다." % [UiText.pop(sim.pop[pid]), UiText.pop(cap)]))
+	if owner != null:
+		var y := sim.economy.province_yield(pid, owner)
+		var fsur := float(y["food"]) - float(y["need"])
+		chips.add_child(_chip("food", ("+" if fsur >= 0 else "") + UiText.num(fsur / 10.0), "식량 (만 명분): 거두는 %s, 먹는 %s" % [UiText.num(float(y["food"]) / 10.0), UiText.num(float(y["need"]) / 10.0)], UiTheme.GOOD if fsur >= 0 else UiTheme.BAD))
+		chips.add_child(_chip("gold", "%.1f" % float(y["tax"]), _parts_tip("세금 (턴마다)", [["기본", y["tax_base"]], ["농촌", y["tax_rural"]], ["도시", y["tax_town"]], ["건물, 기술 ×%.2f" % y["tax_mult"], (y["tax_base"] + y["tax_rural"] + y["tax_town"]) * (y["tax_mult"] - 1.0)]])))
+		chips.add_child(_chip("production", "%.1f" % float(y["production"]), _parts_tip("생산 (턴마다)", [["기본 (지형)", y["prod_base"]], ["농촌", y["prod_rural"]], ["도시 공방", y["prod_town"]], ["건물, 기술 ×%.2f" % y["prod_mult"], (y["prod_base"] + y["prod_rural"] + y["prod_town"]) * (y["prod_mult"] - 1.0)]])))
+		chips.add_child(_chip("manpower", "%.2f" % float(y["manpower"]), "인력 (턴마다, 천 명)"))
 	if sim.siege[pid] > 0:
-		_prov_box.add_child(UiTheme.label("포위 %d턴째" % sim.siege[pid], "Caption", true))
+		chips.add_child(_chip("siege", "포위 %d턴" % sim.siege[pid], "포위가 길어지면 성이 함락됩니다.", UiTheme.BAD))
+
+	# buildings: what stands, what is being built
+	var built := HFlowContainer.new()
+	built.add_theme_constant_override("h_separation", 4)
+	for bi in sim.rules.buildings.size():
+		if (sim.buildings[pid] >> bi) & 1 == 1:
+			var bd: Dictionary = sim.rules.buildings[bi]
+			var r := UiTheme.icon_rect(bd["id"], 30)
+			r.mouse_filter = Control.MOUSE_FILTER_STOP
+			r.tooltip_text = "%s (지어져 있음)\n%s" % [bd["name"], UiText.stats(bd.get("stats", {}), sim)]
+			built.add_child(r)
+	if built.get_child_count() > 0:
+		_prov_box.add_child(built)
+	if sim.build_item[pid] >= 0:
+		var bd2: Dictionary = sim.rules.buildings[sim.build_item[pid]]
+		_prov_box.add_child(_chip(bd2["id"], "%s 공사 중, %d턴 남음" % [bd2["name"], sim.build_left[pid]], "", UiTheme.IVORY_DIM))
+	elif sim.build_item[pid] == -2:
+		_prov_box.add_child(_chip("settle", "개척 중, %d턴 남음" % sim.build_left[pid], "", UiTheme.IVORY_DIM))
 
 	var me := sim.player_nation()
 	# units here
 	if sim.era_rule("war_mode") == "units":
 		var here := sim.military.units_at(pid)
 		if not here.is_empty():
-			_prov_box.add_child(HSeparator.new())
 			var mine := 0
 			var groups := {}          # nation id -> {type name -> count}, plus hp
-			for u in here:
-				var nid := int(u["n"])
+			for un_ in here:
+				var nid := int(un_["n"])
 				if not groups.has(nid):
 					groups[nid] = {"types": {}, "hp": 0.0, "n": 0}
 				var g: Dictionary = groups[nid]
-				var tname: String = sim.military.unit_def(u)["name"]
-				g["types"][tname] = int(g["types"].get(tname, 0)) + 1
-				g["hp"] = float(g["hp"]) + float(u["hp"])
+				var tname2: String = sim.military.unit_def(un_)["name"]
+				g["types"][tname2] = int(g["types"].get(tname2, 0)) + 1
+				g["hp"] = float(g["hp"]) + float(un_["hp"])
 				g["n"] = int(g["n"]) + 1
 				if me and nid == me.id:
 					mine += 1
@@ -616,19 +864,27 @@ func _fill_province() -> void:
 				var parts := []
 				for tn in g["types"]:
 					parts.append("%s %d" % [tn, g["types"][tn]])
-				_prov_box.add_child(UiTheme.label("%s 군대: %s, 체력 %d" % [un.name if un else "?", ", ".join(parts), int(float(g["hp"]) / int(g["n"]))], "Caption", true))
+				var gh := _hbox(6)
+				var ar := TextureRect.new()
+				ar.texture = UiIcons.arms(un.tag, un.color, 24) if un else null
+				ar.custom_minimum_size = Vector2(24, 24)
+				gh.add_child(ar)
+				var gl := UiTheme.label("%s, 체력 %d" % [", ".join(parts), int(float(g["hp"]) / int(g["n"]))], "Caption", true)
+				gl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				gh.add_child(gl)
+				_prov_box.add_child(gh)
 			if mine > 0:
-				_prov_box.add_child(_btn("이 부대들 고르기 (%d)" % mine, "", func(): select_units_requested.emit(pid)))
-				_prov_box.add_child(UiTheme.label("고른 뒤 가고 싶은 곳을 오른쪽 클릭하세요.", "Caption", true))
+				var sel := UiTheme.icon_button("army", "이 부대들 고르기 (%d)" % mine, 20)
+				sel.tooltip_text = "고른 뒤 가고 싶은 곳을 오른쪽 클릭하세요."
+				sel.pressed.connect(func(): select_units_requested.emit(pid))
+				_prov_box.add_child(sel)
 	if me == null or me.exiled:
 		return
-	# actions on own land
+	# actions on own land: picture tiles
 	if owner == me:
-		_prov_box.add_child(HSeparator.new())
-		_prov_box.add_child(UiTheme.label("짓기", "Lead"))
-		var grid := GridContainer.new()
-		grid.columns = 2
-		_prov_box.add_child(grid)
+		var tiles := HFlowContainer.new()
+		tiles.add_theme_constant_override("h_separation", 6)
+		tiles.add_theme_constant_override("v_separation", 6)
 		for b in sim.rules.buildings:
 			var bid: String = b["id"]
 			var why := sim.economy.can_build(me, pid, bid)
@@ -636,39 +892,52 @@ func _fill_province() -> void:
 				continue
 			if why.ends_with("연구가 필요합니다"):
 				continue
-			var btn := _btn(b["name"], why, func():
+			var t := UiTheme.tile(bid, "%s\n금%d 생%d" % [b["name"], int(b["cost_gold"]), int(b["cost_prod"])])
+			t.disabled = why != ""
+			t.tooltip_text = "%s 짓기, %d턴\n%s\n%s%s" % [b["name"], int(b.get("turns", 1)), UiText.cost(b["cost_gold"], b["cost_prod"]), UiText.stats(b.get("stats", {}), sim), ("\n\n" + why) if why != "" else ""]
+			t.pressed.connect(func():
 				if sim.economy.build(me, pid, bid):
 					toast("%s 공사를 시작했습니다" % b["name"])
 					refresh())
-			btn.tooltip_text = "%s\n%s\n%d턴%s" % [UiText.cost(b["cost_gold"], b["cost_prod"]), UiText.stats(b.get("stats", {}), sim), int(b.get("turns", 1)), ("\n\n" + why) if why != "" else ""]
-			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			grid.add_child(btn)
+			tiles.add_child(t)
+		if tiles.get_child_count() > 0:
+			_section(_prov_box, "production", "짓기")
+			_prov_box.add_child(tiles)
 		if sim.era_rule("war_mode") == "units":
-			_prov_box.add_child(UiTheme.label("모병 (다음 턴에 나옵니다)", "Lead"))
-			var ug := GridContainer.new()
-			ug.columns = 2
-			_prov_box.add_child(ug)
-			for t in sim.rules.units.size():
-				var d: Dictionary = sim.rules.units[t]
+			var ug := HFlowContainer.new()
+			ug.add_theme_constant_override("h_separation", 6)
+			ug.add_theme_constant_override("v_separation", 6)
+			for ti in sim.rules.units.size():
+				var d: Dictionary = sim.rules.units[ti]
 				if d.has("requires_tech") and not me.techs.has(d["requires_tech"]):
 					continue
-				var why2 := sim.military.can_recruit(me, pid, t)
-				var ti: int = t
-				var ub := _btn(d["name"], why2, func():
-					if sim.military.recruit(me, pid, ti):
+				var why2 := sim.military.can_recruit(me, pid, ti)
+				var tix: int = ti
+				var ub := UiTheme.tile(UNIT_ICON.get(String(d.get("id", "")), "army"), "%s\n금%d 인%d" % [d["name"], int(d["cost_gold"]), int(d["manpower"])])
+				ub.icon = UiIcons.tex(UNIT_ICON.get(String(d.get("id", "")), "army"), 32, UiTheme.cat("army"))
+				ub.disabled = why2 != ""
+				ub.tooltip_text = "%s 모집 (다음 턴에 나옵니다)\n공격 %d, 방어 %d, 이동 %d\n%s, 유지비 %.1f%s" % [d["name"], d["attack"], d["defense"], d["moves"], UiText.cost(d["cost_gold"], d["cost_prod"], d["manpower"]), d["upkeep"], ("\n\n" + why2) if why2 != "" else ""]
+				ub.pressed.connect(func():
+					if sim.military.recruit(me, pid, tix):
 						toast("%s 모집했습니다" % Simulation.jo(d["name"], "를"))
 						refresh())
-				ub.tooltip_text = "공격 %d, 방어 %d, 이동 %d\n%s, 유지비 %.1f%s" % [d["attack"], d["defense"], d["moves"], UiText.cost(d["cost_gold"], d["cost_prod"], d["manpower"]), d["upkeep"], ("\n\n" + why2) if why2 != "" else ""]
-				ub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				ug.add_child(ub)
+			if ug.get_child_count() > 0:
+				_section(_prov_box, "army", "모병")
+				_prov_box.add_child(ug)
 	elif owner == null and sim.era == "ancient":
-		_prov_box.add_child(HSeparator.new())
-		var c := sim.economy.settle_cost(pid)
+		var cc := sim.economy.settle_cost(pid)
 		var why3 := sim.economy.can_settle(me, pid)
-		_prov_box.add_child(_btn("개척하기 (%s, 2턴)" % UiText.cost(c["gold"], c["production"]), why3, func():
+		var st := UiTheme.tile("settle", "개척하기\n금%d 생%d" % [int(cc["gold"]), int(cc["production"])])
+		st.disabled = why3 != ""
+		st.tooltip_text = "2턴 뒤 우리 땅이 됩니다.\n%s%s" % [UiText.cost(cc["gold"], cc["production"]), ("\n\n" + why3) if why3 != "" else ""]
+		st.pressed.connect(func():
 			if sim.economy.settle(me, pid):
 				toast("개척을 시작했습니다")
-				refresh()))
+				refresh())
+		var sf := HFlowContainer.new()
+		sf.add_child(st)
+		_prov_box.add_child(sf)
 
 
 # ------------------------------------------------------------------ nation panel
@@ -694,6 +963,7 @@ func _refresh_nation_panel() -> void:
 		_tabs.add_child(_scroll("외교", func(v): _tab_diplomacy(v, me)))
 	_tabs.add_child(_scroll("기술", func(v): _tab_tech(v, shown, own)))
 	_tabs.current_tab = clampi(keep, 0, _tabs.get_tab_count() - 1)
+	_sync_drawers()
 	_fit_ledger.call_deferred()
 
 
@@ -705,8 +975,8 @@ func _fit_ledger() -> void:
 	var content := page.get_combined_minimum_size().y
 	if page is ScrollContainer and page.get_child_count() > 0:
 		content = (page.get_child(0) as Control).get_combined_minimum_size().y
-	var limit := root.size.y - 10.0 - 170.0
-	var chrome := _tabs.get_tab_bar().get_combined_minimum_size().y + 58.0
+	var limit := root.size.y - _nation_panel.offset_top - 70.0
+	var chrome := 32.0 + 34.0 + 2.0 + 8.0 + 12.0 + 8.0
 	_nation_panel.offset_bottom = _nation_panel.offset_top + minf(content + chrome, limit)
 
 
@@ -747,11 +1017,15 @@ func _tab_overview(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 		dials.add_child(d)
 	var low := _hbox(10)
 	v.add_child(low)
-	var b1 := _bar(n.discontent, "군 불만 %d" % int(n.discontent), UiTheme.GILT_DARK)
+	low.add_child(UiTheme.icon_rect("discontent", 22))
+	var b1 := _bar(n.discontent, "군 불만 %d" % int(n.discontent), UiTheme.cat("discontent").darkened(0.35))
 	b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b1.tooltip_text = "군 불만: 높으면 쿠데타 위험이 커집니다. 군 처우 개선으로 낮춥니다."
 	low.add_child(b1)
-	var b2 := _bar(n.war_exhaustion, "전쟁 피로 %d" % int(n.war_exhaustion), UiTheme.LAKE.darkened(0.2))
+	low.add_child(UiTheme.icon_rect("exhaustion", 22))
+	var b2 := _bar(n.war_exhaustion, "전쟁 피로 %d" % int(n.war_exhaustion), UiTheme.LAKE.darkened(0.3))
 	b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b2.tooltip_text = "전쟁 피로: 전쟁이 길어지고 큰 도시를 잃을수록 쌓입니다. 안정을 깎습니다."
 	low.add_child(b2)
 	if n.big_event_cooldown > 0:
 		v.add_child(UiTheme.label("큰 위기를 겪은 지 얼마 안 되어 %d턴 동안은 잠잠합니다." % n.big_event_cooldown, "Caption", true))
@@ -774,6 +1048,7 @@ func _tab_overview(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 					toast("%s: 시행했습니다" % resp["name"])
 					refresh())
 			b.tooltip_text = "%s\n\n%s%s" % [resp.get("desc", ""), UiText.effects(resp.get("effects", {}), sim), ("\n\n" + why) if why != "" else ""]
+			b.icon = UiIcons.tex(rk, 24, UiTheme.cat(rk))
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			grid.add_child(b)
 	# modern armies
@@ -782,7 +1057,7 @@ func _tab_overview(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 		v.add_child(UiTheme.label("군대: 사단 %.1f개" % n.divisions, "Lead"))
 		var dv: Dictionary = sim.rules.division
 		var why2 := sim.military.can_recruit(n, n.capital, -1)
-		v.add_child(_btn("사단 편성 (%s, 2턴)" % UiText.cost(dv["cost_gold"], dv["cost_prod"], dv["manpower"]), why2, func():
+		v.add_child(_ibtn("division", "사단 편성 (%s, 2턴)" % UiText.cost(dv["cost_gold"], dv["cost_prod"], dv["manpower"]), why2, func():
 			if sim.military.recruit(n, n.capital, -1):
 				toast("사단 편성을 시작했습니다")
 				refresh()))
@@ -914,9 +1189,16 @@ func _tab_diplomacy(v: VBoxContainer, me: NationRegistry.Nation) -> void:
 
 
 func _diplo_target(v: VBoxContainer, me: NationRegistry.Nation, t: NationRegistry.Nation) -> void:
+	var hh := _hbox(10)
+	var ta := TextureRect.new()
+	ta.texture = UiIcons.arms(t.tag, t.color, 44)
+	ta.custom_minimum_size = Vector2(44, 44)
+	hh.add_child(ta)
 	var h := UiTheme.label(t.name, "Heading", true)
-	h.add_theme_color_override("font_color", t.color.lightened(0.35))
-	v.add_child(h)
+	h.add_theme_color_override("font_color", t.color.lerp(UiTheme.IVORY, 0.5))
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hh.add_child(h)
+	v.add_child(hh)
 	v.add_child(UiTheme.label("%s, 지역 %d개, 관계 %d" % [sim.rules.ideology_name(t.gov), t.province_count, int(sim.diplomacy.relation(me.id, t.id))], "Caption", true))
 	var mine := sim.ai.strength_with_allies(me.id)
 	var theirs := sim.ai.strength_with_allies(t.id)
@@ -935,7 +1217,7 @@ func _diplo_target(v: VBoxContainer, me: NationRegistry.Nation, t: NationRegistr
 			for opt in [["demand", "점령지를 요구하며 강화 (지역 %d개)" % gain], ["white", "백지 평화 제안"], ["concede", "항복하고 강화 (지역 %d개 내줌)" % loss]]:
 				var terms: String = opt[0]
 				var ok := sim.diplomacy.peace_acceptable(w, me.id, terms)
-				v.add_child(_btn(opt[1], "" if ok else "저쪽이 받아들이지 않을 것입니다", func():
+				v.add_child(_ibtn("peace" if terms != "concede" else "break", opt[1], "" if ok else "저쪽이 받아들이지 않을 것입니다", func():
 					sim.diplomacy.make_peace(w, me.id, terms)
 					toast("강화했습니다")
 					refresh()))
@@ -943,20 +1225,20 @@ func _diplo_target(v: VBoxContainer, me: NationRegistry.Nation, t: NationRegistr
 			v.add_child(UiTheme.label("강화는 양쪽 맹주끼리만 맺을 수 있습니다.", "Caption", true))
 		return
 	var why := sim.diplomacy.can_declare(me.id, t.id)
-	var decl := _btn("선전포고", why, func(): _confirm_war(me, t), "DangerButton")
+	var decl := _ibtn("war", "선전포고", why, func(): _confirm_war(me, t), "DangerButton")
 	if why == "" and not me.claims.has(t.id):
 		decl.tooltip_text = "청구권이 없어 안정이 8 떨어지고 이웃과의 관계가 나빠집니다"
 	v.add_child(decl)
 	var cost := 15.0 + me.province_count * 0.3
-	v.add_child(_btn("선물로 관계 개선 (금 %d, 관계 +15)" % int(cost), "" if me.gold >= cost else "금이 부족합니다", func():
+	v.add_child(_ibtn("gift", "선물로 관계 개선 (금 %d, 관계 +15)" % int(cost), "" if me.gold >= cost else "금이 부족합니다", func():
 		sim.diplomacy.improve_relations(me.id, t.id)
 		refresh()))
 	var ar := sim.diplomacy.alliance_refusal(me.id, t.id)
-	v.add_child(_btn("동맹 제안", ar, func():
+	v.add_child(_ibtn("alliance", "동맹 제안", ar, func():
 		sim.diplomacy.make_alliance(me.id, t.id)
 		refresh()))
 	if sim.diplomacy.allied(me.id, t.id):
-		v.add_child(_btn("동맹 끊기 (관계 -25)", "", func():
+		v.add_child(_ibtn("break", "동맹 끊기 (관계 -25)", "", func():
 			sim.diplomacy.break_alliance(me.id, t.id)
 			refresh()))
 
@@ -1006,34 +1288,55 @@ func _tab_tech(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> void:
 # ================================================================== log
 
 func _on_notified(_text: String, _kind: String) -> void:
-	if _log == null or not is_instance_valid(_log):
+	if _notes == null or not is_instance_valid(_notes):
 		return
 	_rebuild_log()
 
 
-## The chronicle shows only the last few entries, older ones fading out.
+const NOTE_ICON := {"war": "war", "battle": "army", "peace": "peace", "diplomacy": "diplomacy", "world": "nation",
+	"politics": "politics", "build": "production", "tech": "research", "route": "route", "city": "city"}
+
+
+## News on the right edge: the last few entries as cards, newest on top, older fading.
 func _rebuild_log() -> void:
-	_log.clear()
+	if _notes == null or not is_instance_valid(_notes):
+		return
+	_clear(_notes)
 	var lines := sim.log_lines.slice(maxi(0, sim.log_lines.size() - 5))
+	lines.reverse()
 	for i in lines.size():
-		var age := lines.size() - 1 - i
-		_log.append_text(_log_line(lines[i], 1.0 - age * 0.17))
-
-
-func _log_line(l: Dictionary, alpha := 1.0) -> String:
-	var col := Color("eadfc6")
-	match l.get("kind", ""):
-		"war", "battle":
-			col = Color("d98a78")
-		"peace", "diplomacy":
-			col = Color("a6cbbd")
-		"world", "politics":
-			col = Color("d8b465")
-		"build", "tech", "route":
-			col = Color("c4b694")
-	var year_c := Color("9a7a3c")
-	return "[color=#%s]%s[/color]  [color=#%s]%s[/color]\n" % [Color(year_c, alpha).to_html(true), l.get("year", ""),
-		Color(col, alpha).to_html(true), l.get("text", "").replace("[", "(")]
+		var l: Dictionary = lines[i]
+		var kind: String = l.get("kind", "")
+		var card := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(UiTheme.WALNUT, 0.9)
+		var ic: String = NOTE_ICON.get(kind, "chronicle")
+		sb.border_color = UiTheme.cat(ic)
+		sb.border_width_left = 3
+		sb.set_corner_radius_all(3)
+		sb.content_margin_left = 8
+		sb.content_margin_right = 8
+		sb.content_margin_top = 5
+		sb.content_margin_bottom = 5
+		card.add_theme_stylebox_override("panel", sb)
+		card.modulate.a = 1.0 - i * 0.15
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		card.tooltip_text = "눌러서 연대기 보기"
+		card.gui_input.connect(func(e):
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				_show_chronicle())
+		var h := _hbox(8)
+		card.add_child(h)
+		h.add_child(UiTheme.icon_rect(ic, 22))
+		var v := _vbox(0)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var yl := UiTheme.label(String(l.get("year", "")), "Caption")
+		v.add_child(yl)
+		var tl := UiTheme.label(String(l.get("text", "")), "", true)
+		tl.add_theme_font_size_override("font_size", UiTheme.SIZE_SMALL + 1)
+		v.add_child(tl)
+		h.add_child(v)
+		_notes.add_child(card)
 
 
 func _show_chronicle() -> void:

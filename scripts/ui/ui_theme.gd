@@ -4,14 +4,75 @@ extends RefCounted
 ## museum placards hung on dark walnut. Frames are drawn into small images at
 ## start-up and nine-sliced, so no image files are needed.
 
-const WALNUT := Color("241811")      ## panel ground
-const UMBER := Color("35251a")       ## raised areas, tabs, inputs
-const GILT := Color("c8a04f")        ## frames, highlights, headings
-const GILT_DARK := Color("7a5a24")
-const IVORY := Color("eadfc6")       ## text
-const IVORY_DIM := Color("b5a789")   ## secondary text
-const VERDIGRIS := Color("5e8f7f")   ## good news, own things, progress
-const LAKE := Color("9a3030")        ## war, danger, losses
+## Readability first: panels are a cool dark ink so the coloured icons and the
+## green/red figures stand out; the gilt frame stays as the historical accent.
+const WALNUT := Color("1c2028")      ## panel ground (ink)
+const UMBER := Color("2a303b")       ## raised areas, tabs, inputs
+const GILT := Color("d2ab58")        ## frames, highlights, headings
+const GILT_DARK := Color("8a6a2e")
+const IVORY := Color("f4efe4")       ## text (about 15:1 on the ink)
+const IVORY_DIM := Color("c3bcad")   ## secondary text (about 9:1)
+const VERDIGRIS := Color("5fbf8f")   ## own things, progress
+const LAKE := Color("d9534a")        ## war, danger, losses
+const GOOD := Color("74e08f")        ## a figure that helps (always with + or ▲)
+const BAD := Color("ff7b6e")         ## a figure that hurts (always with − or ▼)
+
+## One colour per kind of thing, used for its icon everywhere.
+const CAT := {
+	"gold": Color("ffd24a"), "production": Color("f2944f"), "manpower": Color("f28b8b"),
+	"research": Color("6fb1ff"), "stability": Color("8bd46a"), "food": Color("ead08a"),
+	"trade": Color("46c9b6"), "population": Color("e9e2d2"), "city": Color("e0c9a0"),
+	"army": Color("ff6f61"), "division": Color("ff6f61"), "war": Color("ff6f61"),
+	"diplomacy": Color("b59cf2"), "politics": Color("8bd46a"), "route": Color("d58cf0"),
+	"tech": Color("6fb1ff"), "nation": Color("d2ab58"), "chronicle": Color("e0c9a0"),
+	"unrest": Color("ff9a4a"), "revolution": Color("ff6f61"), "coup": Color("ffb347"),
+	"civil_war": Color("ff6f61"), "exhaustion": Color("f28b8b"), "discontent": Color("ffb347"),
+	"repress": Color("9fb0c8"), "reform": Color("8bd46a"), "concede": Color("ead08a"), "propaganda": Color("ff9a4a"),
+	"pay_army": Color("ffd24a"), "foreign_aid": Color("6fb1ff"), "alliance": Color("b59cf2"), "gift": Color("ffd24a"),
+	"peace": Color("8bd46a"), "break": Color("ff7b6e"), "settle": Color("e0c9a0"), "helmet": Color("ff6f61"),
+}
+
+
+static func cat(kind: String) -> Color:
+	return CAT.get(kind, GILT)
+
+
+## "▲ +12" in green or "▼ −3" in red; `good_up` false flips which way is good.
+static func delta(v: float, text: String, good_up := true) -> Array:
+	if absf(v) < 0.0001:
+		return ["%s" % text, IVORY_DIM]
+	var up := v > 0.0
+	var good := up == good_up
+	return ["%s %s" % ["▲" if up else "▼", text], GOOD if good else BAD]
+
+
+static func icon_button(kind: String, text: String, px := 22, variation := "") -> Button:
+	var b := button(text, variation)
+	b.icon = UiIcons.tex(kind, px, cat(kind))
+	b.expand_icon = false
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	return b
+
+
+## A picture tile: a big icon over a short name, for build and recruit choices.
+static func tile(kind: String, text: String, px := 32) -> Button:
+	var b := button(text, "Tile")
+	b.icon = UiIcons.tex(kind, px, cat(kind) if CAT.has(kind) else GILT.lightened(0.2))
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.custom_minimum_size = Vector2(76, 70)
+	b.clip_text = true
+	return b
+
+
+static func icon_rect(kind: String, px := 20, col := Color(0, 0, 0, 0)) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = UiIcons.tex(kind, px, col if col.a > 0.0 else cat(kind))
+	r.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	r.custom_minimum_size = Vector2(px, px)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return r
 
 const FONT_REGULAR := "res://assets/fonts/NanumMyeongjo-Regular.ttf"
 const FONT_BOLD := "res://assets/fonts/NanumMyeongjo-Bold.ttf"
@@ -149,6 +210,38 @@ static func build() -> Theme:
 	t.set_stylebox("normal", "DangerButton", _button(LAKE.darkened(0.35), LAKE.lightened(0.2), false))
 	t.set_stylebox("hover", "DangerButton", _button(LAKE.darkened(0.15), LAKE.lightened(0.4), false))
 	t.set_font("font", "DangerButton", bold)
+
+	# Picture tiles for building and recruiting: a raised plate, icon on top.
+	t.set_type_variation("Tile", "Button")
+	var tile_n := _button(Color(UMBER, 0.9), Color(GILT_DARK, 0.8), false)
+	tile_n.content_margin_top = 8
+	tile_n.content_margin_left = 4
+	tile_n.content_margin_right = 4
+	var tile_h := _button(UMBER.lightened(0.12), GILT, false)
+	tile_h.content_margin_top = 8
+	var tile_d := _button(Color(WALNUT, 0.6), Color(GILT_DARK, 0.3), false)
+	tile_d.content_margin_top = 8
+	t.set_stylebox("normal", "Tile", tile_n)
+	t.set_stylebox("hover", "Tile", tile_h)
+	t.set_stylebox("pressed", "Tile", _button(WALNUT.darkened(0.2), GILT, true))
+	t.set_stylebox("disabled", "Tile", tile_d)
+	t.set_font_size("font_size", "Tile", SIZE_SMALL + 1)
+	t.set_constant("h_separation", "Tile", 2)
+	t.set_color("icon_disabled_color", "Tile", Color(1, 1, 1, 0.35))
+	t.set_color("icon_disabled_color", "Button", Color(1, 1, 1, 0.35))
+	# Round icon buttons in the left column (the ledger's drawers).
+	t.set_type_variation("RoundButton", "Button")
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		var rb := StyleBoxFlat.new()
+		rb.bg_color = {"normal": Color(WALNUT, 0.94), "hover": UMBER, "pressed": UMBER.lightened(0.08), "hover_pressed": UMBER.lightened(0.08)}[st]
+		rb.border_color = GILT if st in ["pressed", "hover_pressed"] else GILT_DARK
+		rb.set_border_width_all(3 if st in ["pressed", "hover_pressed"] else 2)
+		rb.set_corner_radius_all(30)
+		rb.set_content_margin_all(8)
+		rb.shadow_color = Color(0, 0, 0, 0.45)
+		rb.shadow_size = 4
+		t.set_stylebox(st, "RoundButton", rb)
+	t.set_stylebox("focus", "RoundButton", _focus())
 
 	# Tabs read as the labels on a drawer front.
 	var tab_sel := StyleBoxFlat.new()

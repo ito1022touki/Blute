@@ -66,6 +66,19 @@ def settle(scen: dict, cities: list, provinces: list) -> None:
         share = weight[pid] / wsum[k] if wsum[k] > 0 else base[pid] / t
         out[pid] = round(rest * share + city_k.get(pid, 0.0) * scale[k], 1)
     scen["province_pop"] = out
+    if scen["era"] == "modern":
+        # The capital is the province of the country's real capital city when the
+        # data has one, instead of its most populous province.
+        caps = defaultdict(list)
+        for c in cities:
+            if c.get("capital"):
+                caps[country.get(c["pid"])].append(c)
+        for n in scen["nations"]:
+            mine = set(n["provinces"])
+            pick = [c for c in caps.get(n["tag"], []) if c["pid"] in mine]
+            pick = pick or [c for k in caps for c in caps[k] if c["pid"] in mine]
+            if pick:
+                n["capital"] = max(pick, key=lambda c: c.get("pop_k", 0))["pid"]
 
 
 def main() -> None:

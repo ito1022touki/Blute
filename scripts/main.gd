@@ -17,6 +17,7 @@ const AUTOPLAY_DELAY := 0.6
 @onready var map_view: MapView = $MapView
 @onready var unit_layer: UnitLayer = $UnitLayer
 @onready var labels: NationLabels = $NationLabels
+@onready var city_layer: CityLayer = $CityLayer
 @onready var camera: MapCamera = $MapCamera
 @onready var ui: GameUI = $GameUI
 
@@ -52,6 +53,7 @@ func _ready() -> void:
 	unit_layer.setup(sim, map_data)
 	unit_layer.visible = false
 	labels.setup(sim, map_data)
+	city_layer.setup(sim)
 	camera.setup(Vector2(map_data.width, map_data.height))
 	ui.bind(sim)
 	ui.mode_requested.connect(_set_mode)
@@ -206,6 +208,7 @@ func _set_mode(mode: int) -> void:
 func _refresh_map() -> void:
 	map_view.refresh_all()
 	labels.rebuild()
+	city_layer.queue_redraw()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -347,10 +350,12 @@ func _save_screenshot(path: String) -> void:
 				_end_turn()
 				ui._clear(ui._dialog_layer)
 			if opts.has("select"):
-				_click(int(opts["select"]))
+				var sp := String(opts["select"])
+				_click(sim.player_nation().capital if sp == "capital" and sim.player_nation() else int(sp))
 			if opts.has("tab"):
 				ui._tab_index = int(opts["tab"])
 				ui.refresh()
+				ui.open_drawer(ui._tabs.get_tab_title(ui._tabs.current_tab))
 			if opts.get("dialog", "") == "era":
 				ui.show_era_change()
 			elif opts.get("dialog", "") == "event":

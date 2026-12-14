@@ -5,6 +5,7 @@ extends Button
 
 var title := "턴 넘기기"
 var date_text := ""
+var subtitle := ""      ## what is still open this turn, drawn above the title
 var _hover := 0.0
 
 
@@ -50,3 +51,6 @@ func _draw() -> void:
 	var fs2 := int(r * 0.17)
 	var w2 := f2.get_string_size(date_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x
 	draw_string(f2, Vector2(c.x - w2 * 0.5, c.y + r * 0.42), date_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, UiTheme.GILT.lightened(0.1))
+	if subtitle != "":
+		var w3 := f2.get_string_size(subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x
+		draw_string(f2, Vector2(c.x - w3 * 0.5, c.y - r * 0.30), subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, UiTheme.IVORY_DIM)

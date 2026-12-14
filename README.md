@@ -113,3 +113,6 @@ python tools/mapgen/build_map.py --preview  # tools/mapgen/out에 미리보기 P
 역사 인구: Maddison Project Database 2020 (Bolt & van Zanden), Clio Infra (2016), HYDE 3.2 (Klein Goldewijk 외). Our World in Data의 GitHub 데이터셋(owid/owid-datasets)에서 받음.
 
 Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com (퍼블릭 도메인).
+
+도시: Natural Earth Populated Places (퍼블릭 도메인). 고대 도시 이름과 위치 일부는 Pleiades (pleiades.stoa.org), CC BY 3.0. 고대 큰 도시 인구는 여러 역사 추정치를 참고한 대략값이며 `tools/scenario/ancient_cities.csv`에 있습니다.
+

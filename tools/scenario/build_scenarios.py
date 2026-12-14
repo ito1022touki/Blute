@@ -287,6 +287,13 @@ def main() -> None:
     from recolor import recolor
     recolor(anc["nations"], provinces, curated=True)
     recolor(mod["nations"], provinces, curated=False)
+    # Move people into recorded cities (needs data/cities from build_cities.py).
+    from settle_cities import settle
+    for era, obj in (("ancient", anc), ("modern", mod)):
+        cp = os.path.join(ROOT, "data", "cities", f"{era}.json")
+        if os.path.exists(cp):
+            with open(cp, encoding="utf-8") as fh:
+                settle(obj, json.load(fh)["cities"], provinces)
     links = sea_links(provinces, m)
     for name, obj in (("ancient", anc), ("modern", mod)):
         with open(os.path.join(ROOT, "data", "scenarios", f"{name}.json"), "w", encoding="utf-8") as fh:

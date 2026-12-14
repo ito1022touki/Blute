@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/map/map_view.gd" id="2_view"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/ui/game_ui.gd" id="4_ui"]
 [ext_resource type="Script" path="res://scripts/map/unit_layer.gd" id="5_units"]
 [ext_resource type="Script" path="res://scripts/map/nation_labels.gd" id="6_labels"]
+[ext_resource type="Script" path="res://scripts/map/city_layer.gd" id="7_cities"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -15,6 +16,9 @@ script = ExtResource("2_view")
 
 [node name="NationLabels" type="Node2D" parent="."]
 script = ExtResource("6_labels")
+
+[node name="CityLayer" type="Node2D" parent="."]
+script = ExtResource("7_cities")
 
 [node name="UnitLayer" type="Node2D" parent="."]
 script = ExtResource("5_units")
