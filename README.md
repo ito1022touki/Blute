@@ -5,7 +5,7 @@
 - 엔진: **Godot 4.8** (표준판, .NET 판 아님)
 - 지도 데이터: Natural Earth 10m (퍼블릭 도메인)
 - 육지 프로빈스 2,999개, 시험용 국가 249개(현대 국경)
-- 인구가 많고 역사가 깊은 지역(동아시아, 유럽, 인도, 중동)은 잘게, 사막·시베리아·북극권·호주 내륙은 크게 나눔
+- 프로빈스 밀도는 **역사 인구** 기준: 서기 1년·1000년·1500년의 세계 인구 비중을 평균해 씀. 지중해·나일·메소포타미아·동아시아·인도는 잘게, 미국·캐나다·호주·시베리아·사막은 크게 나눔
 
 ## 실행하기
 
@@ -77,6 +77,7 @@ Python 3.10 이상이 필요합니다.
 
 ```
 pip install -r tools/mapgen/requirements.txt
+python tools/mapgen/make_historical.py      # 역사 인구 비율표(historical_population.csv)를 다시 만들 때만
 python tools/mapgen/build_map.py            # 처음 실행 때 Natural Earth 데이터를 tools/mapgen/.cache에 내려받음
 python tools/mapgen/build_map.py --preview  # tools/mapgen/out에 미리보기 PNG도 저장
 ```
@@ -89,8 +90,9 @@ python tools/mapgen/build_map.py --preview  # tools/mapgen/out에 미리보기 P
 | `map_width_px` | ID 텍스처 가로 크기. 세로는 위도 범위로 정해짐 |
 | `lat_top`, `lat_bottom` | 지도 위도 범위. 지금은 북위 84도~남위 60도(남극 제외) |
 | `terrain[].density` | 지형별 프로빈스 밀도. 낮을수록 프로빈스가 커짐 (사막 0.18, 빙하 0.05) |
-| `population` | 도시 인구로 만든 인구 밀도를 얼마나 반영할지. `gamma`가 클수록 인구 차이가 크게 반영됨, `min_factor`·`max_factor`는 한계 |
-| `historical_cores` | 역사 중심지 범위(경도·위도 상자)와 추가 밀도. 유럽 1.5, 지중해·중동 1.6, 인도 1.3, 중국·한국·일본 1.7 등 |
+| `population` | 도시 인구(나라별 역사 비율을 곱함)로 만든 밀도를 얼마나 반영할지. `gamma`가 클수록 차이가 커짐, `min_factor`·`max_factor`는 한계 |
+| `historical` | 나라별 "역사 인구 비중 ÷ 현대 인구 비중" 표와 반영 세기(`alpha`), 비율 한계(`ratio_min`·`ratio_max`) |
+| `historical_cores` | 자료로 덜 드러나는 역사 중심지에 주는 추가 밀도. 나일·레반트·메소포타미아 1.8, 중국·한국·일본 1.4, 지중해 1.3 |
 | `high_lat_threshold`, `high_lat_weight` | 고위도(시베리아·캐나다 북부) 프로빈스를 크게 만드는 정도 |
 | `min_merge_fraction` | 이보다 작은 행정구역은 같은 나라 이웃과 합침 |
 
@@ -104,10 +106,12 @@ python tools/mapgen/build_map.py --preview  # tools/mapgen/out에 미리보기 P
 - **해안선은 크게 확대하면 계단 모양**이 보입니다(텍스처 1픽셀 ≈ 적도 기준 4.9km).
 - **섬 프로빈스 311개는 육지 이웃이 없습니다.** 바다 연결은 해상 이동을 만들 때 추가해야 합니다.
 - 프로빈스 이름은 **현대 도시·행정구역 이름**(임시)입니다. 도시가 없는 곳 224개는 "○○주 북부"처럼 방향을 붙였습니다.
-- 인구 밀도는 **현대 도시 인구** 기준이라 미국·서아프리카처럼 지금 인구가 많은 곳도 꽤 잘게 나뉩니다. 고대 기준으로 더 줄이려면 `historical_cores`를 늘리거나 `population.gamma`를 낮추면 됩니다.
+- 역사 인구 자료는 거칠습니다. Maddison 2020은 약 45개국만, Clio Infra는 1500년 약 70개국만 있고, 나머지 나라(한국, 서아프리카 등)는 HYDE 대륙 합계에서 남은 몫을 현대 인구 비율로 나눠 추정했습니다. 나라 안에서 어디가 조밀한지는 여전히 현대 도시 분포를 따릅니다.
 - 정치 지도 색과 국경은 **현대 국경 시험용**입니다.
 - 지도는 정거원통도법이라 고위도가 가로로 늘어나 보입니다.
 
 ## 데이터 출처
+
+역사 인구: Maddison Project Database 2020 (Bolt & van Zanden), Clio Infra (2016), HYDE 3.2 (Klein Goldewijk 외). Our World in Data의 GitHub 데이터셋(owid/owid-datasets)에서 받음.
 
 Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com (퍼블릭 도메인).
