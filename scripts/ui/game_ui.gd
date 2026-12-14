@@ -113,9 +113,10 @@ func hover_province(pid: int, delta: float, at_screen := Vector2(-1, -1)) -> voi
 		_hover_tip.add_theme_stylebox_override("panel", UiFrames.panel(false, false, 0.94))
 		_hover_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(_hover_tip)
-	if not _hover_tip.visible or _hover_tip.get_meta("pid", 0) != pid:
+	var key := "%d:%d:%d" % [pid, sim.turn, sim.units.size()]
+	if not _hover_tip.visible or String(_hover_tip.get_meta("key", "")) != key:
 		_clear(_hover_tip)
-		_hover_tip.set_meta("pid", pid)
+		_hover_tip.set_meta("key", key)
 		var v := _vbox(0)
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_hover_tip.add_child(v)
@@ -139,6 +140,27 @@ func hover_province(pid: int, delta: float, at_screen := Vector2(-1, -1)) -> voi
 			var oc := UiTheme.label("%s 점령 중" % ctrl.name, "Caption")
 			oc.add_theme_color_override("font_color", UiTheme.BAD)
 			v.add_child(oc)
+		# who stands here: in a war the first thing worth knowing about a place
+		var here := {}
+		for u in sim.units:
+			if int(u["p"]) == pid:
+				here[int(u["n"])] = int(here.get(int(u["n"]), 0)) + 1
+		for un in here:
+			var who := sim.nation(int(un))
+			if who == null:
+				continue
+			var row := _hbox(4)
+			var ic := TextureRect.new()
+			ic.texture = UiIcons.tex("army", 14, UiTheme.IVORY)
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+			row.add_child(ic)
+			var ul := UiTheme.label("%s 부대 %d" % [who.name, int(here[un])], "Caption")
+			if int(un) == sim.player:
+				ul.add_theme_color_override("font_color", UiTheme.GOOD)
+			elif sim.player > 0 and sim.diplomacy.at_war_with(sim.player, int(un)):
+				ul.add_theme_color_override("font_color", UiTheme.BAD)
+			row.add_child(ul)
+			v.add_child(row)
 		_hover_tip.reset_size()
 	_hover_tip.visible = true
 	var vp := root.get_viewport_rect().size
