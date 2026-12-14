@@ -185,6 +185,19 @@ func _remove_dead() -> void:
 		_at_dirty = true
 
 
+## Send one unit home: its upkeep stops and some of its men return as manpower.
+func disband(u: Dictionary) -> bool:
+	var i := sim.units.find(u)
+	if i < 0:
+		return false
+	var n := sim.nation(int(u["n"]))
+	if n != null:
+		n.manpower += float(unit_def(u).get("manpower", 1.0)) * float(u["hp"]) / 100.0 * 0.5
+	sim.units.remove_at(i)
+	_at_dirty = true
+	return true
+
+
 func remove_units_of(nid: int) -> void:
 	var keep := []
 	for u in sim.units:

@@ -15,6 +15,7 @@ func plan(n: NationRegistry.Nation) -> void:
 	if not n.is_alive():
 		return
 	_crisis(n)
+	_upkeep_guard(n)
 	_peace(n)
 	_war(n)
 	_alliances(n)
@@ -76,6 +77,41 @@ func strength_with_allies(nid: int) -> float:
 		if an != null and an.is_alive():
 			s += sim.military.strength(an) * 0.5
 	return s
+
+
+## The nation's current ambitions by id (see Legacy), so the AI can chase them.
+func _amb(n: NationRegistry.Nation) -> Dictionary:
+	var out := {}
+	if sim.legacy == null:
+		return out
+	for a in sim.legacy.data.get(n.id, {}).get("active", []):
+		out[String(a["id"])] = a
+	return out
+
+
+## Gold that sits unused: well above what the realm needs to keep in hand.
+func _rich(n: NationRegistry.Nation) -> bool:
+	return n.gold > 150.0 + n.province_count * 2.0 and float(n.last.get("net", 0.0)) > 0.0
+
+
+## An army the treasury cannot pay is sent home before it deserts: the dearest
+## units go first, in peace when the books are red, in war only when broke.
+func _upkeep_guard(n: NationRegistry.Nation) -> void:
+	if sim.era_rule("war_mode") != "units" or n.last.is_empty():
+		return
+	var net := float(n.last.get("net", 0.0))
+	var at_war := sim.diplomacy.is_at_war(n.id)
+	if net >= 0.0 or (at_war and n.gold > -40.0) or (not at_war and n.gold + net * 8.0 > 0.0):
+		return
+	var mine := Array(sim.military.units_of(n.id))
+	mine.sort_custom(func(a, b): return float(sim.military.unit_def(a)["upkeep"]) > float(sim.military.unit_def(b)["upkeep"]))
+	var mult := 1.0 + sim.stat(n, "upkeep")
+	for u in mine:
+		if net >= 0.3:
+			break
+		if sim.military.disband(u):
+			net += float(sim.military.unit_def(u)["upkeep"]) * mult
+	n.last["net"] = net
 
 
 # ------------------------------------------------------------------ politics
@@ -146,7 +182,18 @@ func _offer_player(w: Dictionary, from: int, terms: String) -> void:
 func _war(n: NationRegistry.Nation) -> void:
 	if sim.diplomacy.is_at_war(n.id) or n.stability < 35.0 or n.gold < 0.0 or n.war_exhaustion > 30.0:
 		return
+	var amb := _amb(n)
+	if amb.has("golden_age") and not amb.has("rival"):
+		return   # an age of peace is the goal: no wars of choice
 	var chance := 0.12 if sim.era == "ancient" else 0.03
+	for k in ["rival", "expand", "warlord", "homeland"]:
+		if amb.has(k):
+			chance *= 1.4
+	var rival := int(amb["rival"]["target"]) if amb.has("rival") else 0
+	var lost := {}
+	if amb.has("homeland"):
+		for pid in sim.legacy.missing_cores(n):
+			lost[sim.nations.owner_of[pid]] = true
 	if sim.rng.randf() > chance:
 		return
 	var mine := strength_with_allies(n.id)
@@ -161,16 +208,19 @@ func _war(n: NationRegistry.Nation) -> void:
 		var ratio := mine / maxf(theirs, 0.1)
 		var rel := sim.diplomacy.relation(n.id, o)
 		var score := ratio
-		if n.claims.has(o):
+		var wanted: bool = o == rival or lost.has(o)
+		if n.claims.has(o) or wanted:
 			score *= 1.6
+		if wanted:
+			score *= 1.5
 		if rel > 0.0:
 			score *= 0.4
 		elif rel < -30.0:
 			score *= 1.3
-		if ratio > 1.5 and score > best_score:
+		if ratio > (1.15 if wanted else 1.5) and score > best_score:
 			best_score = score
 			best = o
-	if best != 0 and (n.claims.has(best) or sim.diplomacy.relation(n.id, best) < -25.0 or sim.rng.randf() < 0.2):
+	if best != 0 and (n.claims.has(best) or best == rival or lost.has(best) or sim.diplomacy.relation(n.id, best) < -25.0 or sim.rng.randf() < 0.2):
 		sim.diplomacy.declare_war(n.id, best, war_goal(n, best))
 
 
@@ -200,8 +250,16 @@ func _alliances(n: NationRegistry.Nation) -> void:
 # ------------------------------------------------------------------ economy
 
 func _settle(n: NationRegistry.Nation) -> void:
-	if sim.era != "ancient" or n.gold < 35.0:
+	var amb := _amb(n)
+	if sim.era != "ancient" or n.gold < (25.0 if amb.has("expand") else 35.0):
 		return
+	var tries := 2 if _rich(n) or amb.has("expand") else 1
+	for i in tries:
+		if not _settle_one(n):
+			return
+
+
+func _settle_one(n: NationRegistry.Nation) -> bool:
 	var best := 0
 	var bv := 0.0
 	var seen := {}
@@ -215,7 +273,8 @@ func _settle(n: NationRegistry.Nation) -> void:
 				bv = v
 				best = q
 	if best != 0 and sim.economy.can_settle(n, best) == "":
-		sim.economy.settle(n, best)
+		return sim.economy.settle(n, best)
+	return false
 
 
 const BUILD_ORDER := ["farm", "market", "library", "harbor", "temple", "barracks", "walls", "aqueduct", "road",
@@ -223,10 +282,19 @@ const BUILD_ORDER := ["farm", "market", "library", "harbor", "temple", "barracks
 
 
 func _build(n: NationRegistry.Nation) -> void:
+	var amb := _amb(n)
 	var reserve := 30.0 + n.province_count * 0.5
+	if amb.has("treasury"):
+		reserve *= 1.6
+	if amb.has("builder") or amb.has("great_city"):
+		reserve *= 0.7
 	if n.gold < reserve:
 		return
 	var max_builds := maxi(1, n.province_count / 8)
+	if amb.has("builder"):
+		max_builds += 1
+	if _rich(n):
+		max_builds = maxi(max_builds * 3, 3)
 	var built := 0
 	var provs := Array(sim.provinces_of(n.id))
 	provs.sort_custom(func(a, b): return sim.pop[a] > sim.pop[b])
@@ -277,10 +345,17 @@ func _recruit(n: NationRegistry.Nation) -> void:
 			sim.military.recruit(n, n.capital, -1)
 		return
 	var have := sim.military.units_of(n.id).size()
+	# what the queued recruits will cost each turn once they march out
+	var mult := 1.0 + sim.stat(n, "upkeep")
+	var net := float(n.last.get("net", 0.0))
 	for r in sim.recruit_queue:
 		if int(r["n"]) == n.id:
 			have += 1
-	if have >= target or float(n.last.get("net", 0.0)) < 1.0:
+			if int(r["t"]) >= 0:
+				net -= float(sim.rules.units[int(r["t"])]["upkeep"]) * mult
+	if _rich(n):
+		target *= 1.3
+	if have >= target or net < 1.0:
 		return
 	var types := sim.military.best_unit_types(n)
 	if types.is_empty():
@@ -288,7 +363,14 @@ func _recruit(n: NationRegistry.Nation) -> void:
 	# a decade per turn: big realms raise several units at once
 	var batch := clampi(int(ceil((target - have) / 2.0)), 1, 4)
 	for i in batch:
+		var before := sim.recruit_queue.size()
 		if not _recruit_one(n, types):
+			return
+		if sim.recruit_queue.size() > before:
+			var r: Dictionary = sim.recruit_queue[-1]
+			net -= float(sim.rules.units[int(r["t"])]["upkeep"]) * mult if int(r["t"]) >= 0 else 0.0
+		# keep a little income after paying the new soldiers, unless the chest is deep
+		if net < 0.5 and n.gold + net * 10.0 < 0.0:
 			return
 
 

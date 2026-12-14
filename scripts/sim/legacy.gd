@@ -328,6 +328,15 @@ func _core_total(nid: int) -> int:
 	return c
 
 
+## Home provinces now held by someone else.
+func missing_cores(n: NationRegistry.Nation) -> Array:
+	var out := []
+	for pid in range(1, sim.core.size()):
+		if sim.core[pid] == n.id and sim.nations.owner_of[pid] != n.id and sim.nations.owner_of[pid] != 0:
+			out.append(pid)
+	return out
+
+
 func _core_missing(nid: int) -> int:
 	var c := 0
 	for pid in range(1, sim.core.size()):
