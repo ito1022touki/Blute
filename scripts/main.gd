@@ -104,7 +104,7 @@ func _on_start(path: String) -> void:
 	unit_layer.selected_ids.clear()
 	unit_layer.fog_nation = 0
 	labels.focus = 0
-	unit_layer.visible = sim.era_rule("war_mode") == "units"
+	unit_layer.visible = false      # a clean map to choose from; armies appear once a side is taken
 	ui.show_pick()
 	_set_mode(MapView.Mode.POLITICAL)
 	_after_world_change()
@@ -121,6 +121,7 @@ func _on_nation_chosen(nid: int) -> void:
 	unit_layer.fog_nation = nid
 	labels.focus = nid
 	labels.rebuild()
+	unit_layer.visible = sim.era_rule("war_mode") == "units"
 	map_view.set_selected(0)
 	var n := sim.nation(nid)
 	if n != null:

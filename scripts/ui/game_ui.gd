@@ -299,14 +299,44 @@ func show_pick() -> void:
 	refresh_pick()
 
 
+## Starts offered to someone who has never played: tag, what the game is like there.
+const PICK_STARTS := [["ROM", "공화정의 정치 싸움, 지중해 정복"], ["MAC", "그리스를 다시 하나로"],
+	["PTO", "나일의 부와 왕조 다툼"], ["GJS", "한과 흉노 사이에서 버티기"], ["AET", "땅 한 곳에서 연맹 만들기"]]
+
+
 func refresh_pick() -> void:
 	if _pick_card == null or not is_instance_valid(_pick_card):
 		return
 	_clear(_pick_card)
 	var n := sim.nation(pick_nation)
 	if n == null:
-		_pick_card.add_child(UiTheme.label("아직 고른 나라가 없습니다.", "Lead", true))
-		_pick_card.add_child(UiTheme.label("큰 나라는 버티기 쉽지만 내전 위험이 크고, 작은 나라는 이웃의 눈치를 보며 자라야 합니다.", "", true))
+		_pick_card.add_child(UiTheme.label("처음이라면 이 나라들로", "Lead", true))
+		for st in PICK_STARTS:
+			var sn := sim.nation_by_tag(String(st[0]))
+			if sn == null or not sn.is_alive():
+				continue
+			var dif := _difficulty(sn)
+			var b := _btn("%s\n%s" % [sn.name, String(st[1])], "", func(): province_requested.emit(sn.capital))
+			b.custom_minimum_size = Vector2(0, 50)
+			b.add_theme_font_size_override("font_size", 14)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.icon = UiIcons.arms(sn.tag, sn.color, 26)
+			b.expand_icon = false
+			b.tooltip_text = "난이도: %s. %s" % [dif[0], dif[2]]
+			var tag_lbl := Label.new()
+			tag_lbl.text = String(dif[0])
+			tag_lbl.add_theme_color_override("font_color", dif[1])
+			tag_lbl.add_theme_font_size_override("font_size", 13)
+			tag_lbl.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+			tag_lbl.offset_left = -64
+			tag_lbl.offset_right = -10
+			tag_lbl.offset_top = 5
+			tag_lbl.offset_bottom = 24
+			tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			tag_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(tag_lbl)
+			_pick_card.add_child(b)
+		_pick_card.add_child(UiTheme.label("아니면 지도에서 아무 나라나 누르세요. 큰 나라는 버티기 쉽지만 내전 위험이 크고, 작은 나라는 이웃의 눈치를 보며 자랍니다.", "Caption", true))
 	else:
 		_nation_summary(_pick_card, n)
 		var start := _btn("%s 시작" % Simulation.jo(n.name, "로"), "", func(): nation_chosen.emit(n.id), "PrimaryButton")
