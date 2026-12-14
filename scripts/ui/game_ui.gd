@@ -2357,6 +2357,87 @@ func _my_army_controls(pid: int, me: NationRegistry.Nation, mine: Array) -> void
 
 # ------------------------------------------------------------------ military page
 
+## Every unit we have, the ones waiting on us first: one click goes to it.
+func _civ_roster(v: VBoxContainer, land: Array) -> void:
+	var civ := sim.civ
+	var rows := []
+	for u in land:
+		var rank := 3
+		var st := "이동 끝"
+		var col := UiTheme.IVORY_DIM
+		if civ.promo_left(u) > 0:
+			rank = 0
+			st = "승급!"
+			col = UiTheme.GILT
+		elif bool(u.get("skip", false)):
+			rank = 2
+			st = "주둔"
+		elif not (u["path"] as Array).is_empty():
+			rank = 2
+			st = "가는 중"
+		elif float(u.get("mv", 0.0)) > 0.0:
+			rank = 1
+			st = "명령 대기"
+			col = UiTheme.GOOD
+		rows.append([rank, float(u["hp"]), u, st, col])
+	rows.sort_custom(func(a, b): return a[0] < b[0] if a[0] != b[0] else float(a[1]) < float(b[1]))
+	v.add_child(UiTheme.label("우리 부대 (누르면 그 부대로)", "Lead"))
+	for i in mini(rows.size(), 40):
+		var u: Dictionary = rows[i][2]
+		var d := sim.military.unit_def(u)
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 34)
+		b.focus_mode = Control.FOCUS_NONE
+		b.theme_type_variation = "GhostButton"
+		var hb := _hbox(8)
+		hb.set_anchors_preset(Control.PRESET_FULL_RECT)
+		hb.offset_left = 4
+		hb.offset_right = -6
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var pic := TextureRect.new()
+		pic.texture = UnitArt.tex(String(d["id"]))
+		pic.custom_minimum_size = Vector2(28, 28)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(pic)
+		var nm := UiTheme.label("%s%s" % [String(d.get("name", "")), " ★%d" % int(u.get("lvl", 0)) if int(u.get("lvl", 0)) > 0 else ""])
+		nm.custom_minimum_size = Vector2(86, 0)
+		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(nm)
+		var pl := UiTheme.label(sim.place_name(int(u["p"])), "Caption")
+		pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pl.clip_text = true
+		pl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		pl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(pl)
+		var hp := float(u["hp"])
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.max_value = 100.0
+		bar.value = hp
+		bar.custom_minimum_size = Vector2(46, 7)
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = UiTheme.GOOD if hp >= 66.0 else (Color("e0b14a") if hp >= 33.0 else UiTheme.BAD)
+		bar.add_theme_stylebox_override("fill", fill)
+		hb.add_child(bar)
+		var stl := UiTheme.label(String(rows[i][3]), "Caption")
+		stl.add_theme_color_override("font_color", rows[i][4])
+		stl.custom_minimum_size = Vector2(58, 0)
+		stl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		stl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(stl)
+		b.add_child(hb)
+		b.tooltip_text = "%s, 체력 %d, 이동 %d/%d" % [String(d.get("name", "")), int(hp), int(u.get("mv", 0.0)), civ.max_mp(u)]
+		var pid := int(u["p"])
+		b.pressed.connect(func(): province_requested.emit(pid))
+		v.add_child(b)
+	if rows.size() > 40:
+		v.add_child(UiTheme.label("그 밖에 %d개" % (rows.size() - 40), "Caption"))
+
+
 func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> void:
 	var land := sim.military.land_units_of(n.id)
 	var ships := sim.military.units_of(n.id).size() - land.size()
@@ -2372,6 +2453,8 @@ func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 		tg.focus_mode = Control.FOCUS_NONE
 		tg.toggled.connect(func(on: bool): battle_mode = "ask" if on else "auto")
 		v.add_child(tg)
+	if own and n.id == sim.player and sim.civ.on() and not land.is_empty():
+		_civ_roster(v, land)
 	var starving := 0
 	for u in land:
 		if float(u.get("att", 0.0)) > 0.0:
