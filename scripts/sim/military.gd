@@ -32,6 +32,33 @@ func mark_dirty() -> void:
 	_at_dirty = true
 
 
+## One unit stepped from one province to the next. The index is patched in place
+## instead of rebuilt from every unit (it was rebuilt 260 times a turn late on).
+## Units stay in id order inside a province, as a rebuild would leave them.
+func moved(u: Dictionary, from: int, to: int) -> void:
+	if _at_dirty:
+		at_ver += 1
+		return
+	var uid := int(u["id"])
+	var src: Array = _at.get(from, [])
+	for i in src.size():
+		if is_same(src[i], u):
+			src.remove_at(i)
+			break
+	if src.is_empty():
+		_at.erase(from)
+	if not _at.has(to):
+		_at[to] = []
+	var dst: Array = _at[to]
+	var at := dst.size()
+	for i in dst.size():
+		if int(dst[i]["id"]) > uid:
+			at = i
+			break
+	dst.insert(at, u)
+	at_ver += 1
+
+
 func units_at(pid: int) -> Array:
 	if _at_dirty:
 		_at.clear()

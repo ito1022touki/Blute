@@ -516,7 +516,7 @@ func move_to(u: Dictionary, target: int, r: Dictionary = {}) -> bool:
 	u["acted"] = true
 	u["dug"] = 0
 	u.erase("skip")
-	mil().mark_dirty()
+	mil().at_ver += 1     # moves were patched into the index step by step
 	return true
 
 
@@ -526,7 +526,7 @@ func _enter(u: Dictionary, pid: int) -> void:
 	if not (pid in sim.neighbors_of(cur)) and not is_naval(u):
 		u["landed"] = true
 	u["p"] = pid
-	m.mark_dirty()
+	m.moved(u, cur, pid)
 	if is_naval(u):
 		return
 	m._expel_ships(int(u["n"]), pid)
@@ -1207,16 +1207,12 @@ func ai_units(n: NationRegistry.Nation, units: Array, mode: String) -> void:
 			if not g.is_empty() and int(g["n"]) == n.id:
 				guard_id = int(g["id"])
 			else:
-				var bestd := 999
 				for u in units:
 					var r0 := reachable(u)
 					if (r0["ends"] as Dictionary).has(n.capital):
 						move_to(u, n.capital, r0)
 						guard_id = int(u["id"])
 						break
-					var dd := int(sim.ai._distance_field(n.id, [n.capital], 3).get(int(u["p"]), 999))
-					if dd < bestd:
-						bestd = dd
 	var ordered := units.duplicate()
 	ordered.sort_custom(func(a, b):
 		var ra := 0 if is_ranged(a) else 1
