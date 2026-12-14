@@ -183,6 +183,7 @@ func _layout(n: NationRegistry.Nation) -> Dictionary:
 	# Tall, narrow lands are lettered top to bottom with upright glyphs, as Korean
 	# is written in vertical script; everything else follows its long axis.
 	var vertical := absf(angle) > 1.05 and sxx < syy * 0.6
+	var raw_angle := clampf(angle, -1.1, 1.1)
 	if vertical:
 		angle = angle if angle > 0.0 else angle + PI
 	else:
@@ -263,6 +264,7 @@ func _layout(n: NationRegistry.Nation) -> Dictionary:
 		main[int(it[2])] = true
 	l["main"] = main
 	l["nid"] = n.id
+	l["angle_raw"] = raw_angle if not vertical else angle
 	l["reach"] = reach
 	l["origin0"] = l["origin"]
 	return l
@@ -280,6 +282,12 @@ func _place(l: Dictionary, zoom: float) -> void:
 	var z := maxf(zoom, 0.0001)
 	var base_size := _eff_size(l, zoom, false)
 	var base: Vector2 = l["origin0"]
+	# the player looks for their name near their capital, where the camera starts
+	var me := sim.nation(nid)
+	if nid == focus and me != null and me.capital > 0 and (l["main"] as Dictionary).has(me.capital):
+		var cap: Vector2 = map_data.get_province(me.capital)["center"]
+		if absf(cap.x - base.x) < float(map_data.width) * 0.5:
+			base = base.lerp(cap, 0.6)
 	var reach_r := float(l["half_len"]) + base_size * 4.0
 	var boxes := []               ## map-space rects of banners and their town names
 	for c in sim.cities.list:
@@ -301,6 +309,8 @@ func _place(l: Dictionary, zoom: float) -> void:
 	var angles := [float(l["angle0"])]
 	if String(l["text"]).length() <= 3 and absf(float(l["angle0"])) > 0.15:
 		angles.append(0.0)            # a short name may also lie flat
+	if String(l["text"]).length() <= 3 and not bool(l.get("vertical", false)) and absf(float(l.get("angle_raw", l["angle0"])) - float(l["angle0"])) > 0.1:
+		angles.append(float(l["angle_raw"]))   # or follow a steep land (Italy) more closely than the usual limit
 	var best_cost := INF
 	var best := [base, 1.0, 0, float(l["angle0"]), float(l["curve0"])]
 	var owner_of := sim.nations.owner_of
@@ -308,6 +318,9 @@ func _place(l: Dictionary, zoom: float) -> void:
 	var floor_px := IMPORTANT_PX * 0.85 if bool(l.get("important", false)) else MIN_SCREEN_PX + 2.0
 	if nid == focus:
 		floor_px = OWN_PX * 0.85
+	# the player's own name may brush a banner, but must sit on the homeland
+	var sea_cost := 8.0 if nid == focus else 3.0
+	var isle_cost := 4.0 if nid == focus else 1.5
 	for scale in [1.0, 0.86, 0.74, 0.62, 0.5]:
 		var size: float = base_size * float(scale)
 		if scale < 1.0 and size * z < floor_px:
@@ -330,9 +343,9 @@ func _place(l: Dictionary, zoom: float) -> void:
 						var q: Vector2 = g[0]
 						var pid := map_data.province_at(q)
 						if pid <= 0 or pid >= owner_of.size() or owner_of[pid] != nid:
-							cost += 3.0       # a name on the sea reads as the sea's name
+							cost += sea_cost       # a name on the sea reads as the sea's name
 						elif not main_pids.has(pid):
-							cost += 1.5       # an outlying island is not the realm's heart
+							cost += isle_cost       # an outlying island is not the realm's heart
 						for bx in boxes:
 							var cx := clampf(q.x, bx.position.x, bx.end.x)
 							var cy := clampf(q.y, bx.position.y, bx.end.y)
