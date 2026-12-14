@@ -521,7 +521,9 @@ func _process(delta: float) -> void:
 	map_view.set_hovered(map_view.province_at_world(get_global_mouse_position()))
 	if in_game or picking:
 		# over a panel the card stays away; over the map it follows the cursor
-		if _shot_hover > 0:
+		if _shot_hover < 0:
+			ui.hover_province(0, delta)   # a screenshot without --hover: the parked cursor shows nothing
+		elif _shot_hover > 0:
 			var sp: Vector2 = get_viewport().get_canvas_transform() * Vector2(map_data.get_province(_shot_hover)["center"])
 			map_view.set_hovered(_shot_hover)
 			ui.hover_province(_shot_hover, delta, sp)
@@ -580,6 +582,7 @@ func _save_screenshot(path: String) -> void:
 							best = up
 					spid = best
 				_click(spid)
+			_shot_hover = -1
 			if opts.has("hover"):
 				var hv := String(opts["hover"])
 				_shot_hover = int(hv) if hv.is_valid_int() else (sim.player_nation().capital if sim.player_nation() else 0)
