@@ -152,6 +152,7 @@ func _on_start(path: String) -> void:
 	map_view.set_player(0)
 	unit_layer.selected_ids.clear()
 	unit_layer.fog_nation = 0
+	unit_layer.forget_moves()
 	labels.focus = 0
 	unit_layer.visible = false      # a clean map to choose from; armies appear once a side is taken
 	ui.show_pick()
@@ -169,6 +170,7 @@ func _on_nation_chosen(nid: int) -> void:
 	map_view.focus_nation = nid
 	map_view.set_player(nid)
 	unit_layer.fog_nation = nid
+	unit_layer.forget_moves()
 	labels.focus = nid
 	labels.rebuild()
 	unit_layer.visible = sim.era_rule("war_mode") == "units"
@@ -220,6 +222,7 @@ func _switch_player(nid: int) -> void:
 	ui.focus_nation = nid
 	map_view.focus_nation = nid
 	unit_layer.fog_nation = nid
+	unit_layer.forget_moves()
 	labels.focus = nid
 	unit_layer.selected_ids.clear()
 	_refresh_map()
@@ -456,6 +459,7 @@ func _quick_load(prefer_quick := false) -> void:
 	map_view.focus_nation = sim.player
 	labels.focus = sim.player
 	unit_layer.fog_nation = sim.player
+	unit_layer.forget_moves()
 	unit_layer.selected_ids.clear()
 	unit_layer.visible = sim.era_rule("war_mode") == "units"
 	ui.show_hud()
@@ -871,6 +875,24 @@ func _save_screenshot(path: String) -> void:
 						unit_layer.fx_freeze = float(String(opts["civhit"]))
 						unit_layer.refresh_reach()
 						_shot_hover = -1
+				if opts.has("civwalk"):
+					# a unit half way along its walk to the next free province
+					var wu := unit_layer.selected_unit()
+					if not wu.is_empty():
+						var r := sim.civ.reachable(wu)
+						var far := 0
+						var fd := 0.0
+						var w0: Vector2 = map_data.get_province(int(wu["p"]))["center"]
+						for q in r["ends"]:
+							var dq: float = (map_data.get_province(int(q))["center"] as Vector2).distance_to(w0)
+							if dq > fd and dq < unit_layer.SLIDE_MAX:
+								fd = dq
+								far = int(q)
+						if far > 0:
+							sim.civ.move_to(wu, far, r)
+							unit_layer.slide_freeze = float(String(opts["civwalk"]))
+							sim.units_changed.emit()
+							_shot_hover = -1
 				if opts.get("civselect", "") == "1":
 					var su := unit_layer.selected_unit()
 					if not su.is_empty():

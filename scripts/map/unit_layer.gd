@@ -142,6 +142,13 @@ func _banner(at: Vector2, s: float, col: Color, count: int, hp: float, selected:
 
 
 func _process(_d: float) -> void:
+	if not _slide.is_empty():
+		var now0 := Time.get_ticks_msec() / 1000.0
+		for id in _slide.keys():
+			var sl: Array = _slide[id]
+			if now0 - float(sl[1]) > float(sl[2]) and slide_freeze < 0.0:
+				_slide.erase(id)
+		queue_redraw()
 	if not _fx.is_empty():
 		var now := Time.get_ticks_msec() / 1000.0
 		if fx_freeze < 0.0:
@@ -167,10 +174,59 @@ func selected_unit() -> Dictionary:
 
 func _on_units_changed() -> void:
 	pull_hits()
+	_note_moves()
 	if sim.civ.on():
 		refresh_reach()
 	else:
 		queue_redraw()
+
+
+## Units walk from the old province to the new one instead of jumping there.
+var _last_pid := {}    # unit id -> province it was drawn in
+var _slide := {}       # unit id -> [from, t0, seconds]
+var slide_freeze := -1.0   ## screenshots: hold every walk at this fraction
+const SLIDE_MAX := 320.0   ## map px; farther (a landing, a load) just appears
+
+
+## A new game or a loaded one: nothing has walked anywhere yet.
+func forget_moves() -> void:
+	_slide.clear()
+	_last_pid.clear()
+	for u in sim.units if sim != null else []:
+		_last_pid[int(u["id"])] = int(u["p"])
+
+
+func _note_moves() -> void:
+	if sim == null or not sim.civ.on():
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	var seen := {}
+	for u in sim.units:
+		var id := int(u["id"])
+		var p := int(u["p"])
+		seen[id] = p
+		if not _last_pid.has(id) or int(_last_pid[id]) == p:
+			continue
+		var q := int(_last_pid[id])
+		if fog_nation != 0 and not (is_seen(p) or is_seen(q)):
+			continue
+		var a: Vector2 = map_data.get_province(q)["center"]
+		var b: Vector2 = map_data.get_province(p)["center"]
+		var d := a.distance_to(b)
+		if d < 1.0 or d > SLIDE_MAX:
+			continue
+		var at := a
+		if _slide.has(id):   # still walking: start from where it stands now
+			at = _slide_pos(id, a, now)
+		_slide[id] = [at, now, clampf(0.22 + d / 260.0, 0.3, 0.75)]
+	_last_pid = seen
+
+
+func _slide_pos(id: int, to: Vector2, now: float) -> Vector2:
+	var sl: Array = _slide[id]
+	var k := clampf((now - float(sl[1])) / float(sl[2]), 0.0, 1.0) if slide_freeze < 0.0 else slide_freeze
+	k = 1.0 - pow(1.0 - k, 3.0)   # quick start, gentle arrival
+	return (sl[0] as Vector2).lerp(to, k)
 
 
 ## New blows the player can see start their little show; the computer's blows of
@@ -277,6 +333,9 @@ func _draw_civ() -> void:
 		if n == null:
 			continue
 		var c4: Vector2 = map_data.get_province(int(u["p"]))["center"]
+		var uid := int(u["id"])
+		if _slide.has(uid):
+			c4 = _slide_pos(uid, c4, Time.get_ticks_msec() / 1000.0)
 		if sim.civ.is_naval(u):
 			c4 += Vector2(0, 9.0 / zoom)
 		for dx in shifts:
