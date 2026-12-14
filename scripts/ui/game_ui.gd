@@ -88,6 +88,7 @@ func _ready() -> void:
 func bind(s: Simulation) -> void:
 	sim = s
 	sim.notified.connect(_on_notified)
+	sim.legacy.game_ended.connect(show_epilogue)
 
 
 # ================================================================== helpers
@@ -309,7 +310,7 @@ func _nation_summary(parent: Control, n: NationRegistry.Nation) -> void:
 
 ## Drawers in the left column: [icon, title]. They open the ledger to that page.
 ## Left menu: [icon, label, ledger page]. "군사" opens the capital's card (recruiting).
-const DRAWERS := [["nation", "나라와 궁정", "나라"], ["diplomacy", "외교", "외교"], ["politics", "정치와 법령", "정치"],
+const DRAWERS := [["nation", "나라와 궁정", "나라"], ["laurel", "목표와 명성", "목표"], ["diplomacy", "외교", "외교"], ["politics", "정치와 법령", "정치"],
 	["army", "군사와 징병", "군사"], ["tech", "기술과 문화", "기술"], ["route", "노선과 개혁", "노선"]]
 const TOP_H := 62.0
 const MENU_W := 246.0
@@ -870,6 +871,12 @@ func _refresh_top() -> void:
 	_stat("stability", "%d%%" % int(me.stability), UiTheme.delta(tgt - me.stability, "%+d" % int(round(tgt - me.stability))),
 		_parts_tip("안정: 목표 %d를 향해 매 턴 움직입니다.\n낮으면 세금이 줄고 위기가 다가옵니다." % int(tgt), sb[1], "%+.0f"),
 		UiTheme.BAD if me.stability < 35 else UiTheme.IVORY)
+	if sim.era == "ancient":
+		var rank := sim.legacy.rank_of(me.id)
+		var total := sim.alive_nations().size()
+		_stat("laurel", UiText.num(sim.legacy.score(me.id)), ["%d위" % rank, UiTheme.GOOD if rank <= 5 else UiTheme.IVORY_DIM],
+			_parts_tip("명성: 세계 %d위 (%d나라 중). 서기 500년까지 %d턴.\n야망을 이루고, 땅과 큰 도시를 늘리고, 전쟁에서 이기면 오릅니다." % [rank, total, sim.legacy.turns_left()],
+				_legacy_parts(me.id), "%.0f"))
 	var wars := sim.diplomacy.wars_of(me.id).size()
 	if wars > 0:
 		_stat("war", str(wars), ["전쟁 중", UiTheme.BAD], "우리가 치르는 전쟁", UiTheme.BAD)
@@ -1717,6 +1724,8 @@ func _refresh_nation_panel() -> void:
 		return
 	var own := me != null and shown.id == me.id
 	_tabs.add_child(_scroll("나라", func(v): _tab_overview(v, shown, own)))
+	if own and sim.era == "ancient":
+		_tabs.add_child(_scroll("목표", func(v): _tab_goals(v, shown)))
 	_tabs.add_child(_scroll("정치", func(v): _tab_politics(v, shown)))
 	_tabs.add_child(_scroll("노선", func(v): _tab_routes(v, shown, own)))
 	if me != null:
@@ -1751,6 +1760,146 @@ func _scroll(title: String, fill: Callable) -> ScrollContainer:
 	s.add_child(v)
 	fill.call(v)
 	return s
+
+
+func _legacy_parts(nid: int) -> Array:
+	var bd := sim.legacy.breakdown(nid)
+	var out := []
+	for p in Legacy.PARTS:
+		out.append([p[1], float(bd[p[0]])])
+	return out
+
+
+## Goals: the legacy score, where we stand, and the ambitions we are chasing.
+func _tab_goals(v: VBoxContainer, n: NationRegistry.Nation) -> void:
+	var lg := sim.legacy
+	var rank := lg.rank_of(n.id)
+	var head := _hbox(10)
+	v.add_child(head)
+	head.add_child(UiTheme.icon_rect("laurel", 44))
+	var hv := _vbox(0)
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(hv)
+	var big := UiTheme.label("명성 %s" % UiText.num(lg.score(n.id)), "Heading")
+	big.add_theme_color_override("font_color", UiTheme.cat("laurel"))
+	hv.add_child(big)
+	var left := lg.turns_left()
+	var when := "서기 500년까지 %d턴 남았습니다" % left if left > 0 else "고대가 끝났습니다. 이제부터는 점수 없이 이어집니다"
+	hv.add_child(UiTheme.label("세계 %d위, %s" % [rank, when], "Caption", true))
+	# what the score is made of, as bars against the biggest part
+	var bd := lg.breakdown(n.id)
+	var top := 1.0
+	for p in Legacy.PARTS:
+		top = maxf(top, float(bd[p[0]]))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 3)
+	v.add_child(grid)
+	for p in Legacy.PARTS:
+		grid.add_child(UiTheme.icon_rect(String(p[2]), 20))
+		var val := float(bd[p[0]])
+		var bar := _bar(val / top * 100.0, "%s %d" % [p[1], int(round(val))], UiTheme.cat(String(p[2])).darkened(0.5))
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.custom_minimum_size = Vector2(220, 18)
+		grid.add_child(bar)
+		var tip := {"land": "지역 수(늘어날수록 덜 오름)와 처음보다 넓힌 땅", "people": "백성 수(늘어날수록 덜 오름)",
+			"cities": "큰 도시 하나에 10", "works": "지은 건물 하나에 1", "order": "안정의 4분의 1",
+			"glory": "전투 승리 3, 전쟁 승리 20", "ambition": "이룬 야망의 보상"}
+		bar.tooltip_text = tip[p[0]]
+		grid.add_child(Control.new())
+	v.add_child(HSeparator.new())
+	v.add_child(UiTheme.label("야망", "Lead"))
+	var e: Dictionary = lg.data.get(n.id, {})
+	for a in e.get("active", []):
+		var info: Dictionary = Legacy.AMBITIONS[a["id"]]
+		var row := _hbox(10)
+		v.add_child(row)
+		row.add_child(UiTheme.icon_rect(String(info["icon"]), 32))
+		var col := _vbox(2)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(col)
+		var t := _hbox(6)
+		col.add_child(t)
+		var nm := UiTheme.label(String(info["name"]), "Lead")
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.add_child(nm)
+		var rw := UiTheme.label("명성 +%d" % int(info["reward"]), "Caption")
+		rw.add_theme_color_override("font_color", UiTheme.GOOD)
+		t.add_child(rw)
+		col.add_child(UiTheme.label(lg.describe(a), "Caption", true))
+		var pr: Array = lg.progress(n, a)
+		var frac := clampf(float(pr[0]) / maxf(float(pr[1]), 1.0), 0.0, 1.0)
+		var turns := int(a["until"]) - sim.turn
+		var pb := _bar(frac * 100.0, "%s / %s, %d턴 남음" % [UiText.num(float(pr[0])), UiText.num(float(pr[1])), turns],
+			(UiTheme.BAD if turns <= 3 else UiTheme.GOOD).darkened(0.45))
+		pb.tooltip_text = "기한이 지나면 이 야망은 사라지고 새 야망이 생깁니다."
+		col.add_child(pb)
+	var done: Array = e.get("done", [])
+	if not done.is_empty():
+		v.add_child(HSeparator.new())
+		v.add_child(UiTheme.label("이룬 야망 %d개" % done.size(), "Lead"))
+		for i in range(done.size() - 1, maxi(-1, done.size() - 6), -1):
+			var d: Dictionary = done[i]
+			var l := UiTheme.label("%s  %s: %s" % [String(d["year"]), Legacy.AMBITIONS[d["id"]]["name"], String(d["text"])], "Caption", true)
+			l.add_theme_color_override("font_color", UiTheme.IVORY_DIM)
+			v.add_child(l)
+	v.add_child(HSeparator.new())
+	v.add_child(UiTheme.label("세계의 명성", "Lead"))
+	var r := lg.ranking()
+	var shown_me := false
+	for i in r.size():
+		var nid := int(r[i][0])
+		if i >= 5 and nid != n.id:
+			continue
+		if i >= 5 and not shown_me:
+			v.add_child(UiTheme.label("…", "Caption"))
+		var o := sim.nation(nid)
+		var line := _hbox(8)
+		v.add_child(line)
+		var sw := ColorRect.new()
+		sw.color = o.color
+		sw.custom_minimum_size = Vector2(12, 12)
+		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(sw)
+		var nl := UiTheme.label("%d. %s" % [i + 1, o.name], "")
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if nid == n.id:
+			nl.add_theme_color_override("font_color", UiTheme.cat("laurel"))
+			shown_me = true
+		line.add_child(nl)
+		line.add_child(UiTheme.label(UiText.num(float(r[i][1])), "Caption"))
+
+
+## The end of the age (or of our nation): a scroll with how the reign went.
+func show_epilogue(reason: String) -> void:
+	var me := sim.player_nation()
+	var r := sim.legacy.ranking()
+	var lines := []
+	var title := "고대의 끝"
+	if me != null:
+		if reason == "fallen":
+			title = "%s의 끝" % me.name
+		lines.append("%s, %s" % [me.name, sim.legacy.title_for(me.id)])
+		lines.append("")
+		lines.append_array(sim.legacy.epilogue(me.id, reason))
+		lines.append("")
+		lines.append("명성 %s, 세계 %d위" % [UiText.num(sim.legacy.score(me.id)), sim.legacy.rank_of(me.id)])
+	var top := []
+	for i in mini(5, r.size()):
+		var o := sim.nation(int(r[i][0]))
+		top.append("%d위 %s %s" % [i + 1, o.name, UiText.num(float(r[i][1]))])
+	lines.append("명성이 가장 높은 나라")
+	lines.append("    ".join(top.slice(0, 3)))
+	if top.size() > 3:
+		lines.append("    ".join(top.slice(3)))
+	var opts := []
+	if reason == "time":
+		opts.append(["계속 다스리기", func(): sim.legacy.continued = true, "점수는 여기서 멈추고 세계는 이어집니다"])
+	else:
+		opts.append(["세계를 지켜보기", func(): pass])
+	opts.append(["처음 화면으로", func(): menu_requested.emit()])
+	dialog(title, "\n".join(lines), opts, 0.77, UiTheme.cat("laurel"))
 
 
 func _tab_overview(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> void:

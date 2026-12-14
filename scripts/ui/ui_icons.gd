@@ -199,10 +199,26 @@ const SVG := {
 <path d="M32 6 v10 M32 48 v10 M6 32 h10 M48 32 h10 M14 14 l7 7 M43 43 l7 7 M50 14 l-7 7 M21 43 l-7 7" stroke="{d}" stroke-width="7" stroke-linecap="round"/>
 <path d="M32 6 v10 M32 48 v10 M6 32 h10 M48 32 h10 M14 14 l7 7 M43 43 l7 7 M50 14 l-7 7 M21 43 l-7 7" stroke="{c}" stroke-width="3" stroke-linecap="round"/>
 <circle cx="32" cy="32" r="5" fill="{d}"/>""",
-	"laurel": """<path d="M32 56 q-20 -6 -22 -30 q0 -8 3 -14" fill="none" stroke="{d}" stroke-width="3" stroke-linecap="round"/>
-<path d="M32 56 q20 -6 22 -30 q0 -8 -3 -14" fill="none" stroke="{d}" stroke-width="3" stroke-linecap="round"/>
-<path d="M12 40 q-8 -2 -8 -10 q8 0 10 8 z M10 28 q-7 -4 -5 -12 q7 3 7 11 z M14 17 q-3 -7 2 -12 q4 6 0 12 z M20 50 q-8 2 -12 -4 q8 -3 12 4 z M52 40 q8 -2 8 -10 q-8 0 -10 8 z M54 28 q7 -4 5 -12 q-7 3 -7 11 z M50 17 q3 -7 -2 -12 q-4 6 0 12 z M44 50 q8 2 12 -4 q-8 -3 -12 4 z" fill="{c}" stroke="{d}" stroke-width="2" stroke-linejoin="round"/>
-<path d="M27 56 h10" stroke="{d}" stroke-width="3" stroke-linecap="round"/>""",
+	"laurel": """<path d="M29 58 Q4 50 16 7" fill="none" stroke="{d}" stroke-width="3.2" stroke-linecap="round"/>
+<path d="M0 0 q5.4 -4.6 12 0 q-6.6 4.6 -12 0 z" transform="translate(21.2 54.0) rotate(-104)" fill="{c}" stroke="{d}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M0 0 q4.5 -3.8 10 0 q-5.5 3.8 -10 0 z" transform="translate(21.2 54.0) rotate(-180)" fill="{c}" stroke="{d}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M0 0 q5.4 -4.6 12 0 q-6.6 4.6 -12 0 z" transform="translate(15.8 47.7) rotate(-82)" fill="{c}" stroke="{d}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M0 0 q4.5 -3.8 10 0 q-5.5 3.8 -10 0 z" transform="translate(15.8 47.7) rotate(-158)" fill="{c}" stroke="{d}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M0 0 q5.4 -4.6 12 0 q-6.6 4.6 -12 0 z" transform="translate(12.8 39.2) rotate(-63)" fill="{c}" stroke="{d}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M0 0 q4.5 -3.8 10 0 q-5.5 3.8 -10 0 z" transform="translate(12.8 39.2) rotate(-139)" fill="{c}" stroke="{d}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M0 0 q5.4 -4.6 12 0 q-6.6 4.6 -12 0 z" transform="translate(12.2 28.3) rotate(-49)" fill="{c}" stroke="{d}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M0 0 q4.5 -3.8 10 0 q-5.5 3.8 -10 0 z" transform="translate(12.2 28.3) rotate(-125)" fill="{c}" stroke="{d}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M0 0 q5.4 -4.6 12 0 q-6.6 4.6 -12 0 z" transform="translate(14.0 15.2) rotate(-40)" fill="{c}" stroke="{d}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M35 58 Q60 50 48 7" fill="none" stroke="{d}" stroke-width="3.2" stroke-linecap="round"/>
+<path d="M0 0 q5.4 -4.6 12 0 q-6.6 4.6 -12 0 z" transform="translate(42.8 54.0) rotate(-76)" fill="{c}" stroke="{d}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M0 0 q4.5 -3.8 10 0 q-5.5 3.8 -10 0 z" transform="translate(42.8 54.0) rotate(0)" fill="{c}" stroke="{d}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M0 0 q5.4 -4.6 12 0 q-6.6 4.6 -12 0 z" transform="translate(48.2 47.7) rotate(-98)" fill="{c}" stroke="{d}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M0 0 q4.5 -3.8 10 0 q-5.5 3.8 -10 0 z" transform="translate(48.2 47.7) rotate(-22)" fill="{c}" stroke="{d}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M0 0 q5.4 -4.6 12 0 q-6.6 4.6 -12 0 z" transform="translate(51.2 39.2) rotate(-117)" fill="{c}" stroke="{d}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M0 0 q4.5 -3.8 10 0 q-5.5 3.8 -10 0 z" transform="translate(51.2 39.2) rotate(-41)" fill="{c}" stroke="{d}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M0 0 q5.4 -4.6 12 0 q-6.6 4.6 -12 0 z" transform="translate(51.8 28.3) rotate(-131)" fill="{c}" stroke="{d}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M0 0 q4.5 -3.8 10 0 q-5.5 3.8 -10 0 z" transform="translate(51.8 28.3) rotate(-55)" fill="{c}" stroke="{d}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M0 0 q5.4 -4.6 12 0 q-6.6 4.6 -12 0 z" transform="translate(50.0 15.2) rotate(-140)" fill="{c}" stroke="{d}" stroke-width="1.8" stroke-linejoin="round"/>""",
 	"chronicle": """<path d="M12 8 h34 q6 0 6 6 v42 h-34 q-6 0 -6 -6 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
 <path d="M20 20 h24 M20 28 h24 M20 36 h18" stroke="{d}" stroke-width="2.5" stroke-linecap="round" opacity=".6"/>""",
 	"menu": """<path d="M12 18 h40 M12 32 h40 M12 46 h40" stroke="{c}" stroke-width="5" stroke-linecap="round"/>""",

@@ -389,8 +389,8 @@ func epilogue(nid: int, reason: String) -> Array:
 	else:
 		var start := int(e["start_prov"])
 		var change := n.province_count - start
-		lines.append("%s, %s 지역 %d개와 백성 %s을 다스립니다. 처음보다 땅이 %s." % [sim.years_label(), Simulation.jo(n.name, "는"),
-			n.province_count, UiText.pop(sim.total_pop(n.id)), "%d개 늘었습니다" % change if change > 0 else ("%d개 줄었습니다" % -change if change < 0 else "그대로입니다")])
+		lines.append("%s, %s 지역 %d개와 백성 %s을 다스립니다. 땅은 %s." % [sim.years_label(), Simulation.jo(n.name, "는"),
+			n.province_count, UiText.pop(sim.total_pop(n.id)), "%d개 늘었습니다" % change if change > 0 else ("%d개 줄었습니다" % -change if change < 0 else "처음과 같습니다")])
 		var greats := []
 		for pid in sim.provinces_of(nid):
 			var c := sim.cities.main_city(pid)
@@ -401,7 +401,10 @@ func epilogue(nid: int, reason: String) -> Array:
 					greats.append(String(c["name"]))
 		if not greats.is_empty():
 			lines.append("큰 도시: %s." % ", ".join(greats.slice(0, 5)))
-	lines.append("전투에서 %d번, 전쟁에서 %d번 이겼습니다." % [int(e["wins"]), int(e["wars_won"])])
+	if int(e["wins"]) + int(e["wars_won"]) == 0:
+		lines.append("큰 승리 없이 시대를 보냈습니다.")
+	else:
+		lines.append("전투에서 %d번, 전쟁에서 %d번 이겼습니다." % [int(e["wins"]), int(e["wars_won"])])
 	if not e["done"].is_empty():
 		var count := {}
 		for d in e["done"]:

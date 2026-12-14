@@ -499,6 +499,9 @@ func _save_screenshot(path: String) -> void:
 							view.sel = int(b["id"])
 							break
 					view._refresh()
+			elif opts.get("dialog", "") == "epilogue":
+				sim.year = Legacy.END_YEAR
+				ui.show_epilogue("time")
 			elif opts.get("dialog", "") == "era":
 				ui.show_era_change()
 			elif opts.get("dialog", "") == "event":
