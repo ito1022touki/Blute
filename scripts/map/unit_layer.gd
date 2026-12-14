@@ -11,12 +11,29 @@ var font: Font
 ## Unit-per-province war: what the selected unit can reach and strike this turn.
 var reach := {}
 var hover_pid := 0
-## blows being shown: streak from attacker to target, then the damage rising
+## Blows being played out on the map. Each one is a little scene of about a
+## second: the attacker lunges (or a volley arcs over), the blow lands with a
+## flash, a jolt and a short hold, the health bar drains, a beaten unit falls.
 var _fx := []
 var _hits_seen := 0
 var _fx_next := 0.0
-var fx_freeze := -1.0           ## screenshots: show every blow at this age (seconds)
-const FX_LIFE := 1.9
+var fx_freeze := -1.0           ## screenshots: show the first blow at this age (seconds)
+const FX_LIFE := 2.4            ## the last trace, a fallen unit's mark, is gone by then
+const MELEE_IMPACT := 0.20      ## a lunge lands
+const VOLLEY_IMPACT := 0.40     ## arrows come down
+const HIT_STOP := 0.08          ## both sides hold still for a beat as the blow lands
+const MOUNTED := ["chariot", "cavalry", "light_cav", "horse_archer", "elephant"]
+## what the blows do to the units this frame
+var _a_off := {}      # unit id -> offset on the map
+var _a_flash := {}    # unit id -> 0..1, a white flash fading to red
+var _a_hp := {}       # unit id -> [health shown, health a moment ago]
+var _a_city := {}     # province -> [walls shown, walls a moment ago] as fractions
+var _a_fall := {}     # unit id -> 0..1, how far a beaten unit has fallen
+var _face := {}       # unit id -> 1 as drawn (facing left) or -1 mirrored
+var _puffs := []      # [where, when, size]: dust kicked up by feet and blows
+var _arrive := {}     # unit id -> when it arrived (a small settling bounce)
+var _step_seen := {}  # unit id -> footfalls counted on this walk
+var _cam_tw: Tween
 
 
 func setup(s: Simulation, data: MapData) -> void:
@@ -24,6 +41,7 @@ func setup(s: Simulation, data: MapData) -> void:
 	map_data = data
 	font = UiTheme.bold if UiTheme.bold != null else ThemeDB.fallback_font
 	sim.units_changed.connect(_on_units_changed)
+	sim.civ.log_walks = true
 
 
 const NEUTRAL_ZOOM := 1.4      ## below this zoom an exiled player sees only armies at war with it or friendly
@@ -142,30 +160,76 @@ func _banner(at: Vector2, s: float, col: Color, count: int, hp: float, selected:
 
 
 func _process(_d: float) -> void:
+	var real := Time.get_ticks_msec() / 1000.0
+	var now := _now()
+	var busy := false
 	if not _slide.is_empty():
-		var now0 := Time.get_ticks_msec() / 1000.0
+		busy = true
 		for id in _slide.keys():
-			var sl: Array = _slide[id]
-			if now0 - float(sl[1]) > float(sl[2]) and slide_freeze < 0.0:
+			if slide_freeze < 0.0 and fx_freeze < 0.0 and real > _walk_end(id):
+				_arrive[id] = _walk_end(id)
 				_slide.erase(id)
-		queue_redraw()
+				_step_seen.erase(id)
+			else:
+				_footfall(int(id), now)
+	if not _arrive.is_empty():
+		busy = true
+		for id in _arrive.keys():
+			if real - float(_arrive[id]) > 0.3:
+				_arrive.erase(id)
+	if not _puffs.is_empty():
+		busy = true
+		if fx_freeze < 0.0 and slide_freeze < 0.0:
+			_puffs = _puffs.filter(func(pf): return real - float(pf[1]) < 0.6)
 	if not _fx.is_empty():
-		var now := Time.get_ticks_msec() / 1000.0
+		busy = true
 		if fx_freeze < 0.0:
-			for f in _fx:
-				if not bool(f.get("snd", true)) and now >= float(f["t0"]):
-					f["snd"] = true
-					if now - _snd_at > 0.22:
-						_snd_at = now
-						var k := String(f["kind"])
-						Sfx.play("arrows" if k == "ranged" or k == "city_strike" else ["clash1", "clash2", "clash3"][int(now * 10.0) % 3], -4.0)
-			_fx = _fx.filter(func(f): return now - float(f["t0"]) < FX_LIFE)
+			_fx_sounds(now)
+			_fx = _fx.filter(func(f): return _age(f, now) < FX_LIFE)
+	_shake_camera(now)
+	if busy:
 		queue_redraw()
 	# keep banner size steady while zooming
 	var z := get_viewport().get_canvas_transform().get_scale().x
 	if absf(z - float(get_meta("z", 0.0))) > 0.001:
 		set_meta("z", z)
 		queue_redraw()
+
+
+## The clock the map is drawn by. A screenshot holds the first blow at one age.
+func _now() -> float:
+	if fx_freeze >= 0.0 and not _fx.is_empty():
+		var f: Dictionary = _fx[0]
+		return float(f["t0"]) + fx_freeze / float(f["spd"])
+	return Time.get_ticks_msec() / 1000.0
+
+
+func _age(f: Dictionary, now: float) -> float:
+	return (now - float(f["t0"])) * float(f["spd"])
+
+
+func _volley(f: Dictionary) -> bool:
+	var k := String(f["kind"])
+	return k == "ranged" or k == "city_strike"
+
+
+func _impact(f: Dictionary) -> float:
+	return VOLLEY_IMPACT if _volley(f) else MELEE_IMPACT
+
+
+## How fast blows and marches play: the player's own always in full; the
+## computer's as the settings say (in full, quicker, or not at all unless they
+## strike us). 0 means do not show it.
+func _pace(actor: int, target := 0) -> float:
+	var me := sim.player
+	if me != 0 and actor == me:
+		return 1.0
+	match DisplayPrefs.battle_fx():
+		0:
+			return 1.0
+		1:
+			return 1.7
+	return 2.0 if me != 0 and target == me else 0.0
 
 
 # ================================================================== one unit to a province
@@ -180,34 +244,51 @@ func selected_unit() -> Dictionary:
 
 
 func _on_units_changed() -> void:
-	pull_hits()
 	_note_moves()
+	pull_hits()
 	if sim.civ.on():
 		refresh_reach()
 	else:
 		queue_redraw()
 
 
-## Units walk from the old province to the new one instead of jumping there.
+## Units walk from province to province along the way they went, a step at a
+## time, instead of jumping there. Horsemen trot quicker; a long march is
+## hurried so no walk takes more than about a second.
 var _last_pid := {}    # unit id -> province it was drawn in
-var _slide := {}       # unit id -> [from, t0, seconds]
-var slide_freeze := -1.0
-var _snd_at := 0.0   ## screenshots: hold every walk at this fraction
-const SLIDE_MAX := 320.0   ## map px; farther (a landing, a load) just appears
+var _slide := {}       # unit id -> legs: [from, to, start, seconds]
+var slide_freeze := -1.0   ## screenshots: hold every walk at this fraction
+var _snd_at := 0.0
+var _march_at := 0.0
+const SLIDE_MAX := 320.0   ## map px; a longer leg (a landing, a load) just appears
+const STEP_SECS := 0.25    ## one province on foot
+const TROT_SECS := 0.18    ## one province on horseback
+const WALK_CAP := 1.0      ## a whole march, at most
 
 
 ## A new game or a loaded one: nothing has walked anywhere yet.
 func forget_moves() -> void:
 	_slide.clear()
 	_last_pid.clear()
+	_arrive.clear()
+	_puffs.clear()
+	_step_seen.clear()
+	if sim != null:
+		sim.civ.log_walks = true
+		sim.civ.walks.clear()
 	for u in sim.units if sim != null else []:
 		_last_pid[int(u["id"])] = int(u["p"])
+
+
+func _mounted(u: Dictionary) -> bool:
+	return MOUNTED.has(String(sim.military.unit_def(u)["id"]))
 
 
 func _note_moves() -> void:
 	if sim == null or not sim.civ.on():
 		return
 	var now := Time.get_ticks_msec() / 1000.0
+	var walks: Dictionary = sim.civ.walks
 	var seen := {}
 	for u in sim.units:
 		var id := int(u["id"])
@@ -218,23 +299,143 @@ func _note_moves() -> void:
 		var q := int(_last_pid[id])
 		if fog_nation != 0 and not (is_seen(p) or is_seen(q)):
 			continue
-		var a: Vector2 = map_data.get_province(q)["center"]
-		var b: Vector2 = map_data.get_province(p)["center"]
-		var d := a.distance_to(b)
-		if d < 1.0 or d > SLIDE_MAX:
+		var pace := _pace(int(u["n"]))
+		if pace <= 0.0:
+			_slide.erase(id)
 			continue
-		var at := a
+		var chain: Array = walks.get(id, [])
+		if chain.size() < 2 or chain.size() > 14 or int(chain[0]) != q or int(chain[-1]) != p:
+			chain = [q, p]
+		var pts := []
+		for pid in chain:
+			pts.append(map_data.get_province(int(pid))["center"])
+		var far := false
+		for i in range(1, pts.size()):
+			if (pts[i - 1] as Vector2).distance_to(pts[i]) > SLIDE_MAX:
+				far = true
+		if far:
+			_slide.erase(id)
+			continue
 		if _slide.has(id):   # still walking: start from where it stands now
-			at = _slide_pos(id, a, now)
-		_slide[id] = [at, now, clampf(0.22 + d / 260.0, 0.3, 0.75)]
+			pts[0] = _slide_pos(id, now)
+		var n := pts.size() - 1
+		var per := minf(TROT_SECS if _mounted(u) else STEP_SECS, WALK_CAP / n) / pace
+		var legs := []
+		var t := now
+		for i in n:
+			if (pts[i] as Vector2).distance_to(pts[i + 1]) < 0.5:
+				continue
+			legs.append([pts[i], pts[i + 1], t, per])
+			t += per
+		if legs.is_empty():
+			continue
+		_slide[id] = legs
+		_step_seen[id] = 0
+		_turn_to(id, (legs[0][1] as Vector2) - (legs[0][0] as Vector2))
+		if sim.player != 0 and int(u["n"]) == sim.player:
+			if not sim.civ.is_naval(u) and now - _march_at > 0.3:
+				_march_at = now
+				Sfx.play("hooves" if _mounted(u) else "march", -6.0)
+			_follow(pts[-1], t - now)
+	walks.clear()
 	_last_pid = seen
 
 
-func _slide_pos(id: int, to: Vector2, now: float) -> Vector2:
-	var sl: Array = _slide[id]
-	var k := clampf((now - float(sl[1])) / float(sl[2]), 0.0, 1.0) if slide_freeze < 0.0 else slide_freeze
-	k = 1.0 - pow(1.0 - k, 3.0)   # quick start, gentle arrival
-	return (sl[0] as Vector2).lerp(to, k)
+## Figures face left as painted; walking or striking to the right mirrors them.
+func _turn_to(id: int, dir: Vector2) -> void:
+	if absf(dir.x) > 0.5:
+		_face[id] = -1.0 if dir.x > 0.0 else 1.0
+
+
+## The player's unit marches out of sight: the camera drifts after it.
+func _follow(dest: Vector2, secs: float) -> void:
+	var cam := get_viewport().get_camera_2d()
+	if cam == null or slide_freeze >= 0.0 or fx_freeze >= 0.0:
+		return
+	var z := cam.zoom.x
+	var inner := _view_rect().grow(-60.0 - 140.0 / z)
+	if inner.size.x <= 0.0 or inner.size.y <= 0.0 or inner.has_point(dest):
+		return
+	var inside := Vector2(clampf(dest.x, inner.position.x, inner.end.x), clampf(dest.y, inner.position.y, inner.end.y))
+	if _cam_tw != null and _cam_tw.is_valid():
+		_cam_tw.kill()
+	_cam_tw = create_tween()
+	_cam_tw.tween_property(cam, "position", cam.position + (dest - inside), clampf(secs, 0.3, 0.9)) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if cam.has_method("clamp_view"):
+		_cam_tw.tween_callback(Callable(cam, "clamp_view"))
+
+
+func _walk_end(id) -> float:
+	var legs: Array = _slide[id]
+	var last: Array = legs[-1]
+	return float(last[2]) + float(last[3])
+
+
+## Where a walking unit stands now. A march starts gently and settles at the
+## end; the provinces in between are passed at an even pace.
+func _slide_pos(id, now: float) -> Vector2:
+	var legs: Array = _slide[id]
+	if slide_freeze >= 0.0:
+		var a0 := float(legs[0][2])
+		now = a0 + slide_freeze * (_walk_end(id) - a0)
+	var n := legs.size()
+	for i in n:
+		var leg: Array = legs[i]
+		var t0 := float(leg[2])
+		var d := float(leg[3])
+		if now < t0:
+			return leg[0]
+		if now < t0 + d:
+			var k := (now - t0) / d
+			if n == 1:
+				k = k * k * (3.0 - 2.0 * k)
+			elif i == 0:
+				k = 0.5 * k * k + 0.5 * k
+			elif i == n - 1:
+				var r := 1.0 - k
+				k = 1.0 - (0.5 * r * r + 0.5 * r)
+			return (leg[0] as Vector2).lerp(leg[1], k)
+	return legs[-1][1]
+
+
+## The little up-and-down of feet on the march, or the settle after it, in screen px.
+func _bob(id: int, now: float) -> float:
+	if _slide.has(id):
+		var legs: Array = _slide[id]
+		if slide_freeze >= 0.0:
+			var a0 := float(legs[0][2])
+			now = a0 + slide_freeze * (_walk_end(id) - a0)
+		for leg in legs:
+			var t0 := float(leg[2])
+			var d := float(leg[3])
+			if now >= t0 and now < t0 + d:
+				return -absf(sin((now - t0) / d * PI * 2.0)) * 4.0
+		return 0.0
+	if _arrive.has(id):
+		var k := clampf((now - float(_arrive[id])) / 0.22, 0.0, 1.0)
+		return -sin(k * PI) * 3.0 * (1.0 - k)
+	return 0.0
+
+
+## Feet strike the ground twice a province: a puff of dust each time.
+func _footfall(id: int, now: float) -> void:
+	if not _slide.has(id) or _puffs.size() > 140:
+		return
+	var legs: Array = _slide[id]
+	var steps := 0
+	for leg in legs:
+		var t0 := float(leg[2])
+		var d := float(leg[3])
+		if now < t0:
+			break
+		steps += 2 if now >= t0 + d else int((now - t0) / d * 2.0)
+	if steps > int(_step_seen.get(id, 0)):
+		_step_seen[id] = steps
+		var u := sim.military.find_unit(id)
+		if u.is_empty() or sim.civ.is_naval(u):
+			return
+		_puffs.append([_slide_pos(id, now) + Vector2(randf_range(-3.0, 3.0), 2.0), now, 1.0 if _mounted(u) else 0.7])
 
 
 ## New blows the player can see start their little show; the computer's blows of
@@ -246,22 +447,178 @@ func pull_hits() -> void:
 	if _hits_seen < sim.civ.hit_base or _hits_seen > total:
 		_hits_seen = sim.civ.hit_base
 	var now := Time.get_ticks_msec() / 1000.0
+	var me := sim.player
 	for i in range(_hits_seen - sim.civ.hit_base, sim.civ.hits.size()):
 		var h: Dictionary = sim.civ.hits[i]
 		if fog_nation != 0 and not (is_seen(int(h["to"])) or is_seen(int(h["from"]))):
 			continue
 		if _fx.size() >= 40:
 			break
+		var pace := _pace(int(h.get("an", 0)), int(h.get("dn", 0)))
+		if pace <= 0.0:
+			continue
 		var f := h.duplicate()
 		var t0 := clampf(_fx_next, now, now + 3.0)
+		var aid := int(f.get("aid", -1))
+		var adv := false
+		if aid >= 0 and _slide.has(aid):
+			var legs: Array = _slide[aid]
+			var b: Vector2 = map_data.get_province(int(f["to"]))["center"]
+			var last: Array = legs[-1]
+			adv = bool(f["killed"]) and (last[1] as Vector2).distance_to(b) < 0.5
+			# a unit that walked up to strike gets there first
+			var before := legs.slice(0, legs.size() - 1) if adv else legs
+			if not before.is_empty():
+				var lb: Array = before[-1]
+				t0 = maxf(t0, float(lb[2]) + float(lb[3]))
 		f["t0"] = t0
-		# our own strikes already sound when ordered; the others' sound as they land
-		f["snd"] = int(h.get("an", 0)) == fog_nation
-		_fx_next = t0 + 0.14
+		f["spd"] = pace
+		f["s0"] = false
+		f["s1"] = false
+		f["s2"] = false
+		var near := me != 0 and (int(f["an"]) == me or int(f["dn"]) == me)
+		f["near"] = near
+		f["big"] = (6.0 if bool(f["killed"]) or bool(f["died"]) else (4.0 if float(f["dd"]) >= 30.0 else 0.0)) if near else 0.0
+		if adv:
+			# the winner steps into the empty province once the blow has landed
+			var legs2: Array = _slide[aid]
+			var last2: Array = legs2[-1]
+			last2[2] = t0 + (_impact(f) + HIT_STOP + 0.42) / pace
+		var a: Vector2 = map_data.get_province(int(f["from"]))["center"]
+		var b2: Vector2 = map_data.get_province(int(f["to"]))["center"]
+		if aid >= 0:
+			_turn_to(aid, b2 - a)
+		if int(f.get("did", -1)) >= 0:
+			_turn_to(int(f["did"]), a - b2)
+		_fx_next = t0 + 0.16 / pace
 		_fx.append(f)
 	_hits_seen = total
 	if not _fx.is_empty():
 		queue_redraw()
+
+
+func _fx_sounds(now: float) -> void:
+	for f in _fx:
+		var age := _age(f, now)
+		if age < 0.0:
+			continue
+		var db := 0.0 if bool(f["near"]) else -8.0
+		var who := String(f.get("aut", ""))
+		if not bool(f["s0"]):
+			f["s0"] = true
+			if _volley(f) and who != "siege" and who != "trireme":
+				Sfx.play("arrows", db - 4.0)
+			elif MOUNTED.has(who) and not _volley(f):
+				Sfx.play("hooves", db - 3.0)
+		if not bool(f["s1"]) and age >= _impact(f):
+			f["s1"] = true
+			if bool(f["near"]) or now - _snd_at > 0.12:
+				_snd_at = now
+				var snd: String = "thud" if _volley(f) else ["clash1", "clash2", "clash3"][int(now * 10.0) % 3]
+				if who == "siege" or who == "trireme" or String(f["kind"]) == "city":
+					snd = "crash"
+				Sfx.play(snd, db)
+		if not bool(f["s2"]) and age >= _impact(f) + 0.3 and (bool(f["killed"]) or bool(f["died"])):
+			f["s2"] = true
+			Sfx.play("fall", db - 1.0)
+
+
+## A heavy blow or a kill that touches the player shakes the view a little.
+func _shake_camera(now: float) -> void:
+	var cam := get_viewport().get_camera_2d()
+	if cam == null:
+		return
+	var amp := 0.0
+	if fx_freeze < 0.0:
+		for f in _fx:
+			if float(f["big"]) <= 0.0:
+				continue
+			var t := _age(f, now) - _impact(f)
+			if t >= 0.0 and t < 0.26:
+				amp = maxf(amp, float(f["big"]) * (1.0 - t / 0.26))
+	if amp <= 0.0:
+		if cam.offset != Vector2.ZERO:
+			cam.offset = Vector2.ZERO
+		return
+	cam.offset = Vector2(sin(now * 91.0), cos(now * 77.0)) * amp / cam.zoom.x
+
+
+## What every blow does to the units it touches at this moment: offsets for the
+## lunge and the jolt, flashes, health bars draining, the fall of the beaten.
+func _blow_states(now: float, zoom: float) -> void:
+	_a_off.clear()
+	_a_flash.clear()
+	_a_hp.clear()
+	_a_city.clear()
+	_a_fall.clear()
+	for f in _fx:
+		var age := _age(f, now)
+		var a: Vector2 = map_data.get_province(int(f["from"]))["center"]
+		var b: Vector2 = map_data.get_province(int(f["to"]))["center"]
+		var dir := (b - a).normalized() if a.distance_to(b) > 0.5 else Vector2.RIGHT
+		var imp := _impact(f)
+		var t := age - imp
+		var aid := int(f.get("aid", -1))
+		var did := int(f.get("did", -1))
+		# the attacker
+		if aid >= 0 and age >= 0.0:
+			var off := Vector2.ZERO
+			if _volley(f):
+				if age < 0.14:
+					off = -dir * 4.0 * sin(age / 0.14 * PI)
+			else:
+				var lunge := minf(a.distance_to(b) * zoom * 0.55, 58.0)
+				if age < imp:
+					var k := age / imp
+					off = -dir * 5.0 * (k / 0.3) if k < 0.3 else dir * lerpf(-5.0, lunge, pow((k - 0.3) / 0.7, 2.0))
+				elif t < HIT_STOP:
+					off = dir * lunge
+				elif t < HIT_STOP + 0.26:
+					var r := (t - HIT_STOP) / 0.26
+					off = dir * lunge * (1.0 - (1.0 - pow(1.0 - r, 3.0)))
+			_a_off[aid] = (_a_off.get(aid, Vector2.ZERO) as Vector2) + off / zoom
+			var da := float(f.get("da", 0.0))
+			if da > 0.0 and f.has("ah0"):
+				_a_hp[aid] = _drain(float(f["ah0"]), maxf(0.0, float(f["ah0"]) - da), t)
+				if t >= 0.0:
+					_a_flash[aid] = maxf(float(_a_flash.get(aid, 0.0)), 0.6 * _flash_k(t))
+			if bool(f["died"]) and t > 0.32:
+				_a_fall[aid] = clampf((t - 0.32) / 0.4, 0.0, 1.0)
+		# the one struck
+		if did >= 0:
+			var h0 := float(f.get("dh0", 100.0))
+			_a_hp[did] = _drain(h0, maxf(0.0, h0 - float(f["dd"])), t)
+			if t >= 0.0:
+				_a_flash[did] = maxf(float(_a_flash.get(did, 0.0)), _flash_k(t))
+				if t < 0.36:
+					var fade := 1.0 - t / 0.36
+					var push := sin(minf(t / 0.06, 1.0) * PI * 0.5) * 8.0 * fade
+					var jit := sin(t * 95.0) * 2.5 * fade
+					_a_off[did] = (_a_off.get(did, Vector2.ZERO) as Vector2) + (dir * push + dir.orthogonal() * jit) / zoom
+			if bool(f["killed"]) and t > 0.32:
+				_a_fall[did] = clampf((t - 0.32) / 0.4, 0.0, 1.0)
+		elif String(f["kind"]) == "city" or (String(f["kind"]) == "ranged" and did < 0):
+			var mx := maxf(1.0, float(f.get("dmax", 100.0)))
+			var c0 := float(f.get("dh0", 0.0))
+			var sh := _drain(c0, maxf(0.0, c0 - float(f["dd"])), t)
+			_a_city[int(f["to"])] = [float(sh[0]) / mx, float(sh[1]) / mx]
+
+
+## A health bar after a blow: the bar drops fast, the part just lost stays
+## behind it in red for a moment and then runs out.
+func _drain(h0: float, h1: float, t: float) -> Array:
+	if t < HIT_STOP:
+		return [h0, h0]
+	var k := clampf((t - HIT_STOP) / 0.22, 0.0, 1.0)
+	k = 1.0 - pow(1.0 - k, 2.0)
+	var g := clampf((t - 0.45) / 0.3, 0.0, 1.0)
+	return [lerpf(h0, h1, k), lerpf(h0, h1, g)]
+
+
+func _flash_k(t: float) -> float:
+	if t < HIT_STOP:
+		return 1.0
+	return clampf(1.0 - (t - HIT_STOP) / 0.18, 0.0, 1.0)
 
 
 func refresh_reach() -> void:
@@ -272,6 +629,7 @@ func refresh_reach() -> void:
 
 const CHIP_ZOOM := 0.75          ## below this zoom a unit is a round chip in the nation colour
 const GROUP_ZOOM := 1.2          ## below this zoom a realm's nearby units fold into one token with a count
+const LOST := Color(1.0, 0.32, 0.26)   ## the part of a health bar a blow has just taken
 const BYSTANDER_ZOOM := 2.4      ## below this, realms that are neither us nor our foes fold too: late on the map was a crowd
 const GROUP_PX := 30.0           ## how close, on screen, units must stand to fold together
 const ART_SCALE := {"elephant": 1.25, "trireme": 1.3, "siege": 1.1, "chariot": 1.2, "cavalry": 1.15,
@@ -290,20 +648,30 @@ func _draw_civ() -> void:
 	var zoom := get_viewport().get_canvas_transform().get_scale().x
 	var view := _view_rect()
 	var seen := _visible_provinces()
+	var now := _now()
+	_blow_states(now, zoom)
 	var w := float(map_data.width)
 	var shifts := []
 	for dx in [-w, 0.0, w]:
 		shifts.append(dx)
 	# damaged city walls
-	for pid in sim.civ.city_hp:
+	var walls := sim.civ.city_hp.keys()
+	for pid in _a_city:
+		if not walls.has(pid):
+			walls.append(pid)
+	for pid in walls:
 		if not seen.is_empty() and not seen.has(int(pid)):
 			continue
 		var c: Vector2 = map_data.get_province(int(pid))["center"]
-		var frac := clampf(float(sim.civ.city_hp[pid]) / sim.civ.city_max_hp(int(pid)), 0.0, 1.0)
+		var frac := clampf(float(sim.civ.city_hp.get(pid, sim.civ.city_max_hp(int(pid)))) / sim.civ.city_max_hp(int(pid)), 0.0, 1.0)
+		var was := frac
+		if _a_city.has(pid):
+			frac = clampf(float(_a_city[pid][0]), 0.0, 1.0)
+			was = clampf(float(_a_city[pid][1]), 0.0, 1.0)
 		for dx in shifts:
 			var at := c + Vector2(dx, 0)
 			if view.has_point(at):
-				_city_bar(at, frac, zoom)
+				_city_bar(at, frac, zoom, was)
 	# what the selected unit can do
 	var su := selected_unit()
 	if not su.is_empty() and not reach.is_empty():
@@ -316,22 +684,34 @@ func _draw_civ() -> void:
 				var at2 := c2 + Vector2(dx, 0)
 				if view.has_point(at2):
 					_reach_mark(at2, zoom, float(ends[q]) > 0.0)
-		# the road to the hovered province
+		# the road to the hovered province, dotted, with the moves left at each
+		# step; an order for later turns shows where each turn ends
 		var pts := PackedVector2Array()
+		var tags := []
 		if hover_pid > 0 and ends.has(hover_pid):
 			pts.append(map_data.get_province(int(su["p"]))["center"])
+			tags.append("")
 			for q in sim.civ.path_to(reach, hover_pid):
 				pts.append(map_data.get_province(int(q))["center"])
+				tags.append(str(int(round(float(ends.get(q, 0.0))))))
 		elif not (su["path"] as Array).is_empty():
 			pts.append(map_data.get_province(int(su["p"]))["center"])
+			tags.append("")
+			var per := maxi(1, int(sim.civ.max_mp(su)))
+			var k := 0
 			for q in su["path"]:
+				k += 1
 				pts.append(map_data.get_province(int(q))["center"])
+				tags.append(("%d턴" % ceili(float(k) / per)) if k % per == 0 or k == (su["path"] as Array).size() else "")
 		if pts.size() > 1:
 			for dx in shifts:
 				var sh := PackedVector2Array()
 				for p in pts:
 					sh.append(p + Vector2(dx, 0))
-				draw_polyline(sh, Color(UiTheme.GILT, 0.9), maxf(2.2 / zoom, 0.5), true)
+				_dotted(sh, zoom, now)
+				for i in range(1, sh.size()):
+					if view.has_point(sh[i]):
+						_step_tag(sh[i], String(tags[i]), zoom, i == sh.size() - 1)
 	# the units, back to front so lower ones overlap upper ones
 	var list := []
 	for u in sim.units:
@@ -348,13 +728,25 @@ func _draw_civ() -> void:
 		var c4: Vector2 = map_data.get_province(int(u["p"]))["center"]
 		var uid := int(u["id"])
 		if _slide.has(uid):
-			c4 = _slide_pos(uid, c4, Time.get_ticks_msec() / 1000.0)
+			c4 = _slide_pos(uid, now)
 		if sim.civ.is_naval(u):
 			c4 += Vector2(0, 9.0 / zoom)
+		c4 += _a_off.get(uid, Vector2.ZERO) as Vector2
+		c4.y += _bob(uid, now) / zoom
 		for dx in shifts:
 			var at4 := c4 + Vector2(dx, 0)
 			if view.has_point(at4):
 				spots.append([u, n, at4, at4])
+	# units beaten in a blow still being played: they stand until they fall
+	for g in _ghosts(now):
+		var gn := sim.nation(int(g["n"]))
+		if gn == null:
+			continue
+		var gc: Vector2 = map_data.get_province(int(g["p"]))["center"] + (_a_off.get(int(g["id"]), Vector2.ZERO) as Vector2)
+		for dx in shifts:
+			var at5 := gc + Vector2(dx, 0)
+			if view.has_point(at5):
+				spots.append([g, gn, at5, at5])
 	if zoom < GROUP_ZOOM:
 		spots = _group(spots, zoom)
 	elif zoom < BYSTANDER_ZOOM and sim.player != 0:
@@ -371,8 +763,12 @@ func _draw_civ() -> void:
 		spots = near + _group(far, zoom, 2.2)   # a province or two apart: one army
 	_spread(spots, zoom)
 	spots.sort_custom(func(a, b): return (a[2] as Vector2).y < (b[2] as Vector2).y)
+	_draw_ground(zoom, view, now)
 	for e in spots:
-		if zoom < CHIP_ZOOM:
+		var fall := float(_a_fall.get(int((e[0] as Dictionary)["id"]), 0.0))
+		if fall > 0.0:
+			_fallen(e[2], e[0], e[1], zoom, fall)
+		elif zoom < CHIP_ZOOM:
 			_chip(e[2], e[0], e[1], zoom)
 		else:
 			_token(e[2], e[0], e[1], zoom)
@@ -385,7 +781,7 @@ func _draw_civ() -> void:
 				var at3 := c3 + Vector2(dx, 0)
 				if view.has_point(at3):
 					_attack_mark(at3, zoom, int(q) == hover_pid)
-	_draw_fx(zoom, view)
+	_draw_fx(zoom, view, now)
 
 
 ## Far out, a realm's units that stand close together are drawn as one token
@@ -418,7 +814,7 @@ func _group(spots: Array, zoom: float, reach := 1.0) -> Array:
 			continue
 		taken[i] = true
 		var u: Dictionary = spots[i][0]
-		var lone := selected_ids.has(int(u["id"])) or _slide.has(int(u["id"]))
+		var lone := _apart(u)
 		var members := [i]
 		if not lone:
 			var ci: Vector2 = spots[i][2]
@@ -429,7 +825,7 @@ func _group(spots: Array, zoom: float, reach := 1.0) -> Array:
 						if taken.has(j):
 							continue
 						var uj: Dictionary = spots[j][0]
-						if int(uj["n"]) != int(u["n"]) or selected_ids.has(int(uj["id"])) or _slide.has(int(uj["id"])):
+						if int(uj["n"]) != int(u["n"]) or _apart(uj):
 							continue
 						if (spots[j][2] as Vector2).distance_to(ci) <= r:
 							taken[j] = true
@@ -514,56 +910,216 @@ func _tether(p: Vector2, home: Vector2, reach: float) -> Vector2:
 	return home + v.limit_length(reach)
 
 
-## One blow: a streak (a volley arcs, a charge runs straight), a flash where it
-## lands, then the damage rising and fading. Our losses red, the foe's gold.
-func _draw_fx(zoom: float, view: Rect2) -> void:
+## A unit stands apart from any folded army while it marches, fights or is picked.
+func _apart(u: Dictionary) -> bool:
+	var id := int(u["id"])
+	return u.has("ghost") or selected_ids.has(id) or _slide.has(id) or _a_off.has(id) or _a_fall.has(id)
+
+
+## Units a blow being played has already taken off the board: drawn where they
+## stood, with the health they had, until their fall is over.
+func _ghosts(now: float) -> Array:
+	var out := []
+	for f in _fx:
+		var t := _age(f, now) - _impact(f)
+		if t > 0.72:
+			continue
+		if bool(f["killed"]) and int(f.get("did", -1)) >= 0 and f.has("dt") and sim.military.find_unit(int(f["did"])).is_empty():
+			out.append({"id": int(f["did"]), "n": int(f["dn"]), "t": int(f["dt"]), "hp": float(f.get("dh0", 50.0)),
+				"p": int(f["to"]), "lvl": int(f.get("dlvl", 0)), "mv": 1.0, "ghost": true})
+		if bool(f["died"]) and int(f.get("aid", -1)) >= 0 and f.has("at") and sim.military.find_unit(int(f["aid"])).is_empty():
+			out.append({"id": int(f["aid"]), "n": int(f["an"]), "t": int(f["at"]), "hp": float(f.get("ah0", 50.0)),
+				"p": int(f["from"]), "lvl": int(f.get("alvl", 0)), "mv": 1.0, "ghost": true})
+	return out
+
+
+## A planned road: gilt dots that creep forward, so it reads as "this way".
+func _dotted(pts: PackedVector2Array, zoom: float, now: float) -> void:
+	var gap := 11.0 / zoom
+	var r := 2.4 / zoom
+	var shift := fposmod(now * 14.0 / zoom, gap)
+	for i in range(1, pts.size()):
+		var a := pts[i - 1]
+		var b := pts[i]
+		var d := a.distance_to(b)
+		if d < 0.01:
+			continue
+		var x := shift
+		while x < d:
+			var p := a.lerp(b, x / d)
+			draw_circle(p, r * 1.5, Color(0.05, 0.035, 0.02, 0.55))
+			draw_circle(p, r, UiTheme.GILT.lightened(0.15))
+			x += gap
+
+
+## The moves left on arriving at a step of the road (or the turn it is reached).
+func _step_tag(at: Vector2, txt: String, zoom: float, last: bool) -> void:
+	draw_set_transform(at, 0.0, Vector2.ONE / zoom)
+	var rr := 9.0 if last else 7.0
+	draw_circle(Vector2(0.8, 1.2), rr, Color(0, 0, 0, 0.45))
+	draw_circle(Vector2.ZERO, rr, UiTheme.GILT if last else UiTheme.GILT_DARK)
+	draw_circle(Vector2.ZERO, rr - 1.6, UiTheme.WALNUT)
+	if txt != "":
+		var fs := 12 if last else 11
+		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var col := UiTheme.IVORY if txt.ends_with("턴") or txt != "0" else UiTheme.IVORY_DIM
+		if tw > rr * 2.0 - 3.0:
+			var pill := Rect2(Vector2(-tw * 0.5 - 4.0, -rr), Vector2(tw + 8.0, rr * 2.0))
+			draw_rect(pill.grow(1.4), UiTheme.GILT_DARK)
+			draw_rect(pill, UiTheme.WALNUT)
+		draw_string(font, Vector2(-tw * 0.5, fs * 0.36), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Under the figures: dust from feet and from blows, and the marks the fallen leave.
+func _draw_ground(zoom: float, view: Rect2, now: float) -> void:
+	if zoom < CHIP_ZOOM:
+		return
+	var px := 1.0 / zoom
+	var dust := Color(0.62, 0.52, 0.38)
+	for pf in _puffs:
+		var age := now - float(pf[1])
+		if age < 0.0 or age > 0.6:
+			continue
+		var k := age / 0.6
+		var p: Vector2 = pf[0]
+		var sz := float(pf[2])
+		for j in 2:
+			var side := -1.0 if j == 0 else 1.0
+			var c := p + Vector2(side * (3.0 + 7.0 * k) * sz, -4.0 * k) * px
+			draw_circle(c, (2.5 + 5.0 * k) * sz * px, Color(dust, 0.45 * (1.0 - k)))
+	for f in _fx:
+		var t := _age(f, now) - _impact(f)
+		var b: Vector2 = map_data.get_province(int(f["to"]))["center"]
+		var a: Vector2 = map_data.get_province(int(f["from"]))["center"]
+		if not view.grow(200.0 * px).has_point(b):
+			continue
+		# a cloud kicked up where the blow lands
+		if t >= 0.0 and t < 0.7:
+			var k2 := t / 0.7
+			var heavy := String(f.get("aut", "")) == "siege" or String(f["kind"]) == "city"
+			var n := 7 if heavy else 5
+			var seed := int(f["from"]) * 7919 + int(f["to"]) * 131
+			for j in n:
+				var ang := TAU * float(j) / n + float((seed + j * 37) % 100) * 0.02
+				var reach := (6.0 + 22.0 * (1.0 - pow(1.0 - k2, 2.0))) * (1.4 if heavy else 1.0)
+				var c2 := b + Vector2(cos(ang) * reach, sin(ang) * reach * 0.55 - 6.0 * k2) * px + Vector2(0, 6.0 * px)
+				draw_circle(c2, (4.0 + 7.0 * k2) * (1.3 if heavy else 1.0) * px, Color(dust.darkened(0.1), 0.5 * (1.0 - k2)))
+		# where a unit fell: crossed spears and a scrap of its colours, fading
+		if t > 0.6:
+			var fade := clampf(1.0 - (_age(f, now) - 1.0) / (FX_LIFE - 1.0), 0.0, 1.0)
+			if bool(f["killed"]) and int(f.get("did", -1)) >= 0:
+				_fall_mark(b, sim.nation(int(f["dn"])), zoom, fade)
+			if bool(f["died"]):
+				_fall_mark(a, sim.nation(int(f["an"])), zoom, fade)
+
+
+func _fall_mark(at: Vector2, n: NationRegistry.Nation, zoom: float, alpha: float) -> void:
+	if alpha <= 0.0:
+		return
+	draw_set_transform(at + Vector2(0, 6.0 / zoom), 0.0, Vector2.ONE / zoom)
+	var ink := Color(0.08, 0.05, 0.03, 0.85 * alpha)
+	_ellipse(Vector2.ZERO, 13.0, 5.0, Color(0.25, 0.17, 0.1, 0.35 * alpha))
+	draw_line(Vector2(-10, -9), Vector2(10, 5), ink, 2.2, true)
+	draw_line(Vector2(10, -9), Vector2(-10, 5), ink, 2.2, true)
+	if n != null:
+		draw_colored_polygon(PackedVector2Array([Vector2(-10, -9), Vector2(-3, -11), Vector2(-6, -6)]), Color(n.color, alpha))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## A beaten unit topples away from the blow and fades into the ground.
+func _fallen(at: Vector2, u: Dictionary, n: NationRegistry.Nation, zoom: float, k: float) -> void:
+	var uid := String(sim.military.unit_def(u)["id"])
+	var px := clampf(24.0 * zoom, 30.0, 60.0) if zoom >= CHIP_ZOOM else 19.0
+	var base_r := px * 0.36 / zoom
+	var foot := at + Vector2(0, (4.0 + 5.0 * k) / zoom)
+	var gone := 1.0 - k
+	_ellipse(foot, base_r * 1.05 * (1.0 - 0.4 * k), base_r * 0.48 * (1.0 - 0.4 * k), Color(n.color, 0.8 * gone))
+	var tex := UnitArt.tex(uid)
+	if tex == null:
+		return
+	var face := float(_face.get(int(u["id"]), 1.0))
+	var h := px / zoom * float(ART_SCALE.get(uid, 1.0))
+	var sz := Vector2(tex.get_width(), tex.get_height()) * (h / float(tex.get_height()))
+	var ang := face * 1.35 * (1.0 - pow(1.0 - k, 2.0))
+	draw_set_transform(foot, ang, Vector2(face, 1.0))
+	draw_texture_rect(tex, Rect2(Vector2(-sz.x * 0.5, -sz.y * 0.94), sz), false, Color(0.75, 0.55, 0.5, gone))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Over the figures: the volley or the swing, sparks where it lands, and the
+## numbers (kept small: the figures tell the story, the numbers keep the score).
+func _draw_fx(zoom: float, view: Rect2, now: float) -> void:
 	if _fx.is_empty():
 		return
-	var now := Time.get_ticks_msec() / 1000.0
 	var me := sim.player
+	var px := 1.0 / zoom
+	var hot := Color(1.0, 0.86, 0.45)
 	for f in _fx:
-		var age := fx_freeze if fx_freeze >= 0.0 else now - float(f["t0"])
+		var age := _age(f, now)
 		if age < 0.0 or age > FX_LIFE:
 			continue
 		var a: Vector2 = map_data.get_province(int(f["from"]))["center"]
 		var b: Vector2 = map_data.get_province(int(f["to"]))["center"]
-		if not view.grow(200.0 / zoom).has_point(b):
+		if not view.grow(200.0 * px).has_point(b):
 			continue
-		var kind := String(f["kind"])
-		var volley := kind == "ranged" or kind == "city_strike"
-		var travel := 0.45
-		var p := clampf(age / travel, 0.0, 1.0)
-		var px := 1.0 / zoom
-		if p < 1.0 or age < travel + 0.15:
-			var hot := Color(1.0, 0.86, 0.45)
-			if volley:
-				# a few arrows on an arc
-				for j in 3:
-					var pj := clampf(p - j * 0.08, 0.0, 1.0)
-					var mid := a.lerp(b, pj)
-					mid.y -= sin(pj * PI) * a.distance_to(b) * 0.28
-					var back := a.lerp(b, maxf(pj - 0.06, 0.0))
-					back.y -= sin(maxf(pj - 0.06, 0.0) * PI) * a.distance_to(b) * 0.28
-					draw_line(back, mid, Color(hot, 0.9 * (1.0 - p * 0.4)), 2.2 * px, true)
+		var imp := _impact(f)
+		var t := age - imp
+		var dir := (b - a).normalized() if a.distance_to(b) > 0.5 else Vector2.RIGHT
+		var stone := String(f.get("aut", "")) == "siege"
+		if _volley(f) and age < imp + 0.04:
+			var p := clampf((age - 0.04) / (imp - 0.04), 0.0, 1.0)
+			var lift := a.distance_to(b) * (0.35 if stone else 0.28)
+			if stone:
+				var c := a.lerp(b, p)
+				c.y -= sin(p * PI) * lift
+				draw_circle(c + Vector2(1, 1.5) * px, 4.2 * px, Color(0, 0, 0, 0.4))
+				draw_circle(c, 3.6 * px, Color(0.45, 0.4, 0.34))
 			else:
-				var tip := a.lerp(b, p)
-				draw_line(a.lerp(b, maxf(p - 0.35, 0.0)), tip, Color(UiTheme.BAD.lightened(0.2), 0.85), 4.0 * px, true)
-		if age >= travel:
-			var t := age - travel
+				for j in 5:
+					var pj := clampf(p - j * 0.05, 0.0, 1.0)
+					if pj <= 0.0 or pj >= 1.0:
+						continue
+					var off := Vector2((j - 2) * 3.0, (j % 2) * 4.0 - 2.0) * px
+					var mid := a.lerp(b, pj) + off
+					mid.y -= sin(pj * PI) * lift
+					var pb := maxf(pj - 0.02, 0.0)
+					var back := a.lerp(b, pb) + off
+					back.y -= sin(pb * PI) * lift
+					var along := (mid - back).normalized()
+					var tail := mid - along * 13.0 * px
+					draw_line(tail, mid, Color(0.05, 0.03, 0.02, 0.6), 4.2 * px, true)
+					draw_line(tail, mid, Color(0.86, 0.74, 0.52), 2.2 * px, true)
+					draw_line(mid, mid + along * 3.5 * px, hot, 3.0 * px, true)
+					draw_line(tail, tail - along.orthogonal() * 3.0 * px - along * 2.0 * px, Color(0.95, 0.92, 0.85), 1.6 * px, true)
+		if t >= 0.0 and t < 0.3:
+			var k := t / 0.3
 			# the flash where it lands
-			if t < 0.35:
-				var r := (10.0 + 26.0 * t / 0.35) * px
-				draw_circle(b, r, Color(1.0, 0.9, 0.6, 0.55 * (1.0 - t / 0.35)))
-				draw_arc(b, r * 1.2, 0, TAU, 24, Color(1.0, 0.75, 0.3, 0.8 * (1.0 - t / 0.35)), 2.0 * px, true)
-			var fade := clampf(1.0 - (t - 0.8) / 0.65, 0.0, 1.0)
-			var rise := 34.0 * minf(t / 1.2, 1.0)
+			var r := (8.0 + 20.0 * k) * px
+			draw_circle(b, r, Color(1.0, 0.92, 0.7, 0.5 * (1.0 - k)))
+			draw_arc(b, r * 1.25, 0, TAU, 24, Color(1.0, 0.75, 0.3, 0.75 * (1.0 - k)), 2.0 * px, true)
+			if not _volley(f) or stone:
+				# sparks of bronze on bronze, thrown forward from the blow
+				var seed := int(f["from"]) * 389 + int(f["to"]) * 17
+				for j in 9:
+					var ang := dir.angle() + (float((seed + j * 53) % 100) / 100.0 - 0.5) * 2.6
+					var v := Vector2(cos(ang), sin(ang))
+					var r0 := (4.0 + 18.0 * k) * px
+					var r1 := r0 + (6.0 + float((seed + j * 29) % 7)) * (1.0 - k) * px
+					var c0 := b - dir * 6.0 * px
+					draw_line(c0 + v * r0, c0 + v * r1, Color(1.0, 0.9 - 0.4 * k, 0.5 - 0.3 * k, 1.0 - k), 2.0 * px, true)
+		if t >= 0.02:
+			var tt := t - 0.02
+			var fade := clampf(1.0 - (tt - 0.55) / 0.25, 0.0, 1.0)
+			var rise := 22.0 * minf(tt / 0.6, 1.0)
 			var ours_hit := int(f["dn"]) == me
-			_float_text(b, rise, "-%d" % int(round(float(f["dd"]))), UiTheme.BAD if ours_hit else Color("ffd36b"), fade, zoom, 26)
-			if bool(f["killed"]):
-				_float_text(b, rise + 26.0, "격파", UiTheme.BAD if ours_hit else Color("ffd36b"), fade, zoom, 20)
+			var col := UiTheme.BAD if ours_hit else Color("ffd36b")
+			_float_text(b, rise, "-%d" % int(round(float(f["dd"]))), col, fade, zoom, 18)
+			if bool(f["killed"]) and int(f.get("did", -1)) >= 0:
+				_float_text(b, rise + 18.0, "격파", col, fade, zoom, 14)
 			if float(f["da"]) >= 0.5:
 				var ours_att := int(f["an"]) == me
-				_float_text(a, rise * 0.8, "-%d" % int(round(float(f["da"]))), UiTheme.BAD if ours_att else Color("ffd36b"), fade, zoom, 20)
+				_float_text(a, rise * 0.8, "-%d" % int(round(float(f["da"]))), UiTheme.BAD if ours_att else Color("ffd36b"), fade, zoom, 15)
 
 
 func _float_text(at: Vector2, rise: float, txt: String, col: Color, alpha: float, zoom: float, size: int) -> void:
@@ -577,18 +1133,27 @@ func _float_text(at: Vector2, rise: float, txt: String, col: Color, alpha: float
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-func _city_bar(at: Vector2, frac: float, zoom: float) -> void:
+func _city_bar(at: Vector2, frac: float, zoom: float, was := -1.0) -> void:
 	var bw := 34.0 / zoom
 	var bh := 5.0 / zoom
 	var r := Rect2(at + Vector2(-bw * 0.5, -30.0 / zoom), Vector2(bw, bh))
 	draw_rect(r.grow(1.2 / zoom), Color(0.05, 0.04, 0.03, 0.9))
+	if was > frac:
+		draw_rect(Rect2(r.position + Vector2(bw * frac, 0), Vector2(bw * (was - frac), bh)), LOST)
 	draw_rect(Rect2(r.position, Vector2(bw * frac, bh)), UiTheme.BAD if frac < 0.5 else Color("e0b14a"))
 
 
+## A province the picked unit can reach this turn: a lit ring on the ground,
+## brighter where it would still have moves left over.
 func _reach_mark(at: Vector2, zoom: float, more: bool) -> void:
-	var r := 6.5 / zoom
-	draw_circle(at, r, Color(0.06, 0.05, 0.03, 0.55))
-	draw_arc(at, r, 0, TAU, 20, UiTheme.GILT if more else UiTheme.GILT_DARK, 1.6 / zoom, true)
+	var r := 10.0 / zoom
+	var g := at + Vector2(0, 4.0 / zoom)
+	_ellipse(g, r * 1.6, r * 0.8, Color(UiTheme.GILT, 0.3 if more else 0.16))
+	var ring := PackedVector2Array()
+	for i in 25:
+		var t := TAU * i / 24.0
+		ring.append(g + Vector2(cos(t) * r * 1.6, sin(t) * r * 0.8))
+	draw_polyline(ring, Color(UiTheme.GILT.lightened(0.2), 0.85 if more else 0.5), 1.6 / zoom, true)
 
 
 func _attack_mark(at: Vector2, zoom: float, hot: bool) -> void:
@@ -619,7 +1184,7 @@ func _chip(at: Vector2, u: Dictionary, n: NationRegistry.Nation, zoom: float) ->
 		var k := r * 1.45 / maxf(tex.get_width(), tex.get_height())
 		var sz := Vector2(tex.get_width(), tex.get_height()) * k
 		draw_texture_rect(tex, Rect2(at - sz * 0.5, sz), false)
-	var hp := float(u["hp"])
+	var hp := float((_a_hp.get(int(u["id"]), [u["hp"]]) as Array)[0])
 	if hp < 100.0:
 		draw_arc(at, r * 1.05, -PI * 0.5, -PI * 0.5 + TAU * hp / 100.0, 24, _hp_color(hp), 1.6 / zoom, true)
 
@@ -642,22 +1207,39 @@ func _token(at: Vector2, u: Dictionary, n: NationRegistry.Nation, zoom: float) -
 	# the figure stands on it
 	var tex := UnitArt.tex(uid)
 	var h := px / zoom * float(ART_SCALE.get(uid, 1.0))
+	var id := int(u["id"])
+	var ghost := u.has("ghost")
 	if tex != null:
 		var k := h / float(tex.get_height())
 		var sz := Vector2(tex.get_width(), tex.get_height()) * k
 		var maxw := base_r * 3.2
 		if sz.x > maxw:
 			sz *= maxw / sz.x
-		var spent := float(u.get("mv", 0.0)) <= 0.0 and int(u["n"]) == fog_nation
-		draw_texture_rect(tex, Rect2(foot - Vector2(sz.x * 0.5, sz.y * 0.94), sz), false,
-			Color(0.78, 0.76, 0.72) if spent else Color.WHITE)
+		var spent := not ghost and float(u.get("mv", 0.0)) <= 0.0 and int(u["n"]) == fog_nation
+		# mirrored when it faces right (painted facing left)
+		var face := float(_face.get(id, 1.0))
+		draw_set_transform(foot, 0.0, Vector2(face, 1.0))
+		var rect := Rect2(-Vector2(sz.x * 0.5, sz.y * 0.94), sz)
+		draw_texture_rect(tex, rect, false, Color(0.6, 0.58, 0.55) if spent else Color.WHITE)
+		var fl := float(_a_flash.get(id, 0.0))
+		if fl > 0.0:
+			var white := UnitArt.silhouette(uid)
+			if white != null:
+				draw_texture_rect(white, rect, false, Color(1.0, lerpf(0.4, 1.0, fl), lerpf(0.32, 1.0, fl), fl))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# the banner: health bar and rank
 	var bw := px * 0.75 / zoom
 	var bh := maxf(4.0, px * 0.11) / zoom
 	var bp := foot + Vector2(-bw * 0.5, base_r * 0.62)
 	draw_rect(Rect2(bp, Vector2(bw, bh)).grow(1.1 / zoom), Color(0.06, 0.045, 0.03, 0.92))
-	var hp := float(u["hp"])
+	var shown: Array = _a_hp.get(id, [u["hp"], u["hp"]])
+	var hp := float(shown[0])
+	var was := float(shown[1])
+	if was > hp:
+		draw_rect(Rect2(bp + Vector2(bw * clampf(hp / 100.0, 0.0, 1.0), 0), Vector2(bw * clampf((was - hp) / 100.0, 0.0, 1.0), bh)), LOST)
 	draw_rect(Rect2(bp, Vector2(bw * clampf(hp / 100.0, 0.0, 1.0), bh)), _hp_color(hp))
+	if ghost:
+		return
 	var lvl := int(u.get("lvl", 0))
 	for i in lvl:
 		var sp := bp + Vector2(bw + (3.2 + i * 4.4) / zoom, bh * 0.5)

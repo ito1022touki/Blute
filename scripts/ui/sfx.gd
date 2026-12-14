@@ -9,12 +9,13 @@ extends Node
 
 const SETTINGS := "user://settings.cfg"
 const FX := ["click", "scroll", "turn", "alert", "event", "war", "peace", "fame", "build", "recruit",
-	"clash1", "clash2", "clash3", "arrows", "charge", "win", "loss"]
+	"clash1", "clash2", "clash3", "arrows", "charge", "win", "loss", "thud", "hooves", "crash", "fall", "march"]
 ## Levels measured from the files (mean loudness) and evened out: interface ticks sit
 ## lowest, the every-turn and event sounds near the music, war, victory and defeat a
 ## little above it, so nothing that comes often shouts.
 const GAIN := {"click": -9.0, "scroll": -6.0, "alert": -3.0, "arrows": -2.0, "turn": -5.0, "event": -9.0,
-	"war": -6.0, "loss": -7.0, "win": -4.0, "charge": -2.0, "build": 4.0, "recruit": -3.0}
+	"war": -6.0, "loss": -7.0, "win": -4.0, "charge": -2.0, "build": 4.0, "recruit": -3.0,
+	"thud": -2.0, "hooves": -7.0, "crash": -7.0, "fall": -6.0, "march": -6.0}
 const FADE := 2.5
 
 static var inst: Sfx = null
@@ -92,7 +93,7 @@ func _play(name: String, db := 0.0) -> void:
 	_next = (_next + 1) % _pool.size()
 	p.stream = _streams[name]
 	p.volume_db = float(GAIN.get(name, 0.0)) + db
-	p.pitch_scale = randf_range(0.96, 1.04) if name.begins_with("clash") or name == "click" else 1.0
+	p.pitch_scale = randf_range(0.94, 1.06) if name.begins_with("clash") or name in ["click", "thud", "fall", "hooves", "march"] else 1.0
 	p.play()
 
 

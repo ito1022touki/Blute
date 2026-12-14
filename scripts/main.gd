@@ -650,8 +650,7 @@ func _civ_order(pid: int) -> void:
 		ui.triumph("%s 함락" % sim.place_name(pid), "%s의 도시가 우리 것이 되었습니다" % (lost.name if lost else "적"), true)
 	if why != "":
 		ui.toast(why)
-	elif not pv.is_empty():
-		Sfx.play("arrows" if String(pv["kind"]) == "ranged" else ["clash1", "clash2", "clash3"][sim.turn % 3])
+	# the blow sounds as the map plays it out (unit_layer), in time with the strike
 	unit_layer.refresh_reach()
 	ui.hide_combat_preview()
 	if sim.military.find_unit(int(u["id"])).is_empty():
@@ -895,6 +894,16 @@ func _save_screenshot(path: String) -> void:
 				if opts.has("civhit") and _shot_hover > 0:
 					var hu := unit_layer.selected_unit()
 					if not hu.is_empty():
+						if opts.has("civatk"):
+							# screenshots: strike with another kind of unit (archer, cavalry...)
+							for ti in sim.rules.units.size():
+								if String(sim.rules.units[ti]["id"]) == String(opts["civatk"]):
+									hu["t"] = ti
+						if opts.has("civfoehp"):
+							var fv := sim.civ.land_unit_at(_shot_hover)
+							if not fv.is_empty():
+								fv["hp"] = float(String(opts["civfoehp"]))
+						unit_layer.forget_moves()
 						unit_layer.pull_hits()
 						unit_layer._fx.clear()
 						sim.civ.attack(hu, _shot_hover)
@@ -919,6 +928,22 @@ func _save_screenshot(path: String) -> void:
 							unit_layer.slide_freeze = float(String(opts["civwalk"]))
 							sim.units_changed.emit()
 							_shot_hover = -1
+				if opts.has("civpath"):
+					# screenshots: the road to the farthest province the picked unit can reach
+					var pu2 := unit_layer.selected_unit()
+					if not pu2.is_empty():
+						var r2 := sim.civ.reachable(pu2)
+						var far2 := 0
+						var fd2 := 0.0
+						var w2: Vector2 = map_data.get_province(int(pu2["p"]))["center"]
+						for q in r2["ends"]:
+							var dq2: float = (map_data.get_province(int(q))["center"] as Vector2).distance_to(w2)
+							if dq2 > fd2:
+								fd2 = dq2
+								far2 = int(q)
+						unit_layer.hover_pid = far2
+						unit_layer.refresh_reach()
+						_shot_hover = -1
 				if opts.get("civselect", "") == "1":
 					var su := unit_layer.selected_unit()
 					if not su.is_empty():

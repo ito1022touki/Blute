@@ -4579,6 +4579,29 @@ func _sound_panel() -> Control:
 			DisplayPrefs.set_ui_scale(f, get_tree()))
 		sh.add_child(b)
 	box.add_child(sh)
+	var bh := _hbox(6)
+	var bl := UiTheme.label("전투 연출", "Small")
+	bl.add_theme_color_override("font_color", SCROLL_INK)
+	bl.custom_minimum_size.x = 70
+	bl.tooltip_text = "다른 나라 차례의 공격과 행군을 어떻게 보여 줄지 정합니다. 우리 부대의 공격은 언제나 끝까지 보여 줍니다."
+	bl.mouse_filter = Control.MOUSE_FILTER_PASS
+	bh.add_child(bl)
+	var bgroup := ButtonGroup.new()
+	var btips := ["다른 나라의 공격과 행군도 우리 것과 같은 빠르기로 보여 줍니다",
+		"다른 나라의 차례는 더 빨리 보여 줍니다",
+		"우리를 공격할 때만 보여 주고, 나머지는 결과만 남깁니다"]
+	for opt in DisplayPrefs.BATTLE_FX:
+		var b2 := Button.new()
+		b2.text = opt[1]
+		b2.toggle_mode = true
+		b2.button_group = bgroup
+		b2.button_pressed = int(opt[0]) == DisplayPrefs.battle_fx()
+		b2.focus_mode = Control.FOCUS_NONE
+		b2.tooltip_text = btips[int(opt[0])]
+		var v: int = opt[0]
+		b2.pressed.connect(func(): DisplayPrefs.set_battle_fx(v))
+		bh.add_child(b2)
+	box.add_child(bh)
 	return box
 
 

@@ -55,3 +55,26 @@ static func apply_saved() -> void:
 		tree.root.content_scale_factor = clampf(s, 0.85, 1.1)
 	if bool(c.get_value("display", "fullscreen", false)) and DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+
+## How the computer's blows and marches play on the map: 0 in full, 1 quicker
+## (the default), 2 not at all unless they strike the player. The player's own
+## always play in full.
+const BATTLE_FX := [[0, "모두 보기"], [1, "AI 빠르게"], [2, "AI 생략"]]
+static var _battle_fx := -1
+
+
+static func battle_fx() -> int:
+	if _battle_fx < 0:
+		var c := ConfigFile.new()
+		c.load(SETTINGS)
+		_battle_fx = clampi(int(c.get_value("display", "battle_fx", 1)), 0, 2)
+	return _battle_fx
+
+
+static func set_battle_fx(v: int) -> void:
+	_battle_fx = clampi(v, 0, 2)
+	var c := ConfigFile.new()
+	c.load(SETTINGS)
+	c.set_value("display", "battle_fx", _battle_fx)
+	c.save(SETTINGS)

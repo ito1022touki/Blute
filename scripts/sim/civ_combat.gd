@@ -43,6 +43,10 @@ var city_hp := {}
 var city_hit := {}
 ## recent blows, for the map to show (not saved): from, to, damage each way
 var hits := []
+## the provinces each unit stepped through since the map last looked, so it can
+## walk them there one by one (not saved; kept only while a map is watching)
+var walks := {}
+var log_walks := false
 ## counters for probes and tests
 var stats := {}
 
@@ -527,6 +531,11 @@ func _enter(u: Dictionary, pid: int) -> void:
 		u["landed"] = true
 	u["p"] = pid
 	m.moved(u, cur, pid)
+	if log_walks:
+		var wid := int(u["id"])
+		if not walks.has(wid):
+			walks[wid] = [cur]
+		(walks[wid] as Array).append(pid)
 	if is_naval(u):
 		return
 	m._expel_ships(int(u["n"]), pid)
@@ -852,7 +861,12 @@ func attack(u: Dictionary, pid: int, r: Dictionary = {}) -> Dictionary:
 	var m := mil()
 	var killed := false
 	var att_died := false
+	# who fought and how hale each was, so the map can play the blow out
+	var blow := {"aid": int(u["id"]), "aut": String(def_of(u)["id"]), "at": int(u["t"]), "ah0": float(u["hp"]),
+		"alvl": int(u.get("lvl", 0)), "did": -1, "dut": "", "dh0": 0.0, "dmax": 100.0}
 	if bool(p.get("city", false)):
+		blow["dh0"] = city_hp_of(pid)
+		blow["dmax"] = city_max_hp(pid)
 		var hp := city_hp_of(pid) - to_def
 		to_def = minf(to_def, city_hp_of(pid))
 		_set_city_hp(pid, hp)
@@ -868,6 +882,11 @@ func attack(u: Dictionary, pid: int, r: Dictionary = {}) -> Dictionary:
 	else:
 		var foe := ship_at(pid) if is_naval(u) else land_unit_at(pid)
 		var dn := sim.nation(int(foe["n"]))
+		blow["did"] = int(foe["id"])
+		blow["dut"] = String(def_of(foe)["id"])
+		blow["dt"] = int(foe["t"])
+		blow["dh0"] = float(foe["hp"])
+		blow["dlvl"] = int(foe.get("lvl", 0))
 		to_def = minf(to_def, float(foe["hp"]))
 		_hurt(foe, to_def)
 		if not is_ranged(u):
@@ -904,7 +923,7 @@ func attack(u: Dictionary, pid: int, r: Dictionary = {}) -> Dictionary:
 				_enter(u, pid)
 	m._remove_dead()
 	m.mark_dirty()
-	_log_hit(from, pid, to_def, to_att, killed, att_died, String(p["kind"]), int(u["n"]), int(p.get("foe_nation", 0)))
+	_log_hit(from, pid, to_def, to_att, killed, att_died, String(p["kind"]), int(u["n"]), int(p.get("foe_nation", 0)), blow)
 	sim.units_changed.emit()
 	p["to_def"] = to_def
 	p["to_att"] = to_att
@@ -914,8 +933,10 @@ func attack(u: Dictionary, pid: int, r: Dictionary = {}) -> Dictionary:
 	return p
 
 
-func _log_hit(from: int, to: int, dd: float, da: float, killed: bool, died: bool, kind: String, an: int, dn: int) -> void:
-	hits.append({"from": from, "to": to, "dd": dd, "da": da, "killed": killed, "died": died, "kind": kind, "an": an, "dn": dn})
+func _log_hit(from: int, to: int, dd: float, da: float, killed: bool, died: bool, kind: String, an: int, dn: int, blow := {}) -> void:
+	var h := {"from": from, "to": to, "dd": dd, "da": da, "killed": killed, "died": died, "kind": kind, "an": an, "dn": dn}
+	h.merge(blow)
+	hits.append(h)
 	if hits.size() > 400:
 		var drop := hits.size() - 300
 		hits = hits.slice(drop)
@@ -1081,9 +1102,11 @@ func _city_strikes() -> void:
 			var dmods := []
 			var ds := defense_str(target) + _common(target, dmods)
 			var dmg := minf(CITY_STRIKE_MAX, _dmg(cs - 8 - ds) * sim.rng.randf_range(0.85, 1.15) * 0.7)
+			var th0 := float(target["hp"])
 			_hurt(target, dmg)
 			target["hit"] = true
-			_log_hit(q, int(target["p"]), dmg, 0.0, float(target["hp"]) <= 0.0, false, "city_strike", c, int(target["n"]))
+			_log_hit(q, int(target["p"]), dmg, 0.0, float(target["hp"]) <= 0.0, false, "city_strike", c, int(target["n"]),
+				{"aid": -1, "did": int(target["id"]), "dut": String(def_of(target)["id"]), "dt": int(target["t"]), "dh0": th0, "dlvl": int(target.get("lvl", 0))})
 			if int(target["n"]) == sim.player and float(target["hp"]) <= 0.0:
 				sim.notify("%s의 화살에 우리 %s 부대가 쓰러졌습니다" % [sim.place_name(q), def_of(target)["name"]], "battle", [sim.player], q)
 	m._remove_dead()

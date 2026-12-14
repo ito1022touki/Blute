@@ -147,6 +147,42 @@ def sfx():
     y = np.zeros(int(2.6 * SR)); mix(y, horn(220, .7), 0); mix(y, horn(207.7, .7), .6); mix(y, horn(164.8, 1.5), 1.2)
     save("loss", norm(lp(y, 1400), .7))
 
+def hit_sfx():
+    """Short sounds for one blow on the map. A generator of its own, so adding
+    these left every older sound exactly as it was."""
+    global rng
+    keep = rng
+    rng = np.random.default_rng(1215)
+    # thud: arrows and sling stones landing on shields and earth
+    d = .45; y = np.zeros(int(d * SR))
+    for k in range(7):
+        n = int(.12 * SR); tt = np.arange(n) / SR
+        h = drum(rng.uniform(140, 260), .12, .9, .018) * .7 + bp(noise(.12), 1200, 5000) * env(n, 0, .006) * .8
+        mix(y, h, .02 + k * .045 + rng.uniform(0, .02), rng.uniform(.45, 1))
+    save("thud", norm(lp(y, 7000), .6))
+    # hooves: a short burst of galloping as horsemen set off
+    d = .5; t = t_(d); y = lp(noise(d), 160) * np.minimum(1, t / .08) * np.minimum(1, (d - t) / .15) * .8
+    for k in range(6): mix(y, drum(60 + rng.uniform(-6, 6), .14, .45, .028), k * .07 + rng.uniform(0, .015), rng.uniform(.5, .9))
+    save("hooves", norm(y, .65))
+    # crash: a siege stone or a ram strikes timber and stone
+    d = .8; t = t_(d); y = drum(48, d, .6, .22) * 1.2
+    y += lp(noise(d), 900) * env(len(t), .002, .12) * 1.2
+    for k in range(10): mix(y, bp(noise(.05), 1500, 6000) * env(int(.05 * SR), 0, .01), .05 + rng.uniform(0, .4), rng.uniform(.2, .6))
+    save("crash", norm(y, .75))
+    # fall: a unit breaks: a dull body fall and a clatter of bronze
+    d = .7; t = t_(d); y = drum(70, d, .3, .12) * .9
+    for k in range(5): mix(y, np.sin(2 * np.pi * rng.uniform(2200, 4200) * t_(.12)) * env(int(.12 * SR), 0, .03), .08 + k * .06 + rng.uniform(0, .03), rng.uniform(.2, .45))
+    save("fall", norm(lp(y, 6000), .6))
+    # march: a few feet on dry earth and the jingle of kit
+    d = .6; y = np.zeros(int(d * SR))
+    for k in range(4):
+        n = int(.1 * SR)
+        st = lp(noise(.1), 700) * env(n, .004, .03) + drum(85, .1, .5, .02) * .4
+        mix(y, st, .02 + k * .14 + rng.uniform(0, .015), rng.uniform(.6, 1))
+        mix(y, np.sin(2 * np.pi * rng.uniform(2600, 3600) * t_(.06)) * env(int(.06 * SR), 0, .015), .04 + k * .14, .15)
+    save("march", norm(y, .55))
+    rng = keep
+
 # ---- music ---------------------------------------------------------------------
 def scale_freqs(root, steps, octaves=3):
     out = []
@@ -204,7 +240,11 @@ def war_track(y):
             mix(y, horn(123.47, beat * 4, 4) * .2, b * 4 * beat)
 
 if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["hits"]:
+        hit_sfx(); print("hit sounds written"); sys.exit(0)
     sfx()
+    hit_sfx()
     beat = 60 / 66; loop_track("music_peace", round(48 * 4 * beat, 3), peace_track, lambda d: drone(73.42, d) * .22)
     beat = 60 / 92; loop_track("music_war", round(48 * 4 * beat, 3), war_track, lambda d: drone(82.41, d) * .28)
     print("written to", os.path.abspath(OUT))
