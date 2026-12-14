@@ -406,10 +406,19 @@ func make_peace(w: Dictionary, proposer: int, terms: String) -> void:
 	var d := sim.nation(int(w["defenders"][0]))
 	var label := "백지 평화"
 	if taker != 0:
-		label = "%s 지역 %d개" % [Simulation.jo(sim.nation(taker).name, "가"), gained.size()]
+		# name only what was taken: "지역 0개" reads like a mistake
+		var got: Array = []
+		if not gained.is_empty():
+			got.append("지역 %d개" % gained.size())
 		if paid >= 1.0:
-			label += ", 배상금 %d" % int(paid)
-		label += " 획득" + extra
+			got.append("배상금 %d" % int(paid))
+		var who := Simulation.jo(sim.nation(taker).name, "가")
+		if got.is_empty() and extra != "":
+			label = "%s %s 획득" % [who, extra.substr(2)]
+		elif got.is_empty():
+			label = "%s 이겼지만 얻은 것은 없음" % who
+		else:
+			label = "%s %s 획득%s" % [who, ", ".join(got), extra]
 	sim.notify("%s %s 강화: %s" % [Simulation.jo(a.name, "와"), d.name, label], "peace", w["attackers"] + w["defenders"])
 	if taker != 0:
 		var loser_side: Array = w["defenders"] if side_of(w, taker) == "a" else w["attackers"]

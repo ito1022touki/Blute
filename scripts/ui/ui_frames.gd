@@ -447,9 +447,55 @@ static func ruler_portrait(look: Dictionary, px_w: int) -> Texture2D:
 %s%s
 <rect x="13" y="8" width="94" height="110" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="8"/>
 </svg>""" % [_grad(), "#" + skin_c.lightened(0.12).to_html(false), skin, shade, body, hat]
-	var t := ImageTexture.create_from_image(_img(key, svg, float(px_w) / 120.0, 0.05))
+	var t := ImageTexture.create_from_image(_paint(_img(key, svg, float(px_w) / 120.0, 0.0), seed_v))
 	_cache[k] = t
 	return t
+
+
+## Turns a flat vector bust into something closer to an oil sketch, to sit with
+## the painted map: edges wobble as if laid with a brush, light falls from the
+## upper left, colours drift toward umber, a canvas weave shows through and the
+## corners sink into shadow.
+static func _paint(src: Image, seed_v: int) -> Image:
+	var img := src.duplicate() as Image
+	img.convert(Image.FORMAT_RGBA8)
+	var w := img.get_width()
+	var h := img.get_height()
+	var k := float(w) / 120.0
+	var smear := _n(seed_v, 0.09 / k)
+	var smear2 := _n(seed_v + 7, 0.09 / k)
+	var grain := _n(seed_v + 13, 0.6 / k, FastNoiseLite.TYPE_VALUE, 1)
+	var amp := 1.1 * k
+	for y in h:
+		var v := float(y) / h
+		for x in w:
+			var u := float(x) / w
+			var fx := clampf(x + smear.get_noise_2d(x, y) * amp, 0.0, w - 1.001)
+			var fy := clampf(y + smear2.get_noise_2d(x, y) * amp, 0.0, h - 1.001)
+			var ix := int(fx)
+			var iy := int(fy)
+			var tx := fx - ix
+			var ty := fy - iy
+			var c := src.get_pixel(ix, iy).lerp(src.get_pixel(ix + 1, iy), tx).lerp(
+				src.get_pixel(ix, iy + 1).lerp(src.get_pixel(ix + 1, iy + 1), tx), ty)
+			var luma := c.r * 0.3 + c.g * 0.59 + c.b * 0.11
+			c = c.lerp(Color(luma * 1.06, luma * 0.93, luma * 0.74, c.a), 0.2)
+			var light := 1.1 - 0.2 * u - 0.12 * v
+			var weave := 1.0 + 0.03 * sin(x * 2.2 / k) * sin(y * 2.2 / k) + 0.05 * grain.get_noise_2d(x, y)
+			var d := Vector2(u - 0.45, v - 0.42).length()
+			var vig := 1.0 - 0.4 * smoothstep(0.42, 0.8, d)
+			var f := light * weave * vig
+			img.set_pixel(x, y, Color(clampf(c.r * f, 0.0, 1.0), clampf(c.g * f * 0.98, 0.0, 1.0), clampf(c.b * f * 0.92, 0.0, 1.0), c.a))
+	return img
+
+
+static func _n(seed_v: int, freq: float, kind := FastNoiseLite.TYPE_SIMPLEX_SMOOTH, octaves := 2) -> FastNoiseLite:
+	var f := FastNoiseLite.new()
+	f.seed = seed_v
+	f.frequency = freq
+	f.noise_type = kind
+	f.fractal_octaves = octaves
+	return f
 
 
 ## Speed-control glyphs: pause, play, next.
