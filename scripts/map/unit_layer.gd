@@ -271,6 +271,8 @@ func refresh_reach() -> void:
 
 
 const CHIP_ZOOM := 0.75          ## below this zoom a unit is a round chip in the nation colour
+const GROUP_ZOOM := 1.2          ## below this zoom a realm's nearby units fold into one token with a count
+const GROUP_PX := 30.0           ## how close, on screen, units must stand to fold together
 const ART_SCALE := {"elephant": 1.25, "trireme": 1.3, "siege": 1.1, "chariot": 1.2, "cavalry": 1.15,
 	"light_cav": 1.1, "horse_archer": 1.1}
 
@@ -352,6 +354,8 @@ func _draw_civ() -> void:
 			var at4 := c4 + Vector2(dx, 0)
 			if view.has_point(at4):
 				spots.append([u, n, at4, at4])
+	if zoom < GROUP_ZOOM:
+		spots = _group(spots, zoom)
 	_spread(spots, zoom)
 	spots.sort_custom(func(a, b): return (a[2] as Vector2).y < (b[2] as Vector2).y)
 	for e in spots:
@@ -359,6 +363,8 @@ func _draw_civ() -> void:
 			_chip(e[2], e[0], e[1], zoom)
 		else:
 			_token(e[2], e[0], e[1], zoom)
+		if e.size() > 4 and int(e[4]) > 1:
+			_count_badge(e[2], int(e[4]), zoom)
 	if not su.is_empty() and not reach.is_empty():
 		for q in reach.get("attack", {}):
 			var c3: Vector2 = map_data.get_province(int(q))["center"]
@@ -367,6 +373,74 @@ func _draw_civ() -> void:
 				if view.has_point(at3):
 					_attack_mark(at3, zoom, int(q) == hover_pid)
 	_draw_fx(zoom, view)
+
+
+## Far out, a realm's units that stand close together are drawn as one token
+## (its best unit) with a count, the way a strategy map shows an army: Italy
+## with eleven figures was a red smear. The selected unit and units on the
+## move are never folded in, so orders and marches stay visible.
+func _group(spots: Array, zoom: float) -> Array:
+	if spots.size() < 2:
+		return spots
+	var r := GROUP_PX / zoom
+	var order := range(spots.size())
+	order.sort_custom(func(a, b):
+		var ua: Dictionary = spots[a][0]
+		var ub: Dictionary = spots[b][0]
+		if int(ua.get("lvl", 0)) != int(ub.get("lvl", 0)):
+			return int(ua.get("lvl", 0)) > int(ub.get("lvl", 0))
+		return float(ua["hp"]) > float(ub["hp"]))
+	var grid := {}
+	for i in spots.size():
+		var c: Vector2 = spots[i][2]
+		var key := Vector2i(floori(c.x / r), floori(c.y / r))
+		if grid.has(key):
+			(grid[key] as Array).append(i)
+		else:
+			grid[key] = [i]
+	var taken := {}
+	var out := []
+	for i in order:
+		if taken.has(i):
+			continue
+		taken[i] = true
+		var u: Dictionary = spots[i][0]
+		var lone := selected_ids.has(int(u["id"])) or _slide.has(int(u["id"]))
+		var members := [i]
+		if not lone:
+			var ci: Vector2 = spots[i][2]
+			var k0 := Vector2i(floori(ci.x / r), floori(ci.y / r))
+			for gx in range(k0.x - 1, k0.x + 2):
+				for gy in range(k0.y - 1, k0.y + 2):
+					for j in grid.get(Vector2i(gx, gy), []):
+						if taken.has(j):
+							continue
+						var uj: Dictionary = spots[j][0]
+						if int(uj["n"]) != int(u["n"]) or selected_ids.has(int(uj["id"])) or _slide.has(int(uj["id"])):
+							continue
+						if (spots[j][2] as Vector2).distance_to(ci) <= r:
+							taken[j] = true
+							members.append(j)
+		var at := Vector2.ZERO
+		for m in members:
+			at += spots[m][2]
+		at /= float(members.size())
+		out.append([u, spots[i][1], at, at, members.size()])
+	return out
+
+
+## The number of units a folded token stands for, on a small medallion.
+func _count_badge(at: Vector2, count: int, zoom: float) -> void:
+	var off := Vector2(8.0, -9.0) if zoom < CHIP_ZOOM else Vector2(clampf(24.0 * zoom, 30.0, 60.0) * 0.36, -clampf(24.0 * zoom, 30.0, 60.0) * 0.62)
+	var c := at + off / zoom
+	var rr := 8.0 / zoom
+	draw_circle(c + Vector2(0.6, 0.9) / zoom, rr, Color(0, 0, 0, 0.45))
+	draw_circle(c, rr, UiTheme.GILT)
+	draw_circle(c, rr * 0.8, UiTheme.WALNUT)
+	var fs := maxi(int(round(11.0 / zoom)), 4)
+	var txt := str(count)
+	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_string(font, c + Vector2(-tw * 0.5, fs * 0.36), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiTheme.IVORY)
 
 
 ## Small provinces (Greece, the Levant) put tokens on top of each other.
