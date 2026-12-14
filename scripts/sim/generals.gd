@@ -22,7 +22,7 @@ const TRAITS := {
 }
 
 const GIVEN := {
-	"mediterranean": ["푸블리우스", "가이우스", "마르쿠스", "퀸투스", "루키우스", "그나이우스", "티투스", "하밀카르", "한노", "보밀카르", "필리포스", "데메트리오스", "안티고노스", "프톨레마이오스", "니카노르", "리시마코스"],
+	"mediterranean": ["필리포스", "데메트리오스", "안티고노스", "프톨레마이오스", "니카노르", "리시마코스", "크세노폰", "피로스", "아르킬로코스", "클레오메네스"],
 	"european_tribal": ["베르킹게토릭스", "브렌누스", "코마리우스", "카투볼쿠스", "암비오릭스", "보이오릭스", "아리오비스투스", "부레비스타", "카시벨라누스", "두노릭스"],
 	"middle_east": ["아르사케스", "미트리다테스", "수레나", "티그라네스", "안티오코스", "셀레우코스", "아르타바누스", "바하람", "파르나바조스", "오론테스"],
 	"steppe": ["모돈", "계육", "좌현왕", "우곡려", "아틸라흐", "스킬루루스", "아마게", "타르기타오스", "곤막", "오손미"],
@@ -31,6 +31,12 @@ const GIVEN := {
 	"african": ["마시니사", "시팍스", "유구르타", "아르카마니", "나스타센", "보쿠스", "타하르카"],
 	"american": ["착 톡 이칙", "야슈 누운", "코반", "이츠암", "키니치"],
 	"generic": ["아르케", "보로스", "카이", "도르난", "에반"],
+}
+
+## Some nations name their own; everyone else draws from the culture's pool.
+const GIVEN_TAG := {
+	"ROM": ["푸블리우스", "가이우스", "마르쿠스", "퀸투스", "루키우스", "그나이우스", "티투스", "아울루스", "섹스투스", "마니우스"],
+	"CAR": ["하밀카르", "한노", "보밀카르", "하스드루발", "마고", "히밀코", "한니발", "기스코", "아데르바르"],
 }
 
 var sim: Simulation
@@ -95,7 +101,7 @@ func title(g: Dictionary) -> String:
 # ------------------------------------------------------------------ creating
 
 func _new(n: NationRegistry.Nation, skill := -1) -> Dictionary:
-	var pool: Array = GIVEN.get(n.culture, GIVEN["generic"])
+	var pool: Array = GIVEN_TAG.get(n.tag, GIVEN.get(n.culture, GIVEN["generic"]))
 	var used := {}
 	for g in of(n.id):
 		used[g["name"]] = true

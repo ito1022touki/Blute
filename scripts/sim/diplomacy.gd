@@ -207,9 +207,9 @@ func can_declare(a: int, b: int) -> String:
 
 
 const GOALS := {
-	"conquest": {"name": "영토 정복", "desc": "이기면 점령한 땅을 차지합니다"},
-	"tribute": {"name": "조공", "desc": "이기면 상대가 세 턴 동안 세금의 4분의 1을 바칩니다. 땅은 돌려줍니다"},
-	"client": {"name": "속국 만들기", "desc": "크게 이기면 상대가 동맹으로 묶이고 다섯 턴 동안 세금의 5분의 1을 바칩니다"},
+	"conquest": {"name": "영토 정복", "desc": "점령한 땅을 차지"},
+	"tribute": {"name": "조공", "desc": "3턴 동안 상대 세금의 4분의 1, 땅은 돌려줌"},
+	"client": {"name": "속국 만들기", "desc": "크게 이기면 동맹으로 묶고 5턴 동안 세금의 5분의 1"},
 }
 
 

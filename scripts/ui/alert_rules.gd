@@ -114,6 +114,41 @@ static func collect(sim: Simulation) -> Array:
 		if idle > 0 and sim.era_rule("war_mode") == "units":
 			out.append(_a("idle", "helmet", WARN, "명령을 기다리는 부대 %d" % idle,
 				"전쟁 중인데 움직이지 않는 부대가 %d개 있습니다.\n부대를 골라 적 땅을 오른쪽 클릭하세요." % idle, "", idle_pid))
+	if sim.era_rule("war_mode") == "units":
+		var worn := 0
+		var worn_pid := -1
+		var worst := 0.0
+		var stacks := {}
+		for u in sim.military.land_units_of(me.id):
+			var att := float(u.get("att", 0.0))
+			if att > 0.0:
+				worn += 1
+				if att > worst:
+					worst = att
+					worn_pid = int(u["p"])
+			stacks[int(u["p"])] = int(stacks.get(int(u["p"]), 0)) + 1
+		if worn > 0:
+			out.append(_a("supply", "supply", DANGER if worst >= 6.0 else WARN, "소모를 겪는 부대 %d" % worn,
+				"보급이 모자라거나 너무 많이 모인 부대 %d개\n가장 심한 곳 체력 %+.1f/턴\n우리 땅으로 물리거나 군대를 나누세요." % [worn, -worst], "", worn_pid))
+		var bare := 0
+		var bare_pid := -1
+		for p in stacks:
+			if int(stacks[p]) >= 3 and sim.officers.commander(me.id, int(p)).is_empty():
+				bare += 1
+				bare_pid = int(p)
+		if bare > 0:
+			out.append(_a("general", "general", WARN, "장군 없는 군대 %d" % bare,
+				"부대 3개 이상이 모인 곳에 장군이 없습니다.\n장군이 없으면 사기 -10%%\n그곳 카드에서 장군을 고용하세요.", "", bare_pid))
+		var can_storm := -1
+		for pid in range(1, sim.map.max_id + 1):
+			if sim.siege[pid] <= 0:
+				continue
+			if sim.military.can_assault(me.id, pid) == "" and sim.military.assault_odds(me.id, pid) >= 1.15:
+				can_storm = pid
+				break
+		if can_storm > 0:
+			out.append(_a("assault", "assault", WARN, "강습할 수 있는 성",
+				"%s 성벽이 약해졌습니다.\n+강습하면 이길 가능성이 높습니다." % sim.map.get_province(can_storm).get("name", ""), "", can_storm))
 	if me.war_exhaustion >= 40.0:
 		out.append(_a("exhaustion", "exhaustion", DANGER if me.war_exhaustion >= 70.0 else WARN, "전쟁 피로 %d%%" % int(me.war_exhaustion),
 			"전쟁 피로 %d%%\n안정 %+.1f\n강화를 맺으면 줄어듭니다." % [int(me.war_exhaustion), -me.war_exhaustion * 0.25], "외교"))

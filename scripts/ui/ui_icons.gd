@@ -233,6 +233,7 @@ const SVG := {
 <path d="M18 46 h20 M22 32 h20 M26 18 h20" stroke="{c}" stroke-width="5" stroke-linecap="round"/>""",
 	"general": """<path d="M10 40 q0 -30 22 -30 q22 0 22 30 v8 h-14 v-12 h-16 v12 h-14 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
 <path d="M32 10 q-4 -8 6 -8 q10 0 14 10" fill="none" stroke="#b02a22" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="54" r="5" fill="{h}" stroke="{d}" stroke-width="2.5"/>""",
+	"fog": """<path d="M6 22 q8 -8 16 0 t16 0 t16 0 M6 34 q8 -8 16 0 t16 0 t16 0 M6 46 q8 -8 16 0 t16 0 t16 0" fill="none" stroke="{c}" stroke-width="5" stroke-linecap="round"/>""",
 	"hold": """<path d="M10 12 q22 -8 44 0 q0 30 -22 46 q-22 -16 -22 -46 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
 <path d="M18 28 h28" stroke="{d}" stroke-width="5" stroke-linecap="round"/>""",
 	"auto": """<circle cx="32" cy="32" r="22" fill="{c}" stroke="{d}" stroke-width="3"/><path d="M32 16 v16 l12 8" fill="none" stroke="{d}" stroke-width="5" stroke-linecap="round"/>""",

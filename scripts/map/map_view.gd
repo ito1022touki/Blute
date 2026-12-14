@@ -3,7 +3,7 @@ extends Node2D
 ## Draws the world map with one quad and the province shader.
 ## Map modes only rewrite a small lookup texture (one texel per province).
 
-enum Mode { POLITICAL, TERRAIN, PROVINCE, IDEOLOGY, DIPLOMACY, POPULATION }
+enum Mode { POLITICAL, TERRAIN, PROVINCE, IDEOLOGY, DIPLOMACY, POPULATION, MILITARY }
 
 const LOOKUP_WIDTH := 256
 const SHADER := preload("res://shaders/province_map.gdshader")
@@ -66,7 +66,7 @@ func _draw() -> void:
 
 func set_mode(new_mode: Mode) -> void:
 	mode = new_mode
-	_shader_mat.set_shader_parameter("show_nation_borders", mode in [Mode.POLITICAL, Mode.IDEOLOGY, Mode.DIPLOMACY])
+	_shader_mat.set_shader_parameter("show_nation_borders", mode in [Mode.POLITICAL, Mode.IDEOLOGY, Mode.DIPLOMACY, Mode.MILITARY])
 	_shader_mat.set_shader_parameter("map_style", 0 if mode == Mode.POLITICAL else (2 if mode == Mode.TERRAIN else 1))
 	refresh_colors()
 
@@ -167,6 +167,8 @@ func _color_for(id: int) -> Color:
 			var dens := sim.pop[id] / maxf(float(map_data.get_province(id)["area_km2"]) / 1000.0, 0.05)
 			var t := clampf(log(1.0 + dens) / log(1.0 + 400.0), 0.0, 1.0)
 			return Color("3a3026").lerp(Color("e8c870"), t)
+		Mode.MILITARY:
+			return _military_color(id)
 		_:
 			var h := hash(id * 7919)
 			return Color.from_hsv(float(h % 360) / 360.0, 0.45, 0.65 + float((h >> 10) % 25) / 100.0)
@@ -178,3 +180,40 @@ func _write(img: Image, id: int, c: Color) -> void:
 
 func _encode(value: int) -> Color:
 	return Color8(value & 255, (value >> 8) & 255, (value >> 16) & 255, 255)
+
+
+## Military mode, from the focus nation's side: who holds each province now,
+## with the front (land touching the enemy) drawn brighter than the rear.
+func _military_color(id: int) -> Color:
+	if sim == null or focus_nation == 0:
+		return UNOWNED_COLOR
+	var o := nations.owner_of[id]
+	var c := sim.controller[id] if not sim.controller.is_empty() else o
+	if o == 0 and c == 0:
+		return UNOWNED_COLOR
+	var me := focus_nation
+	var ours := c == me or (c != 0 and sim.diplomacy.allied(me, c))
+	var hostile := c != 0 and sim.diplomacy.at_war_with(me, c)
+	var front := false
+	if ours or hostile:
+		for q in map_data.get_province(id)["neighbors"]:
+			var cq := sim.controller[int(q)]
+			if cq == 0:
+				continue
+			if ours and sim.diplomacy.at_war_with(me, cq):
+				front = true
+				break
+			if hostile and (cq == me or sim.diplomacy.allied(me, cq)):
+				front = true
+				break
+	if ours:
+		if o != me and o != 0 and not sim.diplomacy.allied(me, o):
+			return Color("9fc46a")          # taken from the enemy
+		if c != me:
+			return Color("4a7fa8")          # allied
+		return Color("5fae5a") if front else Color("3f6e43")
+	if hostile:
+		if o == me:
+			return Color("e0862e")          # our land under enemy boots
+		return Color("d23a2a") if front else Color("7c2620")
+	return Color("5a5248")

@@ -18,7 +18,7 @@ signal province_requested(pid: int)       ## select and show a province (capital
 const MODES := [
 	[MapView.Mode.POLITICAL, "정치", "1"], [MapView.Mode.IDEOLOGY, "이념", "2"],
 	[MapView.Mode.DIPLOMACY, "외교", "3"], [MapView.Mode.POPULATION, "인구", "4"],
-	[MapView.Mode.TERRAIN, "지형", "5"], [MapView.Mode.PROVINCE, "프로빈스", "6"],
+	[MapView.Mode.TERRAIN, "지형", "5"], [MapView.Mode.MILITARY, "군사", "6"],
 ]
 
 var sim: Simulation
@@ -310,7 +310,7 @@ func _nation_summary(parent: Control, n: NationRegistry.Nation) -> void:
 ## Drawers in the left column: [icon, title]. They open the ledger to that page.
 ## Left menu: [icon, label, ledger page]. "군사" opens the capital's card (recruiting).
 const DRAWERS := [["nation", "나라와 궁정", "나라"], ["diplomacy", "외교", "외교"], ["politics", "정치와 법령", "정치"],
-	["army", "군사와 징병", ""], ["tech", "기술과 문화", "기술"], ["route", "노선과 개혁", "노선"]]
+	["army", "군사와 징병", "군사"], ["tech", "기술과 문화", "기술"], ["route", "노선과 개혁", "노선"]]
 const TOP_H := 62.0
 const MENU_W := 246.0
 const LEDGER_W := 392.0
@@ -485,7 +485,13 @@ func show_hud() -> void:
 		var page: String = d[2]
 		if page != "":
 			b.tooltip_text = "%s (Tab: 접기/펴기)" % d[1]
-			b.pressed.connect(func(): open_drawer(page))
+			b.pressed.connect(func():
+				open_drawer(page)
+				if page == "군사":
+					# recruiting lives on the capital's card, next to the military page
+					var me := sim.player_nation()
+					if me != null and me.capital > 0 and (_nation_panel.visible or not _has_tab("군사")):
+						province_requested.emit(me.capital))
 		else:
 			b.tooltip_text = "수도의 카드를 열어 부대를 모읍니다"
 			b.pressed.connect(func():
@@ -557,7 +563,7 @@ func show_hud() -> void:
 	mrow.add_child(mg)
 	_mode_btns.clear()
 	var icons := {MapView.Mode.POLITICAL: "nation", MapView.Mode.IDEOLOGY: "politics", MapView.Mode.DIPLOMACY: "diplomacy",
-		MapView.Mode.POPULATION: "population", MapView.Mode.TERRAIN: "farm", MapView.Mode.PROVINCE: "city"}
+		MapView.Mode.POPULATION: "population", MapView.Mode.TERRAIN: "farm", MapView.Mode.PROVINCE: "city", MapView.Mode.MILITARY: "war"}
 	for m in MODES:
 		var b := Button.new()
 		b.icon = UiIcons.tex(icons.get(m[0], "nation"), 22, Color("9fd36a"))
@@ -718,6 +724,15 @@ func _sync_speed() -> void:
 
 
 ## Opens the ledger at a page; the same button again closes it.
+func _has_tab(title: String) -> bool:
+	if _tabs == null or not is_instance_valid(_tabs):
+		return false
+	for i in _tabs.get_tab_count():
+		if _tabs.get_tab_title(i) == title:
+			return true
+	return false
+
+
 func open_drawer(title: String) -> void:
 	if _tabs == null or not is_instance_valid(_tabs):
 		return
@@ -1182,43 +1197,9 @@ func _fill_province() -> void:
 		_prov_box.add_child(_chip("settle", "개척 중, %d턴 남음" % sim.build_left[pid], "", UiTheme.IVORY_DIM))
 
 	var me := sim.player_nation()
-	# units here
+	# armies here: who, under whom, fed or starving, and what they are doing
 	if sim.era_rule("war_mode") == "units":
-		var here := sim.military.units_at(pid)
-		if not here.is_empty():
-			var mine := 0
-			var groups := {}          # nation id -> {type name -> count}, plus hp
-			for un_ in here:
-				var nid := int(un_["n"])
-				if not groups.has(nid):
-					groups[nid] = {"types": {}, "hp": 0.0, "n": 0}
-				var g: Dictionary = groups[nid]
-				var tname2: String = sim.military.unit_def(un_)["name"]
-				g["types"][tname2] = int(g["types"].get(tname2, 0)) + 1
-				g["hp"] = float(g["hp"]) + float(un_["hp"])
-				g["n"] = int(g["n"]) + 1
-				if me and nid == me.id:
-					mine += 1
-			for nid in groups:
-				var g: Dictionary = groups[nid]
-				var un := sim.nation(nid)
-				var parts := []
-				for tn in g["types"]:
-					parts.append("%s %d" % [tn, g["types"][tn]])
-				var gh := _hbox(6)
-				var ar := TextureRect.new()
-				ar.texture = UiIcons.arms(un.tag, un.color, 24) if un else null
-				ar.custom_minimum_size = Vector2(24, 24)
-				gh.add_child(ar)
-				var gl := UiTheme.label("%s, 체력 %d" % [", ".join(parts), int(float(g["hp"]) / int(g["n"]))], "Caption", true)
-				gl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				gh.add_child(gl)
-				_prov_box.add_child(gh)
-			if mine > 0:
-				var sel := UiTheme.icon_button("army", "이 부대들 고르기 (%d)" % mine, 20)
-				sel.tooltip_text = "고른 뒤 가고 싶은 곳을 오른쪽 클릭하세요."
-				sel.pressed.connect(func(): select_units_requested.emit(pid))
-				_prov_box.add_child(sel)
+		_army_block(pid, me)
 	if me == null or me.exiled:
 		return
 	# actions on own land: picture tiles
@@ -1284,6 +1265,335 @@ func _fill_province() -> void:
 		_prov_box.add_child(sf)
 
 
+# ------------------------------------------------------------------ armies on the province card
+
+const STANCE := [["", "hold", "대기", "명령을 내릴 때까지 그 자리를 지킵니다. 머물수록 참호를 파서 방어가 좋아집니다."],
+	["attack", "war", "공격", "가까운 적 땅과 적군을 찾아 스스로 진격합니다. 매 턴 컴퓨터와 같은 판단으로 움직입니다."],
+	["defend", "walls", "방어", "우리 땅에 들어온 적을 쫓아내고, 수도가 위험하면 돌아옵니다."]]
+
+
+func _army_block(pid: int, me: NationRegistry.Nation) -> void:
+	var here := sim.military.units_at(pid)
+	if me != null and not sim.military.sees(me.id, pid):
+		_prov_box.add_child(_chip("fog", "안개 속: 이곳 군대는 보이지 않습니다", "우리 땅이나 우리 군대 옆이어야 적군이 보입니다.", UiTheme.IVORY_DIM))
+		return
+	var groups := {}
+	for un_ in here:
+		var nid := int(un_["n"])
+		if not groups.has(nid):
+			groups[nid] = []
+		(groups[nid] as Array).append(un_)
+	if not groups.is_empty():
+		_section(_prov_box, "army", "군대")
+	var mine: Array = groups.get(me.id, []) if me != null else []
+	for nid in groups:
+		var list: Array = groups[nid]
+		var un := sim.nation(nid)
+		var types := {}
+		var hp := 0.0
+		for u in list:
+			var tn: String = sim.military.unit_def(u)["name"]
+			types[tn] = int(types.get(tn, 0)) + 1
+			hp += float(u["hp"])
+		var parts := []
+		for tn in types:
+			parts.append("%s %d" % [tn, types[tn]])
+		var gh := _hbox(6)
+		var ar := TextureRect.new()
+		ar.texture = UiIcons.arms(un.tag, un.color, 24) if un else null
+		ar.custom_minimum_size = Vector2(24, 24)
+		gh.add_child(ar)
+		var gl := UiTheme.label("%s: %s" % [un.name if un else "?", ", ".join(parts)], "Caption", true)
+		gl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gh.add_child(gl)
+		var hpv := hp / list.size()
+		var hl := UiTheme.label("체력 %d" % int(hpv), "Caption")
+		hl.add_theme_color_override("font_color", UiTheme.GOOD if hpv >= 70.0 else (UiTheme.IVORY if hpv >= 40.0 else UiTheme.BAD))
+		gh.add_child(hl)
+		_prov_box.add_child(gh)
+		var g := sim.officers.commander(nid, pid)
+		if not g.is_empty():
+			var tips := []
+			for t in g["traits"]:
+				tips.append("%s: %s" % [Generals.TRAITS.get(t, {}).get("name", t), Generals.TRAITS.get(t, {}).get("desc", "")])
+			var tip := "장군 %s\n지휘 %d: 전투 +%d%%\n%s\n충성 %d, 명성 %d%s" % [g["name"], int(g["skill"]), 6 * int(g["skill"]),
+				"\n".join(tips), int(g["loyalty"]), int(g["fame"]),
+				"\n!명성이 충성보다 높아 쿠데타를 꿈꿀 수 있습니다" if float(g["fame"]) > float(g["loyalty"]) else ""]
+			_prov_box.add_child(_chip("general", "%s  %s  %s" % [g["name"], "★".repeat(int(g["skill"])), sim.officers.trait_names(g)], tip, UiTheme.GILT))
+		elif me != null and nid == me.id:
+			_prov_box.add_child(_chip("general", "장군 없음: 사기 -10%", "이끄는 장군이 없으면 전투에서 사기가 10% 낮습니다.\n아래 '장군 고용'으로 장군을 붙이세요.", UiTheme.BAD))
+	if not mine.is_empty():
+		_my_army_controls(pid, me, mine)
+	# a siege of an enemy town we are sitting outside
+	if me != null and sim.controller[pid] != me.id and sim.diplomacy.at_war_with(me.id, sim.controller[pid]) \
+			and (sim.has_building(pid, "walls") or sim.has_building(pid, "fort")) and not sim.military.besiegers(me.id, pid).is_empty():
+		var need := sim.military.siege_need(pid)
+		_prov_box.add_child(_bar(float(sim.siege[pid]) / maxf(need, 1) * 100.0, "포위 %d/%d턴: 성 안이 굶주립니다" % [sim.siege[pid], need], UiTheme.cat("army")))
+		var why := sim.military.can_assault(me.id, pid)
+		var odds := sim.military.assault_odds(me.id, pid)
+		var ab := UiTheme.icon_button("assault", "성벽 강습 (승산 %d%%)" % int(clampf(_assault_chance(odds), 0.0, 1.0) * 100.0), 20, "DangerButton")
+		ab.disabled = why != ""
+		ab.tooltip_text = "기다리지 않고 지금 성벽을 오릅니다. 지면 큰 피해를 입습니다.\n공성병기 +200%%, 공성 전문가 장군 +25%%\n성벽과 수비대가 굶을수록 약해집니다.%s" % (("\n\n" + why) if why != "" else "")
+		ab.pressed.connect(func():
+			sim.military.assault(me.id, pid)
+			var rep := sim.military.last_battle_at(pid)
+			refresh()
+			if not rep.is_empty():
+				show_battle(rep))
+		_prov_box.add_child(ab)
+	var last := sim.military.last_battle_at(pid)
+	if not last.is_empty() and sim.turn - int(last["turn"]) <= 3:
+		var won_by: String = last["a"]["name"] if last["winner"] == "a" else last["d"]["name"]
+		var lb := UiTheme.icon_button("army", "전투 기록: %s 승리 (%s)" % [won_by, last["year"]], 18, "GhostButton")
+		lb.pressed.connect(func(): show_battle(last))
+		_prov_box.add_child(lb)
+
+
+## Chance the assault succeeds for the odds the simulation reports (roll 0.88..1.12).
+func _assault_chance(odds: float) -> float:
+	if odds <= 0.0:
+		return 0.0
+	return clampf((1.12 - 1.0 / odds) / 0.24, 0.0, 1.0)
+
+
+func _my_army_controls(pid: int, me: NationRegistry.Nation, mine: Array) -> void:
+	var land := []
+	for u in mine:
+		if not sim.military.is_naval(u):
+			land.append(u)
+	if not land.is_empty():
+		var lvl := sim.military.supply_level(me.id, pid)
+		var lim := sim.military.supply_limit(me.id, pid)
+		var a: Array = sim.military.attrition(land[0])
+		var names := ["끊김", "끝자락", "넉넉함"]
+		var col: Color = [UiTheme.BAD, Color("f0b341"), UiTheme.GOOD][lvl]
+		var lines := ["보급: %s" % names[lvl], "이 땅이 먹일 수 있는 부대 %d, 지금 %d" % [lim, land.size()]]
+		for part in a[1]:
+			lines.append("%s %+.1f 체력" % [part[0], -float(part[1])])
+		if float(a[0]) <= 0.0:
+			lines.append("+소모 없음, 우리 땅에서는 체력을 회복합니다")
+		var txt := "보급 %s, %d/%d" % [names[lvl], land.size(), lim]
+		if float(a[0]) > 0.0:
+			txt += ", 턴마다 체력 -%.1f" % float(a[0])
+			col = UiTheme.BAD
+		_prov_box.add_child(_chip("supply", txt, "\n".join(lines), col))
+		# standing orders for every unit of ours here
+		var cur := String(land[0].get("st", ""))
+		var row := _hbox(4)
+		for st in STANCE:
+			var key: String = st[0]
+			var b := UiTheme.icon_button(st[1], st[2], 18, "GhostButton")
+			b.toggle_mode = true
+			b.button_pressed = cur == key
+			b.focus_mode = Control.FOCUS_NONE
+			b.tooltip_text = st[3]
+			b.pressed.connect(func():
+				for u in land:
+					u["st"] = key
+					if key != "":
+						u["path"] = []
+				toast("%s 명령을 내렸습니다" % st[2])
+				refresh())
+			row.add_child(b)
+		_prov_box.add_child(row)
+	var sel := UiTheme.icon_button("army", "이 부대들 고르기 (%d)" % mine.size(), 20)
+	sel.tooltip_text = "고른 뒤 가고 싶은 곳을 오른쪽 클릭하세요."
+	sel.pressed.connect(func(): select_units_requested.emit(pid))
+	_prov_box.add_child(sel)
+	if not land.is_empty() and sim.officers.commander(me.id, pid).is_empty():
+		var why := sim.officers.can_hire(me)
+		var hb := UiTheme.icon_button("general", "장군 고용 (금 %d)" % int(sim.officers.hire_cost(me)), 20)
+		hb.disabled = why != ""
+		_cost_tint(hb, why)
+		hb.tooltip_text = "새 장군이 이 군대를 이끕니다. 실력과 특성은 사람마다 다릅니다.%s" % (("\n\n" + why) if why != "" else "")
+		var uid := int(land[0]["id"])
+		hb.pressed.connect(func():
+			var g := sim.officers.hire(me, uid)
+			if not g.is_empty():
+				toast("%s 장군이 군대를 맡았습니다 (%s)" % [g["name"], sim.officers.trait_names(g)])
+			refresh())
+		_prov_box.add_child(hb)
+
+
+# ------------------------------------------------------------------ military page
+
+func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> void:
+	var land := sim.military.land_units_of(n.id)
+	var ships := sim.military.units_of(n.id).size() - land.size()
+	var food := sim.military.food_upkeep(n)
+	v.add_child(UiTheme.label("군대", "Lead"))
+	v.add_child(_chip("army", "육군 %d, 배 %d" % [land.size(), ships], "", UiTheme.IVORY))
+	v.add_child(_chip("food", "군량 %.1f (턴마다 곡식)" % food, "병사와 말이 먹는 곡식입니다. 곡식이 모자라면 모든 군대가 굶어 약해집니다.", Color("e6c15a")))
+	var starving := 0
+	for u in land:
+		if float(u.get("att", 0.0)) > 0.0:
+			starving += 1
+	if starving > 0:
+		v.add_child(_chip("supply", "소모를 겪는 부대 %d" % starving, "보급이 끊기거나 너무 많이 모인 곳의 부대는 매 턴 체력을 잃습니다.", UiTheme.BAD))
+	# wars
+	var wars := sim.diplomacy.wars_of(n.id)
+	if not wars.is_empty():
+		v.add_child(UiTheme.label("전쟁", "Lead"))
+		for w in wars:
+			var foes := []
+			var other: Array = w["defenders"] if sim.diplomacy.side_of(w, n.id) == "a" else w["attackers"]
+			for o in other:
+				var on := sim.nation(int(o))
+				if on:
+					foes.append(on.name)
+			var ws := sim.diplomacy.warscore_for(w, n.id)
+			var gd: Dictionary = sim.diplomacy.GOALS.get(sim.diplomacy.goal_of(w), {})
+			var who: String = sim.nation(int(w["attackers"][0])).name if sim.nation(int(w["attackers"][0])) else "?"
+			var side := sim.diplomacy.side_of(w, n.id)
+			var ours: Array = w["attackers"] if side == "a" else w["defenders"]
+			var occ := sim.diplomacy._occupied_pct(ours, other) - sim.diplomacy._occupied_pct(other, ours)
+			var bat := float(w["battle"][side]) - float(w["battle"]["d" if side == "a" else "a"])
+			v.add_child(_chip("war", "%s: 전쟁 점수 %+d" % [", ".join(foes), int(ws)], "%s의 목표: %s\n%s\n\n점령한 땅 %+d\n이긴 전투 %+d" % [who, gd.get("name", ""), gd.get("desc", ""), int(round(occ)), int(round(bat))], UiTheme.GOOD if ws > 5.0 else (UiTheme.BAD if ws < -5.0 else UiTheme.IVORY)))
+	# generals
+	v.add_child(UiTheme.label("장군", "Lead"))
+	var gens := sim.officers.of(n.id)
+	if gens.is_empty():
+		v.add_child(UiTheme.label("장군이 없습니다.", "Caption"))
+	for g in gens:
+		var u := sim.officers.unit_of(g)
+		var where := "대기 중"
+		if not u.is_empty():
+			where = String(sim.map.get_province(int(u["p"])).get("name", ""))
+		var risk := float(g["fame"]) > float(g["loyalty"])
+		var b := UiTheme.icon_button("general", "%s %s, %s (%s)" % [g["name"], "★".repeat(int(g["skill"])), sim.officers.trait_names(g), where], 18, "GhostButton")
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.tooltip_text = "충성 %d, 명성 %d%s" % [int(g["loyalty"]), int(g["fame"]), "\n!명성이 충성보다 높습니다. 쿠데타를 일으킬 수 있습니다." if risk else ""]
+		if risk:
+			b.add_theme_color_override("font_color", UiTheme.BAD)
+		if not u.is_empty():
+			var at := int(u["p"])
+			b.pressed.connect(func(): province_requested.emit(at))
+		v.add_child(b)
+	if own:
+		var why := sim.officers.can_hire(n)
+		var hb := UiTheme.icon_button("general", "장군 고용 (금 %d)" % int(sim.officers.hire_cost(n)), 18)
+		hb.disabled = why != ""
+		_cost_tint(hb, why)
+		hb.tooltip_text = "새 장군은 장군이 없는 가장 큰 군대를 맡습니다.%s" % (("\n\n" + why) if why != "" else "")
+		hb.pressed.connect(func():
+			var g := sim.officers.hire(n)
+			if not g.is_empty():
+				toast("%s 장군을 들였습니다 (%s)" % [g["name"], sim.officers.trait_names(g)])
+			refresh())
+		v.add_child(hb)
+	# battles
+	var mine := []
+	for i in range(sim.battles.size() - 1, -1, -1):
+		var r: Dictionary = sim.battles[i]
+		if int(r["a"]["nid"]) == n.id or int(r["d"]["nid"]) == n.id:
+			mine.append(r)
+		if mine.size() >= 8:
+			break
+	if not mine.is_empty():
+		v.add_child(UiTheme.label("최근 전투", "Lead"))
+		for r in mine:
+			var ours := "a" if int(r["a"]["nid"]) == n.id else "d"
+			var won: bool = r["winner"] == ours
+			var foe: String = r["d" if ours == "a" else "a"]["name"]
+			var b2 := UiTheme.icon_button("assault" if bool(r.get("assault", false)) else "army", "%s %s, %s (%s)" % ["승리" if won else "패배", r["place"], foe, r["year"]], 18, "GhostButton")
+			b2.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b2.add_theme_color_override("font_color", UiTheme.GOOD if won else UiTheme.BAD)
+			var rep: Dictionary = r
+			b2.pressed.connect(func(): show_battle(rep))
+			v.add_child(b2)
+
+
+# ------------------------------------------------------------------ battle scroll
+
+const INK_GOOD := "#1d6b2c"
+const INK_BAD := "#a3231a"
+
+
+## The account of one battle on a scroll: who fought, the phases with the
+## losses on each side, and what tipped it, in green and red from our side.
+func show_battle(rep: Dictionary) -> void:
+	var me := sim.player_nation()
+	var my_side := ""
+	if me != null:
+		if int(rep["a"]["nid"]) == me.id or sim.diplomacy.allied(me.id, int(rep["a"]["nid"])):
+			my_side = "a"
+		elif int(rep["d"]["nid"]) == me.id or sim.diplomacy.allied(me.id, int(rep["d"]["nid"])):
+			my_side = "d"
+	var won: String = rep["winner"]
+	var winner: Dictionary = rep[won]
+	var head := "%s 승리" % winner["name"]
+	if my_side != "":
+		head = "우리가 이겼습니다" if won == my_side else "우리가 졌습니다"
+	var col_for := func(side: String, bad: bool) -> String:
+		if my_side == "":
+			return "#2b1d10"
+		return INK_BAD if (side == my_side) == bad else INK_GOOD
+	var t := "[center][font_size=22][b][color=%s]%s[/color][/b][/font_size]\n" % [INK_GOOD if my_side == won else (INK_BAD if my_side != "" else "#2b1d10"), head]
+	if bool(rep.get("assault", false)):
+		t += "%s, %s, 성벽 강습[/center]\n" % [rep["place"], rep["year"]]
+	else:
+		t += "%s, %s, %s, 전선 폭 %d[/center]\n" % [rep["place"], rep["year"], rep["terrain"], int(rep["width"])]
+	t += "[table=3][cell][/cell][cell][b] 공격: %s [/b][/cell][cell][b] 방어: %s [/b][/cell]" % [rep["a"]["name"], rep["d"]["name"]]
+	var row := func(label: String, av: String, dv: String) -> String:
+		return "[cell]%s[/cell][cell] %s [/cell][cell] %s [/cell]" % [label, av, dv]
+	var gen_a: String = rep["a"]["gen"] if String(rep["a"]["gen"]) != "" else "없음"
+	var gen_d: String = rep["d"]["gen"] if String(rep["d"]["gen"]) != "" else "없음"
+	t += row.call("장군", gen_a, gen_d)
+	t += row.call("병력", _types_text(rep["a"]["types"]), _types_text(rep["d"]["types"]))
+	t += row.call("피해", "[color=%s]-%d[/color]" % [col_for.call("a", true), int(rep["a"]["loss"])], "[color=%s]-%d[/color]" % [col_for.call("d", true), int(rep["d"]["loss"])])
+	if not bool(rep.get("assault", false)):
+		t += row.call("남은 사기", "%d" % int(rep["a"]["morale"]), "%d" % int(rep["d"]["morale"]))
+	t += "[/table]\n\n[b]싸움의 흐름[/b]\n[table=4]"
+	for ph in rep["phases"]:
+		t += "[cell]%s[/cell][cell] [color=%s]-%d[/color] [/cell][cell] [color=%s]-%d[/color] [/cell][cell]%s[/cell]" % [ph["name"],
+			col_for.call("a", true), int(ph["a"]), col_for.call("d", true), int(ph["d"]), ph.get("note", "")]
+	t += "[/table]\n\n[b]승패를 가른 것[/b]\n[table=2]"
+	var la := ""
+	var ld := ""
+	for m in rep["a"]["mods"]:
+		la += _mod_line(m, my_side == "" or my_side == "a") + "\n"
+	for m in rep["d"]["mods"]:
+		ld += _mod_line(m, my_side == "" or my_side == "d") + "\n"
+	t += "[cell]%s[/cell][cell]%s[/cell][/table]" % [la.strip_edges(), ld.strip_edges()]
+	for n in rep.get("notes", []):
+		t += "\n" + str(n)
+	var rt := RichTextLabel.new()
+	rt.bbcode_enabled = true
+	rt.fit_content = true
+	rt.scroll_active = false
+	rt.custom_minimum_size = Vector2(600, 0)
+	rt.add_theme_color_override("default_color", Color("2b1d10"))
+	if UiTheme.regular != null:
+		rt.add_theme_font_override("normal_font", UiTheme.regular)
+	if UiTheme.bold != null:
+		rt.add_theme_font_override("bold_font", UiTheme.bold)
+	rt.add_theme_font_size_override("normal_font_size", 15)
+	rt.add_theme_font_size_override("bold_font_size", 15)
+	rt.add_theme_constant_override("table_h_separation", 10)
+	rt.add_theme_constant_override("table_v_separation", 3)
+	rt.text = t
+	var opts := [["닫기", func(): pass]]
+	if int(rep["pid"]) > 0:
+		opts.insert(0, ["그곳을 본다", func(): province_requested.emit(int(rep["pid"]))])
+	dialog("전투 기록", "", opts, -1.0, UiTheme.GILT, rt)
+
+
+func _types_text(types: Dictionary) -> String:
+	var parts := []
+	for k in types:
+		parts.append("%s %d" % [k, int(types[k])])
+	return ", ".join(parts)
+
+
+## One modifier: positive for the side it belongs to. Green when it helped us.
+func _mod_line(m: Array, ours: bool) -> String:
+	var v := int(m[1])
+	if v == 0:
+		return "[color=#5b4a36]%s[/color]" % m[0]
+	var good := (v > 0) == ours
+	return "[color=%s]%s %+d%%[/color]" % [INK_GOOD if good else INK_BAD, m[0], v]
+
+
 # ------------------------------------------------------------------ nation panel
 
 func _refresh_nation_panel() -> void:
@@ -1306,6 +1616,8 @@ func _refresh_nation_panel() -> void:
 	if me != null:
 		_tabs.add_child(_scroll("외교", func(v): _tab_diplomacy(v, me)))
 	_tabs.add_child(_scroll("기술", func(v): _tab_tech(v, shown, own)))
+	if sim.era_rule("war_mode") == "units":
+		_tabs.add_child(_scroll("군사", func(v): _tab_military(v, shown, own)))
 	_tabs.current_tab = clampi(keep, 0, _tabs.get_tab_count() - 1)
 	_sync_drawers()
 	_fit_ledger.call_deferred()
@@ -1601,9 +1913,16 @@ func _confirm_war(me: NationRegistry.Nation, t: NationRegistry.Nation) -> void:
 		body += "\n%s 저쪽 편으로 참전합니다." % Simulation.jo(", ".join(allies), "가")
 	if not me.claims.has(t.id):
 		body += "\n청구권이 없어 안정이 8 떨어집니다."
-	dialog("선전포고", body, [["선전포고", func():
-		sim.diplomacy.declare_war(me.id, t.id)
-		refresh()], ["그만두기", func(): pass]], 0.0)
+	body += "\n무엇을 얻으려는 전쟁입니까? 목표에 따라 강화 조건이 달라집니다."
+	var opts := []
+	for gk in ["conquest", "tribute", "client"]:
+		var gd: Dictionary = sim.diplomacy.GOALS[gk]
+		var goal: String = gk
+		opts.append([gd["name"], func():
+			sim.diplomacy.declare_war(me.id, t.id, goal)
+			refresh(), gd["desc"]])
+	opts.append(["그만두기", func(): pass])
+	dialog("선전포고", body, opts, 0.0)
 
 
 func _tab_tech(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> void:
@@ -1778,10 +2097,15 @@ func _refresh_notices() -> void:
 					_muted["notice:" + String(entry["key"])] = true
 				_notices.erase(entry)
 				_refresh_notices())
+		var ntag := String(l.get("tag", ""))
 		b.pressed.connect(func():
 			_notices.erase(entry)
 			if pid > 0:
 				province_requested.emit(pid)
+				if ntag == "battle":
+					var rep := sim.military.last_battle_at(pid)
+					if not rep.is_empty():
+						show_battle(rep)
 			else:
 				_show_chronicle()
 			_refresh_notices())
@@ -1865,7 +2189,7 @@ func _show_chronicle() -> void:
 ## choices on dark plates with their effects in brackets. Events stand to the
 ## right of the map, as in the reference; plain notices sit in the middle.
 ## options: [[label, callable, effects text?], ...]
-func dialog(title: String, body: String, options: Array, seed := -1.0, tint := UiTheme.GILT) -> void:
+func dialog(title: String, body: String, options: Array, seed := -1.0, tint := UiTheme.GILT, extra: Control = null) -> void:
 	autoplay = false
 	_sync_speed()
 	var shade := ColorRect.new()
@@ -1926,11 +2250,14 @@ func dialog(title: String, body: String, options: Array, seed := -1.0, tint := U
 		pic.material = mat
 		mount.add_child(pic)
 		v.add_child(mount)
-	var b := UiTheme.label(body, "", true)
-	b.custom_minimum_size = Vector2(528, 0)
-	b.add_theme_color_override("font_color", ink)
-	b.add_theme_font_size_override("font_size", 16)
-	v.add_child(b)
+	if body != "":
+		var b := UiTheme.label(body, "", true)
+		b.custom_minimum_size = Vector2(528, 0)
+		b.add_theme_color_override("font_color", ink)
+		b.add_theme_font_size_override("font_size", 16)
+		v.add_child(b)
+	if extra != null:
+		v.add_child(extra)
 	var keys := ["A", "B", "C", "D", "E", "F"]
 	for i in options.size():
 		var o: Array = options[i]
@@ -1973,7 +2300,9 @@ func dialog(title: String, body: String, options: Array, seed := -1.0, tint := U
 			refresh())
 		v.add_child(btn)
 		# taller plates when the effects wrap
-		rt.resized.connect(func(): btn.custom_minimum_size.y = maxf(38.0, rt.size.y + 16.0))
+		var grow := func(): btn.custom_minimum_size.y = maxf(38.0, rt.get_content_height() + 16.0)
+		rt.resized.connect(grow)
+		rt.finished.connect(grow)
 
 
 func has_dialog() -> bool:
@@ -2070,7 +2399,7 @@ func _mode_bar(parent: Control) -> void:
 	holder.add_child(bar)
 	_mode_btns.clear()
 	var icons := {MapView.Mode.POLITICAL: "nation", MapView.Mode.IDEOLOGY: "politics", MapView.Mode.DIPLOMACY: "diplomacy",
-		MapView.Mode.POPULATION: "population", MapView.Mode.TERRAIN: "farm", MapView.Mode.PROVINCE: "city"}
+		MapView.Mode.POPULATION: "population", MapView.Mode.TERRAIN: "farm", MapView.Mode.PROVINCE: "city", MapView.Mode.MILITARY: "war"}
 	for m in MODES:
 		var b := UiTheme.icon_button(icons.get(m[0], "nation"), m[1], 18, "GhostButton")
 		b.toggle_mode = true

@@ -6,6 +6,7 @@ extends Node2D
 var sim: Simulation
 var map_data: MapData
 var selected_ids := {}       ## unit id -> true
+var fog_nation := 0          ## armies far from this nation's land and troops are hidden (0 = see all)
 var font: Font
 
 
@@ -27,6 +28,7 @@ func _draw() -> void:
 		if not stacks.has(k):
 			stacks[k] = []
 		stacks[k].append(u)
+	var seen := _visible_provinces()
 	var offset_in_prov := {}
 	for k in stacks:
 		var list: Array = stacks[k]
@@ -34,6 +36,8 @@ func _draw() -> void:
 		var nid := int(list[0]["n"])
 		var n := sim.nation(nid)
 		if n == null:
+			continue
+		if not seen.is_empty() and not seen.has(pid) and not _friendly(nid):
 			continue
 		var c: Vector2 = map_data.get_province(pid)["center"]
 		var slot := int(offset_in_prov.get(pid, 0))
@@ -62,6 +66,21 @@ func _draw() -> void:
 					shifted.append(p + Vector2(dx, 0))
 				draw_polyline(shifted, UiTheme.GILT, maxf(1.5 / zoom, 0.4) * 2.0)
 				draw_circle(shifted[-1], s * 0.25, UiTheme.GILT)
+
+
+func _visible_provinces() -> Dictionary:
+	if fog_nation == 0 or sim.nation(fog_nation) == null:
+		return {}
+	return sim.military.visible_provinces(fog_nation)
+
+
+func _friendly(nid: int) -> bool:
+	return nid == fog_nation or sim.diplomacy.allied(fog_nation, nid)
+
+
+func is_seen(pid: int) -> bool:
+	var s := _visible_provinces()
+	return s.is_empty() or s.has(pid)
 
 
 func _banner(at: Vector2, s: float, col: Color, count: int, hp: float, selected: bool) -> void:

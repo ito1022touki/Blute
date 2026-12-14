@@ -1236,3 +1236,31 @@ func _shuffle(arr: Array) -> void:
 		var tmp = arr[i]
 		arr[i] = arr[j]
 		arr[j] = tmp
+
+
+# ------------------------------------------------------------------ fog of war
+
+## Provinces a nation can see armies in: its own and allied land, where its
+## troops stand, and everything next to those.
+func visible_provinces(nid: int) -> Dictionary:
+	var out := {}
+	if sim.nation(nid) == null:
+		return out
+	var eyes := {}
+	for pid in range(1, sim.map.max_id + 1):
+		var c := sim.controller[pid]
+		if c != 0 and (c == nid or sim.diplomacy.allied(nid, c)):
+			eyes[pid] = true
+	for u in sim.units:
+		var un := int(u["n"])
+		if un == nid or sim.diplomacy.allied(nid, un):
+			eyes[int(u["p"])] = true
+	for pid in eyes:
+		out[pid] = true
+		for q in sim.map.get_province(pid).get("neighbors", []):
+			out[int(q)] = true
+	return out
+
+
+func sees(nid: int, pid: int) -> bool:
+	return sim.nation(nid) == null or visible_provinces(nid).has(pid)

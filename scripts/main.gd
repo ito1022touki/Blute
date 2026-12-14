@@ -6,7 +6,7 @@ extends Node2D
 ##   --benchmark                      camera fly-through, prints FPS, quits
 ##   --screenshot=out.png             saves one frame and quits, with optional
 ##     --screen=menu|pick|game  --scen=ancient|modern  --nation=TAG  --turns=N
-##     --mode=N  --view=x,y,zoom  --select=pid  --tab=N  --dialog=event|era
+##     --mode=N  --view=x,y,zoom  --select=pid  --tab=N  --dialog=event|era|battle|wargoal  --war=TAG
 
 const PROVINCES_JSON := "res://data/map/provinces.json"
 const PROVINCE_IDS := "res://data/map/province_ids.png"
@@ -96,6 +96,7 @@ func _on_start(path: String) -> void:
 	ui.selected_pid = 0
 	map_view.set_selected(0)
 	unit_layer.selected_ids.clear()
+	unit_layer.fog_nation = 0
 	unit_layer.visible = sim.era_rule("war_mode") == "units"
 	ui.show_pick()
 	_set_mode(MapView.Mode.POLITICAL)
@@ -110,6 +111,7 @@ func _on_nation_chosen(nid: int) -> void:
 	ui.focus_nation = nid
 	ui.selected_pid = 0
 	map_view.focus_nation = nid
+	unit_layer.fog_nation = nid
 	map_view.set_selected(0)
 	var n := sim.nation(nid)
 	if n != null:
@@ -133,6 +135,7 @@ func _switch_player(nid: int) -> void:
 	sim.player = nid
 	ui.focus_nation = nid
 	map_view.focus_nation = nid
+	unit_layer.fog_nation = nid
 	unit_layer.selected_ids.clear()
 	_refresh_map()
 	ui.refresh()
@@ -352,12 +355,31 @@ func _save_screenshot(path: String) -> void:
 				_click(n.capital)
 		else:
 			_on_nation_chosen(n.id if n != null else 0)
+			if opts.has("war") and n != null:
+				var foe := sim.nation_by_tag(String(opts["war"]))
+				if foe != null and opts.get("dialog", "") != "wargoal":
+					sim.diplomacy.declare_war(n.id, foe.id)
+			if opts.has("stance") and n != null:
+				for u in sim.military.land_units_of(n.id):
+					u["st"] = String(opts["stance"])
 			for i in int(opts.get("turns", "0")):
 				_end_turn()
 				ui._clear(ui._dialog_layer)
 			if opts.has("select"):
 				var sp := String(opts["select"])
-				_click(sim.player_nation().capital if sp == "capital" and sim.player_nation() else int(sp))
+				var spid := int(sp) if sp.is_valid_int() else 0
+				if sp == "capital" and sim.player_nation():
+					spid = sim.player_nation().capital
+				elif sp == "army" and sim.player_nation():
+					var best := 0
+					var counts := {}
+					for u in sim.military.land_units_of(sim.player_nation().id):
+						var up := int(u["p"])
+						counts[up] = int(counts.get(up, 0)) + 1
+						if best == 0 or int(counts[up]) > int(counts[best]):
+							best = up
+					spid = best
+				_click(spid)
 			if opts.has("tab"):
 				ui._tab_index = int(opts["tab"])
 				ui.refresh()
@@ -395,7 +417,18 @@ func _save_screenshot(path: String) -> void:
 					pc.add_child(tip)
 					pc.position = target.global_position + Vector2(0, target.size.y + 6)
 					ui._dialog_layer.add_child(pc)
-			if opts.get("dialog", "") == "era":
+			if opts.get("dialog", "") == "battle":
+				var me2 := sim.player_nation()
+				for bi in range(sim.battles.size() - 1, -1, -1):
+					var r: Dictionary = sim.battles[bi]
+					if me2 != null and (int(r["a"]["nid"]) == me2.id or int(r["d"]["nid"]) == me2.id):
+						ui.show_battle(r)
+						break
+			elif opts.get("dialog", "") == "wargoal":
+				var foe2 := sim.nation_by_tag(String(opts.get("war", "")))
+				if foe2 != null:
+					ui._confirm_war(sim.player_nation(), foe2)
+			elif opts.get("dialog", "") == "era":
 				ui.show_era_change()
 			elif opts.get("dialog", "") == "event":
 				sim.politics.fire_event(sim.player_nation(), sim.rules.events[0])
