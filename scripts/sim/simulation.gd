@@ -231,6 +231,7 @@ func end_turn() -> void:
 	economy.process_turn()
 	diplomacy.process_turn()
 	politics.process_turn()
+	diplomacy.watch_player()
 	if era == "ancient":
 		officers.process_turn()
 	_stat_cache.clear()

@@ -195,6 +195,8 @@ static func notice_icon(line: Dictionary) -> String:
 		"collapse": return "collapse"
 		"election": return "politics"
 		"battle": return "army"
+		"opportunity": return "war"
+		"threat": return "walls"
 	match String(line.get("kind", "")):
 		"diplomacy": return "alliance"
 		"peace": return "peace"
@@ -206,9 +208,9 @@ static func notice_icon(line: Dictionary) -> String:
 ## How bad a notice is for the player: 2 red, 1 gold, 0 plain.
 static func notice_sev(line: Dictionary) -> int:
 	var t := String(line.get("tag", ""))
-	if t in ["coup", "revolution", "civil_war", "collapse", "war_declared", "capture"]:
+	if t in ["coup", "revolution", "civil_war", "collapse", "war_declared", "capture", "threat"]:
 		return 2
-	if t in ["battle", "election", "retake"] or String(line.get("kind", "")) in ["war", "politics"]:
+	if t in ["battle", "election", "retake", "opportunity"] or String(line.get("kind", "")) in ["war", "politics"]:
 		return 1
 	return 0
 

@@ -538,6 +538,52 @@ func _pay_tributes() -> void:
 	sim.tributes = keep
 
 
+## What the player's neighbours are doing that opens a chance or a danger:
+## a realm torn by civil war or revolution, one busy fighting elsewhere with its
+## border thin, or a strong neighbour that hates us. One such word every few turns.
+var _watch_cd := {}
+var _watch_last := -10
+
+
+func watch_player() -> void:
+	var me := sim.player_nation()
+	if me == null or not me.is_alive() or sim.turn - _watch_last < 3:
+		return
+	var mine := sim.ai.strength_with_allies(me.id)
+	var troubled := {}
+	for l in sim.log_lines:
+		if int(l.get("turn", -1)) == sim.turn and String(l.get("tag", "")) in ["civil_war", "revolution", "coup", "collapse"]:
+			for a in l.get("about", []):
+				troubled[int(a)] = String(l["tag"])
+	var best := {}
+	for k in sim.neighbor_nations(me.id).keys():
+		var o := sim.nation(int(k))
+		if o == null or not o.is_alive() or int(_watch_cd.get(o.id, -99)) > sim.turn:
+			continue
+		var theirs := sim.ai.strength_with_allies(o.id)
+		var ratio := mine / maxf(theirs, 0.1)
+		var free := can_declare(me.id, o.id) == ""
+		var pick := {}
+		if free and troubled.has(o.id) and ratio > 0.7:
+			pick = {"w": 3.0, "tag": "opportunity", "text": "%s %s 흔들립니다. 군대가 둘로 갈라진 지금이 칠 때일지 모릅니다 (우리 힘 %.1f배)" % [Simulation.jo(o.name, "가"),
+				{"civil_war": "내전으로", "revolution": "혁명으로", "coup": "쿠데타로", "collapse": "무너지며"}[troubled[o.id]], ratio]}
+		elif free and is_at_war(o.id) and ratio > 1.1 and relation(me.id, o.id) < 20.0:
+			var foes := at_war_with_list(o.id)
+			var foe := sim.nation(int(foes[0])) if not foes.is_empty() else null
+			pick = {"w": 2.0, "tag": "opportunity", "text": "%s %s 싸우느라 우리 쪽 국경이 비었습니다. 지금 선전포고하면 두 곳에서 싸우게 됩니다 (우리 힘 %.1f배)" % [Simulation.jo(o.name, "는"), Simulation.jo(foe.name if foe != null else "다른 나라", "와"), ratio]}
+		elif not at_war_with(me.id, o.id) and ratio < 0.67 and relation(me.id, o.id) < -20.0:
+			pick = {"w": 1.5, "tag": "threat", "text": "%s 군대가 우리보다 %.1f배 강하고, 우리를 적대합니다. 동맹을 찾거나 국경에 성벽을 쌓을 때입니다" % [o.name + "의", 1.0 / maxf(ratio, 0.01)]}
+		if not pick.is_empty() and float(pick["w"]) > float(best.get("w", 0.0)):
+			pick["nid"] = o.id
+			best = pick
+	if best.is_empty():
+		return
+	var o := sim.nation(int(best["nid"]))
+	_watch_cd[o.id] = sim.turn + 8
+	_watch_last = sim.turn
+	sim.notify(best["text"], "diplomacy", [me.id, o.id], o.capital, best["tag"])
+
+
 func process_turn() -> void:
 	_check_capitulation()
 	_pay_tributes()

@@ -221,7 +221,8 @@ func _election(n: NationRegistry.Nation) -> void:
 	else:
 		n.stability = minf(100.0, n.stability + 3.0)
 		if n.id == sim.player:
-			sim.notify("선거에서 %s 세력이 다시 이겼습니다" % sim.rules.ideology_name(n.gov), "politics", [n.id])
+			# kept in the chronicle, but not worth a notice each time
+			sim.notify("선거에서 %s 세력이 다시 이겼습니다" % sim.rules.ideology_name(n.gov), "info", [n.id])
 
 
 func _crises(n: NationRegistry.Nation) -> void:
