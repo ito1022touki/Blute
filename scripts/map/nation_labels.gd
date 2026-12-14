@@ -401,10 +401,27 @@ func _place(l: Dictionary, zoom: float) -> void:
 	var n_letters := String(l["text"]).replace(" ", "").length()
 	var adrift := int(best[6]) * 2 > n_letters
 	l["hidden"] = (int(best[2]) > allowed or int(best[5]) > 0 or adrift) and nid != focus
+	# A small homeland cannot hold the player's name at a readable size: it was
+	# written across its own banners and armies (Macedon at the start). Then the
+	# name sits flat on a small plate just above the capital's banner instead.
+	l["plate"] = false
+	# A name pushed far from the capital is read as a neighbour's (Rome written by Sicily).
+	var cap_pos: Vector2 = map_data.get_province(me.capital)["center"] if me != null and me.capital > 0 else Vector2.ZERO
+	var far := (best[0] as Vector2).distance_to(cap_pos) * z > 70.0
+	# a big realm's name spans its land and may stand far from the capital (Han)
+	var small := base_size * z < OWN_PX * 1.6
+	if small and nid == focus and me != null and me.capital > 0 and (int(best[2]) > 2 or adrift or far):
+		l["plate"] = true
+		l["angle"] = 0.0
+		l["curve"] = 0.0
+		l["scale"] = 1.0
+		l["origin"] = cap_pos + Vector2(0.0, -58.0) / z
 
 
 ## Size on the map: important names are never drawn smaller than IMPORTANT_PX on screen.
 func _eff_size(l: Dictionary, zoom: float, scaled := true) -> float:
+	if bool(l.get("plate", false)) and scaled:
+		return OWN_PX / maxf(zoom, 0.0001)
 	var size: float = l["size"]
 	if bool(l.get("important", false)):
 		size = maxf(size, IMPORTANT_PX / maxf(zoom, 0.0001))
@@ -439,6 +456,15 @@ func _draw() -> void:
 		var ink_c := Color(base_ink, base_ink.a * alpha)
 		var halo_c := Color(halo, halo.a * alpha)
 		var outline := int(BASE_PX * 0.2)
+		if bool(l.get("plate", false)):
+			var half := Vector2(spread + size * 0.75, size * 0.62)
+			for dx in [-w, 0.0, w]:
+				var o: Vector2 = l["origin"] + Vector2(dx, 0)
+				var r := Rect2(o - half, half * 2.0)
+				draw_rect(r, Color(0.13, 0.10, 0.07, 0.82 * alpha))
+				draw_rect(r, Color(UiTheme.GILT, 0.9 * alpha), false, maxf(1.5 / zoom, 0.5))
+			ink_c = Color(UiTheme.GILT.lightened(0.25), alpha)
+			halo_c = Color(0, 0, 0, 0.0)
 		for dx in [-w, 0.0, w]:
 			for i in n:
 				var t := 0.0 if n == 1 else (float(i) / float(n - 1)) * 2.0 - 1.0
