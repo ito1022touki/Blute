@@ -167,7 +167,7 @@ func toast(text: String) -> void:
 
 # ================================================================== main menu
 
-func show_menu(has_quicksave: bool) -> void:
+func show_menu(has_quicksave: bool, save_line := "") -> void:
 	_hide_all()
 	_menu = Control.new()
 	_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -231,13 +231,22 @@ func show_menu(has_quicksave: bool) -> void:
 	rule.color = Color(UiFrames.INK, 0.35)
 	rule.custom_minimum_size = Vector2(0, 1)
 	v.add_child(rule)
-	_menu_entry(v, "고대에서 시작", "기원전 200년, 65개 나라. 군대를 직접 움직이고 땅을 개척합니다.",
-		func(): start_requested.emit("res://data/scenarios/ancient.json"), "PrimaryButton")
+	# with a game in progress, carrying on is the first thing offered
+	if has_quicksave:
+		_menu_entry(v, "이어 하기", save_line if save_line != "" else "가장 최근 저장을 엽니다.", func(): load_requested.emit(), "PrimaryButton")
+	_menu_entry(v, "새 게임: 고대에서 시작", "기원전 200년, 65개 나라. 군대를 직접 움직이고 땅을 개척합니다.",
+		func(): start_requested.emit("res://data/scenarios/ancient.json"), "" if has_quicksave else "PrimaryButton")
 	# the modern start stays in the code but is off the menu: this build is about antiquity
-	var lb := _menu_entry(v, "저장한 게임 이어 하기", "가장 최근 저장을 엽니다. 3턴마다 저절로 저장됩니다.", func(): load_requested.emit())
-	lb.disabled = not has_quicksave
-	if not has_quicksave:
-		lb.tooltip_text = "아직 저장한 게임이 없습니다"
+	var row := _hbox(10)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	for it in [["설정", func(): dialog("설정", "", [["닫기", func(): pass]], -1.0, UiTheme.GILT, _sound_panel())],
+			["만든 이", func(): show_credits()], ["끝내기", func(): get_tree().quit()]]:
+		var sb := UiTheme.button(String(it[0]))
+		sb.custom_minimum_size = Vector2(130, 34)
+		_plate_button(sb, 3.0)
+		sb.pressed.connect(it[1])
+		row.add_child(sb)
+	v.add_child(row)
 	# the one moment of motion: the seal turns once into place as the page opens
 	seal.rotation = -0.6
 	seal.modulate.a = 0.0
@@ -249,6 +258,8 @@ func show_menu(has_quicksave: bool) -> void:
 func _menu_entry(parent: Control, text: String, caption: String, cb: Callable, variation := "") -> Button:
 	var b := UiTheme.button(text, variation)
 	b.custom_minimum_size = Vector2(0, 42)
+	if variation == "":
+		_plate_button(b, 3.0)
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	var c := UiTheme.label(caption, "Caption", true)

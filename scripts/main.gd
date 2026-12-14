@@ -41,6 +41,26 @@ var _bench_path: Array[Vector3] = []
 
 
 ## Builds before 0.3 kept saves under Godot's own folder; bring them over once.
+## "로마, 서기 120년 (2시간 전)" for the title screen's continue button.
+func _save_summary(path: String) -> String:
+	if path == "" or not FileAccess.file_exists(path):
+		return ""
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(d) != TYPE_DICTIONARY:
+		return ""
+	var who := ""
+	var nd = d.get("nations", {})
+	if typeof(nd) == TYPE_DICTIONARY:
+		for n in nd.get("nations", []):
+			if int(n.get("id", -1)) == int(d.get("player", 0)):
+				who = String(n.get("name", ""))
+	var y := int(round(float(d.get("year", 0))))
+	var when := ("기원전 %d년" % -y) if y < 0 else ("서기 %d년" % y)
+	var ago := int(Time.get_unix_time_from_system()) - int(FileAccess.get_modified_time(path))
+	var ago_s := "방금" if ago < 120 else ("%d분 전" % (ago / 60) if ago < 3600 else ("%d시간 전" % (ago / 3600) if ago < 86400 else "%d일 전" % (ago / 86400)))
+	return "%s%s (%s 저장)" % [(who + ", ") if who != "" else "", when, ago_s]
+
+
 func _carry_old_saves() -> void:
 	if FileAccess.file_exists("user://settings.cfg") or DirAccess.dir_exists_absolute("user://saves"):
 		return
@@ -98,7 +118,7 @@ func _ready() -> void:
 	ui.world_changed.connect(_after_world_change)
 	sim.civil_war_started.connect(_on_civil_war)
 	_set_mode(MapView.Mode.POLITICAL)
-	ui.show_menu(_latest_save() != "")
+	ui.show_menu(_latest_save() != "", _save_summary(_latest_save()))
 	_menu_view()
 	Sfx.music("peace")
 	print("Blüte: %d provinces, map %dx%d, loaded in %d ms" % [
@@ -165,7 +185,7 @@ func _to_menu() -> void:
 	picking = false
 	ui.autoplay = false
 	unit_layer.selected_ids.clear()
-	ui.show_menu(_latest_save() != "")
+	ui.show_menu(_latest_save() != "", _save_summary(_latest_save()))
 	_menu_view()
 
 
