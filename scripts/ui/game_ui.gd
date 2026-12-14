@@ -3204,7 +3204,9 @@ func dialog(title: String, body: String, options: Array, seed := -1.0, tint := U
 		v.add_child(b)
 	if extra != null:
 		v.add_child(extra)
-	var keys := ["A", "B", "C", "D", "E", "F"]
+	var keys := ["1", "2", "3", "4", "5", "6"]
+	var choices: Array = []
+	shade.set_meta("choices", choices)
 	for i in options.size():
 		var o: Array = options[i]
 		var cb: Callable = o[1]
@@ -3245,10 +3247,33 @@ func dialog(title: String, body: String, options: Array, seed := -1.0, tint := U
 			cb.call()
 			refresh())
 		v.add_child(btn)
+		choices.append(btn)
 		# taller plates when the effects wrap
 		var grow := func(): btn.custom_minimum_size.y = maxf(38.0, rt.get_content_height() + 16.0)
 		rt.resized.connect(grow)
 		rt.finished.connect(grow)
+
+
+## Number keys pick a choice on the topmost scroll; Enter takes a lone choice.
+func pick_dialog_choice(i: int) -> bool:
+	var top: Node = null
+	for c in _dialog_layer.get_children():
+		if not c.is_queued_for_deletion():
+			top = c
+	if top == null or not top.has_meta("choices"):
+		return false
+	var choices: Array = top.get_meta("choices")
+	if i < 0:
+		if choices.size() != 1:
+			return false
+		i = 0
+	if i >= choices.size() or not is_instance_valid(choices[i]):
+		return false
+	var b: Button = choices[i]
+	if b.disabled:
+		return false
+	b.pressed.emit()
+	return true
 
 
 func has_dialog() -> bool:
@@ -3359,7 +3384,7 @@ func start_guide() -> void:
 
 
 func _show_game_menu() -> void:
-	dialog("메뉴", "스페이스: 턴 넘기기\n1~6: 지도 바꾸기\n왼쪽 클릭: 지역과 내 부대 고르기\n오른쪽 클릭: 고른 부대 보내기\nTab: 장부 접고 펴기\nM: 소리 끄고 켜기\nF5 저장, F9 불러오기\nF11 전체 화면", [["계속하기", func(): pass], ["길잡이 다시 보기", func(): start_guide()], ["빠른 저장 (F5)", func(): save_requested.emit()],
+	dialog("메뉴", "스페이스: 턴 넘기기\n1~6: 지도 바꾸기 (두루마리가 떠 있으면 그 번호 고르기)\n왼쪽 클릭: 지역과 내 부대 고르기\n오른쪽 클릭: 고른 부대 보내기\nTab: 장부 접고 펴기\nM: 소리 끄고 켜기\nF5 저장, F9 불러오기\nF11 전체 화면", [["계속하기", func(): pass], ["길잡이 다시 보기", func(): start_guide()], ["빠른 저장 (F5)", func(): save_requested.emit()],
 		["가장 최근 저장 불러오기 (F9)", func(): load_requested.emit()], ["만든 이와 사용 허가", func(): show_credits()], ["처음 화면으로", func(): menu_requested.emit()]], -1.0, UiTheme.GILT, _sound_panel())
 
 

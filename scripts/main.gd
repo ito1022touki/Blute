@@ -365,6 +365,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				_order_move(map_view.province_at_world(get_global_mouse_position()))
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var key := (event as InputEventKey).keycode
+		if ui.has_dialog():
+			if key >= KEY_1 and key <= KEY_6 and ui.pick_dialog_choice(key - KEY_1):
+				return
+			if (key == KEY_ENTER or key == KEY_KP_ENTER) and ui.pick_dialog_choice(-1):
+				return
 		if key >= KEY_1 and key <= KEY_6:
 			_set_mode(GameUI.MODES[key - KEY_1][0])
 			return
