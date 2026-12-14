@@ -14,6 +14,7 @@ signal menu_requested
 signal mode_requested(mode: int)
 signal select_units_requested(pid: int)
 signal player_switch_requested(nation_id: int)
+signal next_unit_requested
 signal province_requested(pid: int)       ## select and show a province (capital for build/recruit)
 
 const MODES := [
@@ -2028,6 +2029,9 @@ func _army_block(pid: int, me: NationRegistry.Nation) -> void:
 	if me != null and not sim.military.sees(me.id, pid):
 		_prov_box.add_child(_chip("fog", "안개 속: 이곳 군대는 보이지 않습니다", "우리 땅이나 우리 군대 옆이어야 적군이 보입니다.", UiTheme.IVORY_DIM))
 		return
+	if sim.civ.on():
+		_civ_units_block(pid, me, here)
+		return
 	var groups := {}
 	for un_ in here:
 		var nid := int(un_["n"])
@@ -2098,6 +2102,118 @@ func _army_block(pid: int, me: NationRegistry.Nation) -> void:
 		var lb := UiTheme.icon_button("army", "전투 기록: %s 승리 (%s)" % [won_by, last["year"]], 18, "GhostButton")
 		lb.pressed.connect(func(): show_battle(last))
 		_prov_box.add_child(lb)
+
+
+## Unit-per-province war: one card per unit here (a land unit and maybe a ship),
+## with what it can still do this turn, plus the city's walls.
+func _civ_units_block(pid: int, me: NationRegistry.Nation, here: Array) -> void:
+	var civ := sim.civ
+	if civ.is_city(pid):
+		var hp := civ.city_hp_of(pid)
+		var full := civ.city_max_hp(pid)
+		var cs: Array = civ.city_strength(pid)
+		var tip := ["도시 방어 힘 %d" % int(cs[0])]
+		for m in cs[1]:
+			tip.append("%s %+d" % [m[0], int(m[1])])
+		tip.append("체력이 0이 되면 근접 부대가 들어가 점령합니다.\n공격받지 않은 턴에는 20씩 회복하고, 턴마다 옆의 적 하나를 쏩니다.")
+		_prov_box.add_child(_bar(hp / full * 100.0, "성벽 %d/%d, 방어 힘 %d" % [int(hp), int(full), int(cs[0])],
+			UiTheme.GOOD if hp >= full * 0.66 else (Color("e0b14a") if hp >= full * 0.33 else UiTheme.BAD)))
+		(_prov_box.get_child(_prov_box.get_child_count() - 1) as Control).tooltip_text = "\n".join(tip)
+	if here.is_empty():
+		return
+	_section(_prov_box, "army", "부대")
+	for u in here:
+		_prov_box.add_child(_civ_unit_card(u, me))
+	var g := sim.officers.commander(int((here[0] as Dictionary)["n"]), pid)
+	if not g.is_empty():
+		_prov_box.add_child(_chip("general", "%s  %s  %s" % [g["name"], "★".repeat(int(g["skill"])), sim.officers.trait_names(g)],
+			"장군 %s\n이 땅과 바로 옆에서 싸우는 우리 부대 힘 +%d" % [g["name"], 3 + int(g["skill"])], UiTheme.GILT))
+
+
+func _civ_unit_card(u: Dictionary, me: NationRegistry.Nation) -> Control:
+	var civ := sim.civ
+	var d := sim.military.unit_def(u)
+	var un := sim.nation(int(u["n"]))
+	var mine := me != null and int(u["n"]) == me.id
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	var top := _hbox(8)
+	var pic := TextureRect.new()
+	pic.texture = UnitArt.tex(String(d["id"]))
+	pic.custom_minimum_size = Vector2(52, 52)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(pic)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 2)
+	var nm := _hbox(6)
+	var ar := TextureRect.new()
+	ar.texture = UiIcons.arms(un.tag, un.color, 18) if un else null
+	ar.custom_minimum_size = Vector2(18, 18)
+	ar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	nm.add_child(ar)
+	var lvl := civ.level(u)
+	var title: String = ("용병 " if u.get("merc", false) else "") + String(d["name"])
+	var tl := UiTheme.label("%s %s%s" % [un.name if un else "?", title, ("  " + "★".repeat(lvl)) if lvl > 0 else ""], "Caption", true)
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nm.add_child(tl)
+	col.add_child(nm)
+	var hb := HpBar.new()
+	hb.now = float(u["hp"])
+	hb.after = float(u["hp"])
+	hb.custom_minimum_size = Vector2(150, 8)
+	col.add_child(hb)
+	var parts := ["체력 %d" % int(u["hp"])]
+	if civ.is_ranged(u):
+		parts.append("원거리 %d" % civ.ranged_str(u, false))
+		parts.append("방어 %d" % civ.defense_str(u))
+	else:
+		parts.append("힘 %d" % civ.melee_str(u))
+	parts.append("이동 %d/%d" % [int(ceilf(float(u.get("mv", 0.0)))), int(civ.max_mp(u))])
+	var stats := UiTheme.label(", ".join(parts), "Caption")
+	stats.add_theme_color_override("font_color", UiTheme.IVORY_DIM)
+	col.add_child(stats)
+	top.add_child(col)
+	box.add_child(top)
+	var nx := civ.xp_next(u)
+	var xp_txt := "경험 %d/%d, 다음 승급에 체력 30 회복과 힘 +5" % [int(u.get("xp", 0)), nx] if nx > 0 else "최고 등급"
+	var tips := [xp_txt]
+	if int(u.get("dug", 0)) > 0:
+		tips.append("참호 %d단계: 방어 +%d" % [int(u["dug"]), 3 * int(u["dug"])])
+	if bool(u.get("skip", false)):
+		tips.append("주둔 중: 명령을 내릴 때까지 다음 부대 순서에서 빠집니다")
+	box.tooltip_text = "\n".join(tips)
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	if mine:
+		var row := _hbox(4)
+		var fb := UiTheme.icon_button("walls", "주둔 (F)", 18, "GhostButton")
+		fb.toggle_mode = true
+		fb.button_pressed = bool(u.get("skip", false))
+		fb.focus_mode = Control.FOCUS_NONE
+		fb.tooltip_text = "이 자리를 지킵니다. 머무는 턴마다 참호를 파서 방어가 오릅니다.\n움직이거나 공격하면 풀립니다."
+		fb.toggled.connect(func(on: bool):
+			if on:
+				u["skip"] = true
+				u["path"] = []
+			else:
+				u.erase("skip")
+			refresh())
+		row.add_child(fb)
+		var nb := UiTheme.icon_button("army", "다음 부대 (N)", 18, "GhostButton")
+		nb.focus_mode = Control.FOCUS_NONE
+		nb.tooltip_text = "아직 움직일 수 있는 다음 부대로 넘어갑니다."
+		nb.pressed.connect(func(): next_unit_requested.emit())
+		row.add_child(nb)
+		box.add_child(row)
+		if float(u.get("mv", 0.0)) > 0.0:
+			var hint := UiTheme.label("오른쪽 클릭: 이동, 적 위에서는 공격", "Caption")
+			hint.add_theme_color_override("font_color", UiTheme.IVORY_DIM)
+			box.add_child(hint)
+	return box
 
 
 ## Chance the assault succeeds for the odds the simulation reports (roll 0.88..1.12).

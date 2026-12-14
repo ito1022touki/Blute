@@ -108,10 +108,18 @@ static func collect(sim: Simulation) -> Array:
 		var idle := 0
 		var idle_pid := -1
 		for u in sim.military.units_of(me.id):
-			if (u["path"] as Array).is_empty():
+			if sim.civ.on():
+				if float(u.get("mv", 0.0)) > 0.0 and not bool(u.get("skip", false)) and (u["path"] as Array).is_empty() \
+						and String(u.get("st", "")) == "":
+					idle += 1
+					idle_pid = int(u["p"])
+			elif (u["path"] as Array).is_empty():
 				idle += 1
 				idle_pid = int(u["p"])
-		if idle > 0 and sim.era_rule("war_mode") == "units":
+		if idle > 0 and sim.civ.on():
+			out.append(_a("idle", "helmet", WARN, "움직일 수 있는 부대 %d" % idle,
+				"이번 턴 아직 움직이지 않은 부대가 %d개 있습니다.\nN 키로 차례대로 고르고, F 키로 그 자리를 지키게 할 수 있습니다." % idle, "", idle_pid))
+		elif idle > 0 and sim.era_rule("war_mode") == "units":
 			out.append(_a("idle", "helmet", WARN, "명령을 기다리는 부대 %d" % idle,
 				"전쟁 중인데 움직이지 않는 부대가 %d개 있습니다.\n부대를 골라 적 땅을 오른쪽 클릭하세요." % idle, "", idle_pid))
 	if sim.era_rule("war_mode") == "units":
@@ -130,6 +138,9 @@ static func collect(sim: Simulation) -> Array:
 		if worn > 0:
 			out.append(_a("supply", "supply", DANGER if worst >= 6.0 else WARN, "소모를 겪는 부대 %d" % worn,
 				"보급이 모자라거나 너무 많이 모인 부대 %d개\n가장 심한 곳 체력 %+.1f/턴\n우리 땅으로 물리거나 군대를 나누세요." % [worn, -worst], "", worn_pid))
+		if sim.civ.on():
+			stacks.clear()
+			_civ_city_alerts(sim, me, out)
 		var bare := 0
 		var bare_pid := -1
 		for p in stacks:
@@ -141,6 +152,8 @@ static func collect(sim: Simulation) -> Array:
 				"부대 3개 이상이 모인 곳에 장군이 없습니다.\n장군이 없으면 사기 -10%%\n그곳 카드에서 장군을 고용하세요.", "", bare_pid))
 		var can_storm := -1
 		for pid in range(1, sim.map.max_id + 1):
+			if sim.civ.on():
+				break
 			if sim.siege[pid] <= 0:
 				continue
 			if sim.military.can_assault(me.id, pid) == "" and sim.military.assault_odds(me.id, pid) >= 1.15:
@@ -228,3 +241,30 @@ static func _parts(parts: Array) -> String:
 	for p in parts:
 		s += "%s %+.1f\n" % [p[0], float(p[1])]
 	return s
+
+
+## Unit-per-province war: our walls being battered, and enemy walls ready to take.
+static func _civ_city_alerts(sim: Simulation, me: NationRegistry.Nation, out: Array) -> void:
+	var low_pid := -1
+	var low := 1.0
+	var take_pid := -1
+	for pid in range(1, sim.map.max_id + 1):
+		if not sim.civ.city_hp.has(pid):
+			continue
+		var frac := sim.civ.city_hp_of(pid) / sim.civ.city_max_hp(pid)
+		var c := sim.controller[pid]
+		if c == me.id and frac < 0.6 and frac < low:
+			low = frac
+			low_pid = pid
+		elif c != me.id and sim.diplomacy.at_war_with(me.id, c) and frac <= 0.0 and take_pid < 0:
+			for q in sim.neighbors_of(pid):
+				var v := sim.civ.land_unit_at(q)
+				if not v.is_empty() and int(v["n"]) == me.id and not sim.civ.is_ranged(v):
+					take_pid = pid
+					break
+	if low_pid > 0:
+		out.append(_a("walls_low", "walls", DANGER if low < 0.3 else WARN, "%s 성벽 %d%%" % [sim.place_name(low_pid), int(low * 100.0)],
+			"적이 성벽을 두드리고 있습니다. 0이 되면 근접 부대가 들어와 빼앗습니다.\n옆의 적을 치거나 부대를 성 안에 들이세요.", "", low_pid))
+	if take_pid > 0:
+		out.append(_a("walls_down", "assault", WARN, "%s 성벽이 무너졌습니다" % sim.place_name(take_pid),
+			"옆의 근접 부대로 그 땅을 오른쪽 클릭하면 도시를 점령합니다.", "", take_pid))

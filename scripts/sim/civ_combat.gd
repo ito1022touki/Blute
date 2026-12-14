@@ -335,6 +335,7 @@ func move_to(u: Dictionary, target: int, r: Dictionary = {}) -> bool:
 	u["mv"] = float(r["ends"][target])
 	u["acted"] = true
 	u["dug"] = 0
+	u.erase("skip")
 	mil().mark_dirty()
 	return true
 
@@ -662,6 +663,7 @@ func attack(u: Dictionary, pid: int, r: Dictionary = {}) -> Dictionary:
 	u["acted"] = true
 	u["dug"] = 0
 	u["path"] = []
+	u.erase("skip")
 	var an := sim.nation(int(u["n"]))
 	var m := mil()
 	var killed := false

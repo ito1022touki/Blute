@@ -119,6 +119,7 @@ func _ready() -> void:
 	ui.menu_requested.connect(_to_menu)
 	ui.end_turn_requested.connect(_end_turn)
 	ui.select_units_requested.connect(_select_units_at)
+	ui.next_unit_requested.connect(_select_next_unit)
 	ui.player_switch_requested.connect(_switch_player)
 	ui.world_changed.connect(_after_world_change)
 	sim.civil_war_started.connect(_on_civil_war)
@@ -773,6 +774,11 @@ func _save_screenshot(path: String) -> void:
 				_shot_hover = int(hv) if hv.is_valid_int() else (sim.player_nation().capital if sim.player_nation() else 0)
 			if opts.has("civstage"):
 				_shot_hover = _civ_stage(String(opts["civstage"]))
+				if opts.get("civselect", "") == "1":
+					var su := unit_layer.selected_unit()
+					if not su.is_empty():
+						_click(int(su["p"]))
+						_shot_hover = -1
 			if opts.has("focus"):
 				var fn := sim.nation_by_tag(String(opts["focus"]))
 				if fn != null:
