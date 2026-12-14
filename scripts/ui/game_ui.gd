@@ -2152,6 +2152,7 @@ func show_epilogue(reason: String) -> void:
 	else:
 		opts.append(["세계를 지켜보기", func(): pass])
 	opts.append(["처음 화면으로", func(): menu_requested.emit()])
+	_next_art = "triumph"
 	dialog(title, "\n".join(lines), opts, 0.77, UiTheme.cat("laurel"))
 
 
@@ -2503,6 +2504,7 @@ func _confirm_war(me: NationRegistry.Nation, t: NationRegistry.Nation) -> void:
 			sim.diplomacy.declare_war(me.id, t.id, goal)
 			refresh(), gd["desc"]])
 	opts.append(["그만두기", func(): pass])
+	_next_art = "army"
 	dialog("선전포고", body, opts, 0.0)
 
 
@@ -2856,6 +2858,7 @@ func _refresh_notices() -> void:
 
 const BIG_TITLE := {"coup": "쿠데타", "revolution": "혁명", "civil_war": "내전", "collapse": "나라가 무너지다",
 	"war_declared": "선전포고", "capital": "수도가 위험합니다"}
+const BIG_ART := {"coup": "night", "revolution": "crowd", "civil_war": "camp", "collapse": "ruins", "war_declared": "army", "capital": "riders"}
 
 
 ## Grave happenings stop the clock and open the scroll, one at a time.
@@ -2874,6 +2877,7 @@ func _show_big_next() -> void:
 	opts.append(["이런 일로 멈추지 않기", func():
 		_muted["big:" + tag] = true
 		_show_big_next()])
+	_next_art = BIG_ART.get(tag, "army")
 	dialog(BIG_TITLE.get(tag, "큰일"), String(l.get("text", "")), opts, float(hash(tag) % 97), Color("8a3b2e"))
 
 
@@ -2971,8 +2975,14 @@ func _show_chronicle() -> void:
 ## choices on dark plates with their effects in brackets. Events stand to the
 ## right of the map, as in the reference; plain notices sit in the middle.
 ## options: [[label, callable, effects text?], ...]
+## Which ink scene the next dialog paints over its sky; set just before dialog().
+var _next_art := ""
+
+
 func dialog(title: String, body: String, options: Array, seed := -1.0, tint := UiTheme.GILT, extra: Control = null) -> void:
 	autoplay = false
+	var art_scene := _next_art
+	_next_art = ""
 	Sfx.play("scroll")
 	_sync_speed()
 	var shade := ColorRect.new()
@@ -3032,6 +3042,15 @@ func dialog(title: String, body: String, options: Array, seed := -1.0, tint := U
 		mat.set_shader_parameter("sky", tint)
 		pic.material = mat
 		mount.add_child(pic)
+		var ink_tex := EventArt.tex(art_scene if art_scene != "" else "city", int(seed))
+		if ink_tex != null:
+			var art := TextureRect.new()
+			art.texture = ink_tex
+			art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			art.stretch_mode = TextureRect.STRETCH_SCALE
+			art.set_anchors_preset(Control.PRESET_FULL_RECT)
+			art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pic.add_child(art)
 		v.add_child(mount)
 	if body != "":
 		var b := UiTheme.label(body, "", true)
@@ -3115,6 +3134,7 @@ func show_event(index: int) -> void:
 		tint = Color("8a6a52")
 	elif ev_id in ["bumper", "sage", "merchants", "victory_parade"]:
 		tint = Color("c9b26a")
+	_next_art = EventArt.scene_for(ev_id)
 	dialog(_ev_fill(String(ev.get("title", "")), vars), _ev_fill(String(ev.get("desc", "")), vars), opts, float(hash(ev_id) % 97), tint)
 
 
