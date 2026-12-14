@@ -10,8 +10,11 @@ extends Node
 const SETTINGS := "user://settings.cfg"
 const FX := ["click", "scroll", "turn", "alert", "event", "war", "peace", "fame", "build", "recruit",
 	"clash1", "clash2", "clash3", "arrows", "charge", "win", "loss"]
-## Some sounds sit a little lower so the clicks never shout.
-const GAIN := {"click": -9.0, "scroll": -6.0, "alert": -3.0, "arrows": -2.0}
+## Levels measured from the files (mean loudness) and evened out: interface ticks sit
+## lowest, the every-turn and event sounds near the music, war, victory and defeat a
+## little above it, so nothing that comes often shouts.
+const GAIN := {"click": -9.0, "scroll": -6.0, "alert": -3.0, "arrows": -2.0, "turn": -5.0, "event": -9.0,
+	"war": -6.0, "loss": -7.0, "win": -4.0, "charge": -2.0, "build": 4.0, "recruit": -3.0}
 const FADE := 2.5
 
 static var inst: Sfx = null
