@@ -127,7 +127,7 @@ func _draw() -> void:
 				text_col = UiTheme.IVORY_DIM.darkened(0.4)
 			"locked":
 				fill = UiTheme.WALNUT
-				text_col = UiTheme.IVORY_DIM.darkened(0.2)
+				text_col = UiTheme.IVORY_DIM
 		draw_rect(r, fill)
 		if st == "active":
 			var prog := float(nation.route_progress) / maxf(float(node.get("turns", 1)), 1.0)
@@ -146,14 +146,14 @@ func _draw() -> void:
 		var tx0 := 12.0 + isz
 		var room := r.size.x - tx0 - 4.0
 		# a long name steps down in size before it is cut
-		var fs := UiTheme.SIZE_SMALL
+		var fs := UiTheme.SIZE_SMALL + 2
 		while fs > 11 and font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
 			fs -= 1
 		draw_string(font, r.position + Vector2(tx0, 19), label, HORIZONTAL_ALIGNMENT_LEFT, room, fs, text_col)
 		var sub := "%d턴" % int(node.get("turns", 1))
 		if node.get("branch", false):
 			sub += ", 갈림길"
-		draw_string(font, r.position + Vector2(tx0, 36), sub, HORIZONTAL_ALIGNMENT_LEFT, room, 11, UiTheme.IVORY_DIM)
+		draw_string(font, r.position + Vector2(tx0, 37), sub, HORIZONTAL_ALIGNMENT_LEFT, room, 12, UiTheme.IVORY_DIM.darkened(0.1) if st in ["closed", "locked"] else UiTheme.IVORY_DIM)
 
 
 func _node_at(p: Vector2) -> String:
