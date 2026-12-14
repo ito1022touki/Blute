@@ -14,11 +14,11 @@ script = ExtResource("1_main")
 [node name="MapView" type="Node2D" parent="."]
 script = ExtResource("2_view")
 
-[node name="NationLabels" type="Node2D" parent="."]
-script = ExtResource("6_labels")
-
 [node name="CityLayer" type="Node2D" parent="."]
 script = ExtResource("7_cities")
+
+[node name="NationLabels" type="Node2D" parent="."]
+script = ExtResource("6_labels")
 
 [node name="UnitLayer" type="Node2D" parent="."]
 script = ExtResource("5_units")

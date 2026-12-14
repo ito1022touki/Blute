@@ -120,6 +120,18 @@ func _draw() -> void:
 				break
 		if icon_clash and not great:
 			continue
+		# an ordinary town gives way to the letters of a nation's name
+		if not great and not (c["main"] and _is_capital(c)):
+			var on_name := false
+			for g in glyphs:
+				var q: Vector2 = g[0]
+				var cx := clampf(q.x, icon_r.position.x, icon_r.end.x)
+				var cy := clampf(q.y, icon_r.position.y, icon_r.end.y)
+				if q.distance_to(Vector2(cx, cy)) < float(g[1]):
+					on_name = true
+					break
+			if on_name:
+				continue
 		# the name: under the town, then above it, then to either side
 		var offs := [Vector2(-w * 0.5, 5.0), Vector2(-w * 0.5, -isz * 0.62 - h - 1.0),
 				Vector2(isz * 0.45, -h * 0.5 - 4.0), Vector2(-w - isz * 0.45, -h * 0.5 - 4.0),
@@ -163,6 +175,11 @@ func _draw() -> void:
 	for pl in placements:
 		_banner(pl, z)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _is_capital(c: Dictionary) -> bool:
+	var own := sim.nation(sim.nations.owner_of[int(c["pid"])])
+	return own != null and own.capital == int(c["pid"])
 
 
 ## How big a town is drawn on screen, by its size.

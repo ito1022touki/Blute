@@ -71,23 +71,37 @@ func visible_glyphs(zoom: float) -> Array:
 		var px: float = _eff_size(l, zoom) * zoom
 		if px < MIN_SCREEN_PX or px > FADE_TO_PX - 20.0:
 			continue
-		out.append_array(_glyph_points(l))
+		out.append_array(_glyph_points(l, _eff_size(l, zoom)))
 	return out
 
 
-func _glyph_points(l: Dictionary) -> Array:
+func _glyph_points(l: Dictionary, size := -1.0) -> Array:
+	if size < 0.0:
+		size = float(l["size"])
 	var n: int = l["text"].length()
+	var spread := _spread(l, size)
 	var axis := Vector2(cos(l["angle"]), sin(l["angle"]))
 	var normal := Vector2(-axis.y, axis.x)
 	var out := []
 	for i in n:
 		var t := 0.0 if n == 1 else (float(i) / float(n - 1)) * 2.0 - 1.0
-		var u: float = t * l["spread"]
-		out.append([l["origin"] + axis * u + normal * (l["curve"] * u * u), l["size"] * 0.55])
+		var u: float = t * spread
+		out.append([l["origin"] + axis * u + normal * (l["curve"] * u * u), size * 0.6])
 	return out
 
 
-## The largest connected piece of the nation's land, unwrapped across the date line.
+## Half the length of the drawn name. Hangul syllables are wide, square blocks:
+## a little air between them (about 0.15 em) reads as one word, a full letter's
+## gap reads as scattered syllables. So the step between letters stays between
+## 1.1 and 1.35 letter widths, whatever the size of the land.
+func _spread(l: Dictionary, size: float) -> float:
+	var n: int = l["text"].length()
+	if n <= 1:
+		return 0.0
+	var steps := float(n - 1) * 0.5
+	return clampf(float(l["spread"]), size * steps * 1.1, size * steps * 1.35)
+
+
 func _main_piece(nid: int) -> Array:
 	var owned := {}
 	for pid in sim.provinces_of(nid):
@@ -225,7 +239,52 @@ func _layout(n: NationRegistry.Nation) -> Dictionary:
 		l["spread"] *= 0.8
 		l["size"] = maxf(l["size"] * 0.88, 6.0)
 		l["curve"] *= 0.5
+	_slide_off_towns(l, n, piece, reach)
 	return l
+
+
+## The capital and great cities always show, so a name slides along (or a little
+## across) its axis until no letter sits on one of them, as long as every letter
+## stays over the nation's own land.
+func _slide_off_towns(l: Dictionary, n: NationRegistry.Nation, piece: Array, reach: float) -> void:
+	if sim == null or sim.cities == null:
+		return
+	var towns := []
+	for c in sim.cities.list:
+		var cpid := int(c["pid"])
+		if sim.nations.owner_of[cpid] != n.id:
+			continue
+		if bool(c["great"]) or (bool(c["main"]) and n.capital == cpid):
+			towns.append(c["pos"])
+	if towns.is_empty():
+		return
+	var size: float = l["size"]
+	var axis := Vector2(cos(l["angle"]), sin(l["angle"]))
+	var normal := Vector2(-axis.y, axis.x)
+	var base: Vector2 = l["origin"]
+	var best_cost := INF
+	var best_o := base
+	for along in [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4]:
+		for across in [0.0, 0.7, -0.7]:
+			l["origin"] = base + axis * (along * size) + normal * (across * size)
+			var cost := absf(along) * 0.05 + absf(across) * 0.08
+			var on_land := true
+			for g in _glyph_points(l):
+				var near := INF
+				for it in piece:
+					near = minf(near, (it[0] as Vector2).distance_squared_to(g[0]))
+				if near > reach * reach:
+					on_land = false
+					break
+				for tp in towns:
+					if (tp as Vector2).distance_to(g[0]) < size * 0.95:
+						cost += 1.0
+			if on_land and cost < best_cost:
+				best_cost = cost
+				best_o = l["origin"]
+		if best_cost < 0.2:
+			break
+	l["origin"] = best_o
 
 
 ## Size on the map: important names are never drawn smaller than IMPORTANT_PX on screen.
@@ -253,7 +312,7 @@ func _draw() -> void:
 		var n := text.length()
 		var k := size / BASE_PX
 		# letters stay apart when an important name is drawn larger than its land
-		var spread: float = maxf(float(l["spread"]), size * maxf(n - 1, 0) * 0.62)
+		var spread := _spread(l, size)
 		var axis := Vector2(cos(l["angle"]), sin(l["angle"]))
 		var normal := Vector2(-axis.y, axis.x)
 		var ink_c := Color(ink, ink.a * alpha)
