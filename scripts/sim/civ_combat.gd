@@ -268,6 +268,7 @@ func city_hp_of(pid: int) -> float:
 
 
 func _set_city_hp(pid: int, hp: float) -> void:
+	_ver += 1
 	var m := city_max_hp(pid)
 	if hp >= m:
 		city_hp.erase(pid)
@@ -327,15 +328,19 @@ func enemy_city(nid: int, pid: int) -> bool:
 # ================================================================== where units may go
 
 func land_unit_at(pid: int, skip: Dictionary = {}) -> Dictionary:
+	# compare ids, not the dictionaries: == on a Dictionary walks every key
+	var sid := int(skip.get("id", -1))
 	for v in mil().units_at(pid):
-		if v != skip and not is_naval(v) and float(v["hp"]) > 0.0:
+		if int(v["id"]) != sid and not is_naval(v) and float(v["hp"]) > 0.0:
 			return v
 	return {}
 
 
 func ship_at(pid: int, skip: Dictionary = {}) -> Dictionary:
+	# compare ids, not the dictionaries: == on a Dictionary walks every key
+	var sid := int(skip.get("id", -1))
 	for v in mil().units_at(pid):
-		if v != skip and is_naval(v) and float(v["hp"]) > 0.0:
+		if int(v["id"]) != sid and is_naval(v) and float(v["hp"]) > 0.0:
 			return v
 	return {}
 
@@ -361,7 +366,32 @@ func in_zoc(nid: int, pid: int) -> bool:
 
 ## Where a unit can end its move this turn, what it can attack, and how to get there.
 ## ends: pid -> mp left; prev: pid -> pid; attack: target pid -> province to strike from.
+## The answer is kept per unit until anything it rests on changes (a unit moves,
+## a wall is hit, a war starts or ends, a new turn): the computer asks the same
+## question two or three times for every unit it moves.
+var _ver := 0
+var _rcache := {}
+var _rcache_turn := -1
+
+
 func reachable(u: Dictionary) -> Dictionary:
+	if _rcache_turn != sim.turn:
+		_rcache.clear()
+		_rcache_turn = sim.turn
+	var m := mil()
+	m.units_at(0)     # settle the index so its version is current
+	var key := [int(u["p"]), float(u.get("mv", 0.0)), int(u["t"]), (u.get("perks", []) as Array).size(),
+		m.at_ver, _ver, sim.diplomacy.war_ver]
+	var uid := int(u["id"])
+	var hit = _rcache.get(uid)
+	if hit != null and hit[0] == key:
+		return hit[1]
+	var r := _reachable(u)
+	_rcache[uid] = [key, r]
+	return r
+
+
+func _reachable(u: Dictionary) -> Dictionary:
 	var nid := int(u["n"])
 	var start := int(u["p"])
 	var full := max_mp(u)
@@ -372,6 +402,7 @@ func reachable(u: Dictionary) -> Dictionary:
 	var attack := {}
 	var open := [start]
 	var m := mil()
+	var zoc := {}
 	while not open.is_empty():
 		var bi := 0
 		for i in open.size():
@@ -416,8 +447,11 @@ func reachable(u: Dictionary) -> Dictionary:
 				lm = 0.0
 			else:
 				continue
-			if not naval and in_zoc(nid, q):
-				lm = 0.0
+			if not naval and lm > 0.0:
+				if not zoc.has(q):
+					zoc[q] = in_zoc(nid, q)
+				if zoc[q]:
+					lm = 0.0
 			if not blk.is_empty() and lm <= 0.0:
 				continue      # cannot stop on a friend
 			if lm > float(left.get(q, -1.0)):
@@ -781,6 +815,7 @@ func _dmg(diff: int) -> float:
 func attack(u: Dictionary, pid: int, r: Dictionary = {}) -> Dictionary:
 	if r.is_empty():
 		r = reachable(u)
+	_ver += 1     # a fight changes who stands where and what holds
 	var atk: Dictionary = r["attack"]
 	if not atk.has(pid):
 		# a city already at zero is walked into, not attacked
@@ -1379,6 +1414,8 @@ func to_dict() -> Dictionary:
 
 
 func load_dict(d: Dictionary) -> void:
+	_ver += 1
+	_rcache.clear()
 	hit_base += hits.size()
 	hits.clear()
 	city_hp.clear()
@@ -1390,6 +1427,8 @@ func load_dict(d: Dictionary) -> void:
 
 
 func reset() -> void:
+	_ver += 1
+	_rcache.clear()
 	hit_base += hits.size()
 	hits.clear()
 	city_hp.clear()

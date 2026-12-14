@@ -147,11 +147,34 @@ func add_claims(n: NationRegistry.Nation, what: Variant) -> void:
 
 # ------------------------------------------------------------------ wars
 
+## Which war two realms fight, looked up in a table of pairs. Unit moves ask this
+## thousands of times a turn, so the table is rebuilt only when a war starts,
+## ends or changes sides (touch_wars).
+var _pairs := {}
+var _pairs_ok := false
+var war_ver := 0
+
+
+func touch_wars() -> void:
+	_pairs_ok = false
+	war_ver += 1
+
+
 func war_of(a: int, b: int) -> Dictionary:
-	for w in sim.wars:
-		if (a in w["attackers"] and b in w["defenders"]) or (b in w["attackers"] and a in w["defenders"]):
-			return w
-	return {}
+	if not _pairs_ok:
+		_pairs.clear()
+		for w in sim.wars:
+			for x in w["attackers"]:
+				for y in w["defenders"]:
+					var k := _pair_key(int(x), int(y))
+					if not _pairs.has(k):
+						_pairs[k] = w
+		_pairs_ok = true
+	return _pairs.get(_pair_key(a, b), {})
+
+
+static func _pair_key(a: int, b: int) -> int:
+	return mini(a, b) * 100000 + maxi(a, b)
 
 
 func at_war_with(a: int, b: int) -> bool:
@@ -231,13 +254,16 @@ func declare_war(a: int, b: int, goal := "conquest") -> bool:
 		"battle": {"a": 0.0, "d": 0.0}, "goal": goal if GOALS.has(goal) else "conquest"}
 	sim.next_war_id += 1
 	sim.wars.append(w)
+	touch_wars()
 	change_relation(a, b, -40.0)
 	for ally in allies_of(b):
 		if ally != a and not (ally in w["defenders"]) and not allied(ally, a):
 			w["defenders"].append(ally)
+			touch_wars()
 	for ally in allies_of(a):
 		if ally != b and not (ally in w["attackers"]) and not allied(ally, b) and sim.neighbor_nations(ally).has(b):
 			w["attackers"].append(ally)
+			touch_wars()
 	sim.notify("%s %s에 선전포고했습니다 (목표: %s)" % [Simulation.jo(na.name, "가"), nb.name, GOALS[w["goal"]]["name"]], "war", [a, b] + w["attackers"] + w["defenders"], nb.capital, "war_declared")
 	if na.gov != "" and sim.rules.is_elective(na.gov):
 		na.war_exhaustion = minf(100.0, na.war_exhaustion + 5.0)
@@ -436,6 +462,7 @@ func make_peace(w: Dictionary, proposer: int, terms: String) -> void:
 
 func _end_war(w: Dictionary) -> void:
 	sim.wars.erase(w)
+	touch_wars()
 	var all: Array = w["attackers"] + w["defenders"]
 	var truce_turns := int(sim.era_rule("truce_turns"))
 	for a in w["attackers"]:
@@ -470,6 +497,7 @@ func leave_war(w: Dictionary, nid: int) -> void:
 		return
 	w["attackers"].erase(nid)
 	w["defenders"].erase(nid)
+	touch_wars()
 	for pid in range(1, sim.controller.size()):
 		if sim.controller[pid] == nid and not at_war_with(nid, sim.nations.owner_of[pid]):
 			sim.controller[pid] = sim.nations.owner_of[pid]

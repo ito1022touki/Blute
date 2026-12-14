@@ -509,6 +509,41 @@ func triumph(title: String, sub: String, good: bool) -> void:
 	tw.tween_callback(band.queue_free)
 
 
+## While the other realms take their turn (half a second, more late on) the
+## screen would freeze with no sign of life: a small plaque says what is going on.
+var _thinking: PanelContainer = null
+
+
+func thinking(on: bool) -> void:
+	if _hud == null:
+		return
+	if not on:
+		if _thinking != null:
+			_thinking.visible = false
+		return
+	if _thinking == null:
+		_thinking = PanelContainer.new()
+		_thinking.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.06, 0.04, 0.02, 0.85)
+		sb.border_color = UiTheme.GILT.darkened(0.2)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(14)
+		sb.content_margin_left = 18
+		sb.content_margin_right = 18
+		sb.content_margin_top = 5
+		sb.content_margin_bottom = 6
+		_thinking.add_theme_stylebox_override("panel", sb)
+		var l := UiTheme.label("다른 나라들이 움직이고 있습니다…", "Lead")
+		l.add_theme_color_override("font_color", UiTheme.IVORY)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_thinking.add_child(l)
+		_place(_thinking, Control.PRESET_CENTER_TOP, -170, TOP_H + 112, 170, TOP_H + 146)
+		_hud.add_child(_thinking)
+	_thinking.visible = true
+
+
 func toast(text: String) -> void:
 	if _toast == null:
 		return

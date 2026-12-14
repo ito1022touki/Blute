@@ -251,10 +251,15 @@ func _end_turn_pressed() -> void:
 	_end_turn()
 
 
-func _end_turn() -> void:
+func _end_turn(show_wait := true) -> void:
 	if not in_game or _busy or ui.has_dialog():
 		return
 	_busy = true
+	if show_wait and not ui.autoplay and DisplayServer.get_name() != "headless":
+		# let the plaque reach the screen before the world turns over
+		ui.thinking(true)
+		await get_tree().process_frame
+		await get_tree().process_frame
 	var me := sim.player_nation()
 	var was_exiled := me != null and me.exiled
 	var era_before := sim.era
@@ -265,6 +270,7 @@ func _end_turn() -> void:
 			if sim.civ.is_city(pid) and sim.controller[pid] == me.id:
 				my_cities[pid] = true
 	sim.end_turn()
+	ui.thinking(false)
 	for pid in my_cities:
 		if sim.controller[pid] != me.id:
 			var taker := sim.nation(sim.controller[pid])
@@ -791,7 +797,7 @@ func _save_screenshot(path: String) -> void:
 				for u in sim.military.land_units_of(n.id):
 					u["st"] = String(opts["stance"])
 			for i in int(opts.get("turns", "0")):
-				_end_turn()
+				_end_turn(false)
 				ui._clear(ui._dialog_layer)
 			if opts.has("select"):
 				var sp := String(opts["select"])
@@ -935,7 +941,7 @@ func _save_screenshot(path: String) -> void:
 					for u in sim.military.units_of(int(foes[0])).slice(0, 2):
 						u["p"] = sim.neighbors_of(me.capital)[0]
 					sim.military.mark_dirty()
-				_end_turn()
+				_end_turn(false)
 				if opts.get("stress", "") != "big":
 					ui._clear(ui._dialog_layer)
 				ui.refresh()
@@ -1024,6 +1030,8 @@ func _save_screenshot(path: String) -> void:
 		if labels._queue.is_empty():
 			break
 		await get_tree().process_frame
+	if opts.has("thinking"):
+		ui.thinking(true)
 	if opts.has("triumph"):
 		ui.triumph("비잔티온 함락", "오드리사이 트라키아의 도시가 우리 것이 되었습니다", opts["triumph"] == "1")
 		var t_end := Time.get_ticks_msec() + 700

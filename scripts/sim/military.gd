@@ -5,7 +5,13 @@ extends RefCounted
 
 var sim: Simulation
 var _at := {}            ## province id -> Array of unit dicts (rebuilt when dirty)
-var _at_dirty := true
+## Bumped whenever any unit moves, appears or goes: caches of where units may go key on it.
+var at_ver := 0
+var _at_dirty := true:
+	set(v):
+		_at_dirty = v
+		if v:
+			at_ver += 1
 ## Field battles the player fights are held back until the turn is over, so the
 ## player can command them (or let them resolve). Off in tests and headless runs.
 var interactive := false

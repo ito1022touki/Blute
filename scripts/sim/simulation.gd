@@ -138,6 +138,8 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 	civ.reset()
 	recruit_queue.clear()
 	wars.clear()
+	if diplomacy != null:
+		diplomacy.touch_wars()
 	truces.clear()
 	relations.clear()
 	alliances.clear()
@@ -741,6 +743,7 @@ func load_from(path: String) -> Error:
 		w["attackers"] = w["attackers"].map(func(x): return int(x))
 		w["defenders"] = w["defenders"].map(func(x): return int(x))
 		w["start"] = int(w["start"])
+	diplomacy.touch_wars()
 	next_war_id = int(d["next_war_id"])
 	truces = {}
 	for k in d["truces"]:
