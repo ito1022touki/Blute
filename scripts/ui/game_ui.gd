@@ -1672,6 +1672,38 @@ func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 			starving += 1
 	if starving > 0:
 		v.add_child(_chip("supply", "소모를 겪는 부대 %d" % starving, "보급이 끊기거나 너무 많이 모인 곳의 부대는 매 턴 체력을 잃습니다.", UiTheme.BAD))
+	# the neighbours measured against us: who could come over the border
+	var mine_s := maxf(sim.military.strength(n), 0.1)
+	var rows := []
+	for o in sim.neighbor_nations(n.id):
+		var on := sim.nation(o)
+		if on != null and on.is_alive():
+			rows.append([on, sim.military.strength(on)])
+	rows.sort_custom(func(a, b): return float(a[1]) > float(b[1]))
+	if not rows.is_empty():
+		v.add_child(UiTheme.label("이웃과 견준 군사력", "Lead"))
+		for i in mini(rows.size(), 5):
+			var on: NationRegistry.Nation = rows[i][0]
+			var their := float(rows[i][1])
+			var foe := sim.diplomacy.at_war_with(n.id, on.id)
+			var friend := sim.diplomacy.allied(n.id, on.id)
+			var rel := sim.diplomacy.relation(n.id, on.id)
+			var hostile := foe or rel < -10.0
+			var col := UiTheme.GOOD if mine_s >= their else (UiTheme.BAD if hostile else Color("8a7a60"))
+			var note := "전쟁 중" if foe else ("동맹" if friend else "관계 %+d" % int(rel))
+			var arrow := "▲" if mine_s >= their else "▼"
+			var row := _hbox(6)
+			var ic := TextureRect.new()
+			ic.texture = UiIcons.arms(on.tag, on.color, 20)
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+			ic.custom_minimum_size = Vector2(22, 18)
+			row.add_child(ic)
+			var bar := _bar(100.0 * mine_s / (mine_s + their), "%s %s  %d 대 %d" % [arrow, on.name, int(round(mine_s)), int(round(their))], col.darkened(0.4))
+			bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bar.tooltip_text = "우리 군사력 %d, %s %d. %s.\n막대가 길수록 우리가 강합니다. 빨간 막대는 우리보다 강하고 우리를 적대하는 이웃입니다." % [
+				int(round(mine_s)), on.name, int(round(their)), note]
+			row.add_child(bar)
+			v.add_child(row)
 	# wars
 	var wars := sim.diplomacy.wars_of(n.id)
 	if not wars.is_empty():
