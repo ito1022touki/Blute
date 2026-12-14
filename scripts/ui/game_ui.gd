@@ -541,6 +541,25 @@ func refresh_pick() -> void:
 		var start := _btn("%s 시작" % Simulation.jo(n.name, "로"), "", func(): nation_chosen.emit(n.id), "PrimaryButton")
 		start.custom_minimum_size = Vector2(0, 44)
 		_pick_card.add_child(start)
+		# the other suggested starts stay one press away (Gojoseon is off screen
+		# while the camera sits on the Mediterranean)
+		var others := _hbox(6)
+		var cap_l := UiTheme.label("다른 추천", "Caption")
+		cap_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		others.add_child(cap_l)
+		for st in PICK_STARTS:
+			var sn := sim.nation_by_tag(String(st[0]))
+			if sn == null or not sn.is_alive() or sn.id == n.id:
+				continue
+			var ob := UiTheme.button("")
+			ob.icon = UiIcons.arms(sn.tag, sn.color, 24)
+			ob.custom_minimum_size = Vector2(40, 34)
+			ob.focus_mode = Control.FOCUS_NONE
+			ob.tooltip_text = "%s: %s" % [sn.name, String(st[1])]
+			var cp := sn.capital
+			ob.pressed.connect(func(): province_requested.emit(cp))
+			others.add_child(ob)
+		_pick_card.add_child(others)
 	_pick_card.add_child(HSeparator.new())
 	_pick_card.add_child(_btn("나라 없이 지켜보기", "", func(): nation_chosen.emit(0)))
 	_pick_card.add_child(_btn("처음 화면으로", "", func(): menu_requested.emit()))
