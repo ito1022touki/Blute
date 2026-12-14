@@ -117,7 +117,7 @@ func _ready() -> void:
 	ui.quickload_requested.connect(_quick_load.bind(true))
 	ui.save_requested.connect(_quick_save)
 	ui.menu_requested.connect(_to_menu)
-	ui.end_turn_requested.connect(_end_turn)
+	ui.end_turn_requested.connect(_end_turn_pressed)
 	ui.select_units_requested.connect(_select_units_at)
 	ui.next_unit_requested.connect(_select_next_unit)
 	ui.player_switch_requested.connect(_switch_player)
@@ -224,6 +224,28 @@ func _switch_player(nid: int) -> void:
 	unit_layer.selected_ids.clear()
 	_refresh_map()
 	ui.refresh()
+
+
+var _orders_warned_turn := -1
+
+
+## The player's own press of "next turn": with units still free to move, the
+## first press shows one of them (as a reminder), the second ends the turn.
+func _end_turn_pressed() -> void:
+	if not in_game or _busy or ui.has_dialog():
+		return
+	if sim.civ.on() and sim.player != 0 and _orders_warned_turn != sim.turn:
+		var free := 0
+		for u in sim.units:
+			if int(u["n"]) == sim.player and float(u.get("mv", 0.0)) > 0.0 and not bool(u.get("skip", false)) \
+					and (u["path"] as Array).is_empty() and String(u.get("st", "")) == "":
+				free += 1
+		if free > 0:
+			_orders_warned_turn = sim.turn
+			_select_next_unit()
+			ui.toast("명령을 기다리는 부대 %d. 한 번 더 누르면 턴을 넘깁니다 (F: 주둔)" % free)
+			return
+	_end_turn()
 
 
 func _end_turn() -> void:
@@ -481,7 +503,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		match key:
 			KEY_SPACE, KEY_ENTER:
-				_end_turn()
+				_end_turn_pressed()
 			KEY_ESCAPE:
 				unit_layer.selected_ids.clear()
 				unit_layer.queue_redraw()

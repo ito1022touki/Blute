@@ -2236,6 +2236,20 @@ func _civ_unit_card(u: Dictionary, me: NationRegistry.Nation) -> Control:
 				u.erase("skip")
 			refresh())
 		row.add_child(fb)
+		if civ.upgrade_type(u) >= 0:
+			var to_d: Dictionary = sim.rules.units[civ.upgrade_type(u)]
+			var why_u := civ.can_upgrade(u)
+			var ub := UiTheme.icon_button("barracks", "%s 개량 (금 %d)" % [Simulation.jo(String(to_d["name"]), "로"), int(civ.upgrade_cost(u))], 18)
+			ub.disabled = why_u != ""
+			_cost_tint(ub, why_u)
+			ub.focus_mode = Control.FOCUS_NONE
+			ub.tooltip_text = "무장을 바꿉니다. 등급, 경험, 익힌 기술은 그대로이고 이번 턴은 움직이지 못합니다.%s" % (("\n\n" + why_u) if why_u != "" else "")
+			ub.pressed.connect(func():
+				if civ.upgrade(u):
+					Sfx.play("recruit")
+					toast("%s 무장을 바꿨습니다" % Simulation.jo(String(to_d["name"]), "로"))
+				refresh())
+			box.add_child(ub)
 		var nb := UiTheme.icon_button("army", "다음 부대 (N)", 18, "GhostButton")
 		nb.focus_mode = Control.FOCUS_NONE
 		nb.tooltip_text = "아직 움직일 수 있는 다음 부대로 넘어갑니다."

@@ -31,6 +31,8 @@ const PERKS := {
 	"medic": {"name": "군의관", "desc": "턴마다 체력 10 더 회복", "icon": "herb"},
 }
 const ROUGH := ["hills", "mountains", "forest", "marsh"]
+## a unit can be re-armed as the next kind in its line, keeping rank and skills
+const UPGRADE := {"levy": "spearman", "spearman": "swordsman", "slinger": "archer", "chariot": "cavalry"}
 const FLANK_EACH := 2
 const FLANK_MAX := 8
 const HORSE := ["heavy_cav", "light_cav", "horse_archer", "chariot"]
@@ -125,6 +127,54 @@ func take_perk(u: Dictionary, id: String) -> bool:
 	if id == "pursuit" and float(u.get("mv", 0.0)) > 0.0:
 		u["mv"] = float(u["mv"]) + 1.0
 	mil().mark_dirty()
+	return true
+
+
+## The kind this unit can be re-armed as now, or -1.
+func upgrade_type(u: Dictionary) -> int:
+	var to := String(UPGRADE.get(String(def_of(u)["id"]), ""))
+	if to == "":
+		return -1
+	var n := sim.nation(int(u["n"]))
+	if n == null:
+		return -1
+	for t in sim.rules.units.size():
+		if String(sim.rules.units[t]["id"]) == to:
+			return t if mil().unit_available(n, t) == "" else -1
+	return -1
+
+
+func upgrade_cost(u: Dictionary) -> float:
+	var t := upgrade_type(u)
+	if t < 0:
+		return 0.0
+	return maxf(10.0, (float(sim.rules.units[t]["cost_gold"]) - float(def_of(u)["cost_gold"])) * 1.5)
+
+
+## Why this unit cannot be re-armed now ("" when it can).
+func can_upgrade(u: Dictionary) -> String:
+	if upgrade_type(u) < 0:
+		return "더 나은 병종이 없습니다"
+	var n := sim.nation(int(u["n"]))
+	if sim.controller[int(u["p"])] != n.id:
+		return "우리 땅에 있어야 무장을 바꿀 수 있습니다"
+	if float(u.get("mv", 0.0)) <= 0.0:
+		return "이번 턴에 이미 움직였습니다"
+	if n.gold < upgrade_cost(u):
+		return "금 %d가 필요합니다" % int(upgrade_cost(u))
+	return ""
+
+
+func upgrade(u: Dictionary) -> bool:
+	if can_upgrade(u) != "":
+		return false
+	var n := sim.nation(int(u["n"]))
+	n.gold -= upgrade_cost(u)
+	u["t"] = upgrade_type(u)
+	u["mv"] = 0.0
+	u["acted"] = true
+	mil().mark_dirty()
+	sim.units_changed.emit()
 	return true
 
 
@@ -1061,6 +1111,12 @@ func ai_act(n: NationRegistry.Nation) -> void:
 			land.append(u)
 	ai_units(n, land, "ai")
 	_ai_fleet(n)
+	# re-arm one unit at home when the treasury is comfortable
+	for u in land:
+		if float(u["hp"]) > 0.0 and float(u.get("mv", 0.0)) > 0.0 and upgrade_type(u) >= 0 \
+				and n.gold > upgrade_cost(u) * 3.0 + 40.0 and can_upgrade(u) == "":
+			upgrade(u)
+			break
 
 
 func _ai_fleet(n: NationRegistry.Nation) -> void:
