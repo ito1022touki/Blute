@@ -1407,7 +1407,7 @@ func _refresh_ruler(me: NationRegistry.Nation) -> void:
 	g.add_theme_constant_override("h_separation", 14)
 	g.add_theme_constant_override("v_separation", 2)
 	_ruler_box.add_child(g)
-	var cap: String = sim.place_name(me.capital) if me.capital > 0 else "없음"
+	var cap: String = sim.place_name(me.capital) if me.capital > 0 and not me.exiled else "망명 중"
 	# four facts, large enough to read at a glance; the rest is in the ledger
 	var rows := [
 		["city", "%s" % cap, UiTheme.IVORY, "수도 %s\n인구 %s, 지역 %d개" % [cap, UiText.pop(sim.total_pop(me.id)), me.province_count]],
