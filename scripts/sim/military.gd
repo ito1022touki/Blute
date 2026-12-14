@@ -216,7 +216,7 @@ func remove_units_of(nid: int) -> void:
 # ------------------------------------------------------------------ mercenaries
 ## Gold buys soldiers when the young men run out: no manpower, ready at once,
 ## but three times the price, double the upkeep, and the first to leave unpaid.
-const MERC_PRICE := 3.0
+const MERC_PRICE := 2.2
 const MERC_UPKEEP := 2.0
 
 func merc_cap(n: NationRegistry.Nation) -> int:

@@ -14,6 +14,8 @@ func _init() -> void:
 	sim.notified.connect(func(t, k): kinds[k] = int(kinds.get(k, 0)) + 1)
 	var start_alive := sim.alive_nations().size()
 	var war_turns := 0
+	var merc_turns := 0
+	var merc_peak := 0
 	var idle_gold := []
 	var amb_done := {}
 	var amb_set := {}
@@ -33,6 +35,9 @@ func _init() -> void:
 			if sim.diplomacy.is_at_war(n.id): at_war += 1
 			s += n.stability
 			if n.gold < 0: neg_gold += 1
+			var mc: int = sim.military.mercs_of(n.id)
+			merc_turns += mc
+			merc_peak = maxi(merc_peak, mc)
 			var e: Dictionary = sim.legacy.data.get(n.id, {})
 			for a in e.get("active", []):
 				amb_set[a["id"]] = int(amb_set.get(a["id"], 0)) + 0  # seen
@@ -54,6 +59,7 @@ func _init() -> void:
 	print("nation-turns at war %.0f%%, most nations at war at once %d" % [100.0 * war_turns / (70.0 * alive.size()), max_wars])
 	print("average stability by decade: ", stab.filter(func(x): return true).slice(0, 70, 10).map(func(x): return int(x)))
 	print("nation-turns in debt: %d" % neg_gold)
+	print("mercenary unit-turns %d, most at once in one realm %d" % [merc_turns, merc_peak])
 	print("news kinds: ", kinds)
 	print("ambitions done by kind: ", amb_done)
 	print("richest at the end (gold, name, provinces):")

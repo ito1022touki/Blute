@@ -498,8 +498,10 @@ func _process(_delta: float) -> void:
 
 
 ## Starts offered to someone who has never played: tag, what the game is like there.
-const PICK_STARTS := [["ROM", "공화정의 정치 싸움, 지중해 정복"], ["MAC", "그리스를 다시 하나로"],
-	["PTO", "나일의 부와 왕조 다툼"], ["GJS", "한과 흉노 사이에서 버티기"], ["AET", "땅 한 곳에서 연맹 만들기"]]
+const PICK_STARTS := [["ROM", "쉬움. 공화정의 정치 싸움, 지중해 정복"],
+	["MAC", "어려움. 로마와 이웃이 노리는 땅에서 그리스를 다시 하나로"],
+	["PTO", "보통. 나일의 부와 왕조 다툼"], ["GJS", "보통. 한과 흉노 사이에서 버티기"],
+	["AET", "아주 어려움. 땅 한 곳에서 연맹 만들기"]]
 
 
 func refresh_pick() -> void:

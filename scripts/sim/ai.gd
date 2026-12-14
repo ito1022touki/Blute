@@ -119,17 +119,40 @@ func _upkeep_of(u: Dictionary) -> float:
 	return float(sim.military.unit_def(u)["upkeep"]) * (sim.military.MERC_UPKEEP if u.get("merc", false) else 1.0)
 
 
+## The enemies we are fighting together field more than we and our allies do.
+func _outmatched(n: NationRegistry.Nation) -> bool:
+	var foes := 0.0
+	for e in sim.diplomacy.at_war_with_list(n.id):
+		var en := sim.nation(e)
+		if en != null and en.is_alive():
+			foes += sim.military.strength(en)
+	return foes > strength_with_allies(n.id)
+
+
 ## At war with a full chest and no young men left: buy swords.
 func _hire(n: NationRegistry.Nation, net: float) -> void:
-	if not sim.diplomacy.is_at_war(n.id) or (n.manpower >= 6.0 and n.gold < 400.0):
+	if not sim.diplomacy.is_at_war(n.id):
 		return
-	var cost := sim.military.merc_cost(n)
-	if cost <= 0.0 or n.gold < cost * 1.2 + 30.0 or sim.rng.randf() > 0.5:
+	# a deep chest pays for swords even when young men are still at hand
+	var deep := n.gold > 300.0 + n.province_count * 3.0
+	# or the war is going against us and there is coin to spare
+	var losing := _outmatched(n) and n.gold > sim.military.merc_cost(n) * 1.2 + 30.0
+	if n.manpower >= 6.0 and not deep and not losing:
 		return
-	var t := sim.military.merc_type(n)
-	if net - float(sim.rules.units[t]["upkeep"]) * sim.military.MERC_UPKEEP < 0.5:
-		return
-	sim.military.hire_merc(n)
+	for i in (3 if deep else 1):
+		var cost := sim.military.merc_cost(n)
+		# out of young men, any coin that covers the price goes to swords
+		var need := cost + 10.0 if n.manpower < 3.0 else cost * 1.2 + 30.0
+		if cost <= 0.0 or n.gold < need or (not deep and sim.rng.randf() > 0.6):
+			return
+		if sim.military.can_hire_merc(n) != "":
+			return
+		var t := sim.military.merc_type(n)
+		# gold enough for ten turns of their pay stands in for a thin income
+		if net - float(sim.rules.units[t]["upkeep"]) * sim.military.MERC_UPKEEP < 0.5 and n.gold < cost * 2.0:
+			return
+		sim.military.hire_merc(n)
+		net -= float(sim.rules.units[t]["upkeep"]) * sim.military.MERC_UPKEEP
 
 
 # ------------------------------------------------------------------ politics
@@ -222,6 +245,11 @@ func _war(n: NationRegistry.Nation) -> void:
 			continue
 		if o == sim.player and sim.turn < 2:
 			continue
+		# no pile-ons: a realm already fighting two wars is left to them,
+		# and one fighting a single war is a tempting but lesser target
+		var busy := sim.diplomacy.wars_of(o).size()
+		if busy >= 2:
+			continue
 		var theirs := strength_with_allies(o)
 		var ratio := mine / maxf(theirs, 0.1)
 		var rel := sim.diplomacy.relation(n.id, o)
@@ -235,6 +263,8 @@ func _war(n: NationRegistry.Nation) -> void:
 			score *= 0.4
 		elif rel < -30.0:
 			score *= 1.3
+		if busy == 1 and not wanted:
+			score *= 0.6
 		if ratio > (1.15 if wanted else 1.5) and score > best_score:
 			best_score = score
 			best = o
@@ -292,7 +322,7 @@ func _small_realm(n: NationRegistry.Nation) -> void:
 			if best != 0:
 				d.ask_protection(n.id, best)
 				return
-	if n.province_count <= 6 and sim.rng.randf() < 0.12:
+	if n.province_count <= 10 and sim.rng.randf() < 0.2:
 		for o in sim.neighbor_nations(n.id):
 			if o == sim.player or d.union_refusal(n.id, o, true) != "":
 				continue
@@ -454,6 +484,9 @@ func _recruit(n: NationRegistry.Nation) -> void:
 			if int(r["t"]) >= 0:
 				net -= float(sim.rules.units[int(r["t"])]["upkeep"]) * mult
 	if _rich(n):
+		target *= 1.3
+	# a hoard far past any need turns into soldiers: neighbours feel it
+	if n.gold > 500.0 + n.province_count * 3.0:
 		target *= 1.3
 	if have < target:
 		_hire(n, net)
