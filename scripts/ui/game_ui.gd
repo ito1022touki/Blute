@@ -494,9 +494,20 @@ func triumph(title: String, sub: String, good: bool) -> void:
 	u.add_theme_color_override("font_color", UiTheme.IVORY)
 	u.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(u)
-	_place(band, Control.PRESET_CENTER_TOP, -460, TOP_H + 80, 460, TOP_H + 200)
+	var half := 460.0
+	if _nation_panel != null and _nation_panel.visible:
+		# an open ledger sits under the middle of the screen: the band moves to the
+		# free map on its right and wraps its second line, so neither hides the other
+		var left := float(MENU_W + 6 + LEDGER_W + 24)
+		var right := _hud.size.x - 84.0
+		half = maxf(220.0, (right - left) * 0.5)
+		u.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		u.custom_minimum_size.x = half * 2.0 - 80.0
+		_place(band, Control.PRESET_TOP_LEFT, int(left), TOP_H + 80, int(left + half * 2.0), TOP_H + 200)
+	else:
+		_place(band, Control.PRESET_CENTER_TOP, -460, TOP_H + 80, 460, TOP_H + 200)
 	_hud.add_child(band)
-	band.pivot_offset = Vector2(460, 60)
+	band.pivot_offset = Vector2(half, 60)
 	band.modulate.a = 0.0
 	band.scale = Vector2(0.88, 0.88)
 	var tw := band.create_tween()
