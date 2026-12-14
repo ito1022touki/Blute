@@ -139,8 +139,34 @@ for p in provs:
     elif k in AREAS:
         t = AREAS[k]
         name = t.get(r, t.get("_", ""))
+    # overseas territories (Dutch Caribbean, Svalbard...) keep today's name
+    lon, lat = lonlat(p)
+    if name and k in ("NLD", "NOR", "DNK", "PRT", "ESP", "GBR") and (lon < -30.0 or lat > 72.0):
+        name = ""
     if name:
         out[str(p["id"])] = name
+
+# A big area would put the same name on many neighbouring provinces ("청주에
+# 농장 완공" six times over), so areas of four or more get a compass word from
+# where the province sits inside the area: 청주 북부, 촉군 남서부.
+groups = {}
+for pid, name in out.items():
+    groups.setdefault(name, []).append(int(pid))
+byid = {p["id"]: p for p in provs}
+for name, pids in groups.items():
+    if len(pids) < 4 or name.endswith("땅"):
+        continue
+    xs = sorted(byid[i]["center"][0] for i in pids)
+    ys = sorted(byid[i]["center"][1] for i in pids)
+    q = max(0, len(pids) // 10)      # a stray island does not stretch the area
+    x0, x1, y0, y1 = xs[q], xs[-1 - q], ys[q], ys[-1 - q]
+    for i in pids:
+        x, y = byid[i]["center"]
+        cx = 0 if x1 - x0 < 1 else max(0, min(2, int(3 * (x - x0) / (x1 - x0 + 1e-6))))
+        cy = 0 if y1 - y0 < 1 else max(0, min(2, int(3 * (y - y0) / (y1 - y0 + 1e-6))))
+        ns = ["북", "", "남"][cy] if y1 - y0 >= 1 else ""
+        ew = ["서", "", "동"][cx] if x1 - x0 >= 1 else ""
+        out[str(i)] = "%s %s부" % (name, (ns + ew) or "중")
 
 json.dump({"_comment": "Era names of the land for provinces with no town of the era. Made by tools/make_ancient_areas.py.",
            "areas": out}, open("data/map/ancient_areas.json", "w"), ensure_ascii=False, indent=0)
