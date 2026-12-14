@@ -60,6 +60,9 @@ func rebuild() -> void:
 			continue
 		taken.append_array(pts)
 		_labels.append(l)
+	set_meta("bucket", -9999)
+	if is_inside_tree():
+		_reslide(get_viewport().get_canvas_transform().get_scale().x)
 	queue_redraw()
 
 
@@ -68,6 +71,8 @@ func rebuild() -> void:
 func visible_glyphs(zoom: float) -> Array:
 	var out := []
 	for l in _labels:
+		if bool(l.get("hidden", false)):
+			continue
 		var px: float = _eff_size(l, zoom) * zoom
 		if px < MIN_SCREEN_PX or px > FADE_TO_PX - 20.0:
 			continue
@@ -90,16 +95,21 @@ func _glyph_points(l: Dictionary, size := -1.0) -> Array:
 	return out
 
 
-## Half the length of the drawn name. Hangul syllables are wide, square blocks:
-## a little air between them (about 0.15 em) reads as one word, a full letter's
-## gap reads as scattered syllables. So the step between letters stays between
-## 1.1 and 1.35 letter widths, whatever the size of the land.
+## Half the length of the drawn name. Hangul syllables are wide, square blocks
+## (the bold Myeongjo advances 0.95 em, its ink about 0.8 em): a sliver of air
+## between them reads as one word, more than a third of a letter reads as
+## scattered syllables. So the step stays between 1.0 and 1.12 em, whatever the
+## size of the land: a big realm gets bigger letters, not wider gaps.
+const STEP_MIN := 1.0
+const STEP_MAX := 1.12
+
+
 func _spread(l: Dictionary, size: float) -> float:
 	var n: int = l["text"].length()
 	if n <= 1:
 		return 0.0
 	var steps := float(n - 1) * 0.5
-	return clampf(float(l["spread"]), size * steps * 1.1, size * steps * 1.35)
+	return clampf(float(l["spread"]), size * steps * STEP_MIN, size * steps * STEP_MAX)
 
 
 func _main_piece(nid: int) -> Array:
@@ -217,8 +227,8 @@ func _layout(n: NationRegistry.Nation) -> Dictionary:
 	var mid := Vector2((umax + umin) * 0.5, 0.0)
 	var text := n.name
 	var chars := text.length()
-	# engraved, not shouted: smaller letters spaced wide along the long axis
-	var size := minf(half_len * 2.0 * 0.72 / maxf(chars * 1.35, 1.0), thick * 0.40) * 0.85
+	# engraved, not shouted: the name runs along most of the long axis, letters close
+	var size := minf(half_len * 2.0 * 0.62 / maxf(chars * STEP_MAX, 1.0), thick * 0.40) * 0.85
 	size = clampf(size, 5.0, 150.0)
 	var l := {"text": text, "origin": mean + axis * mid.x, "angle": angle, "vertical": vertical, "half_len": half_len, "important": _important.has(n.id),
 		"curve": curve, "size": size, "spread": minf(half_len * 0.75, size * maxf(chars - 1, 0) * 1.0)}
@@ -239,60 +249,89 @@ func _layout(n: NationRegistry.Nation) -> Dictionary:
 		l["spread"] *= 0.8
 		l["size"] = maxf(l["size"] * 0.88, 6.0)
 		l["curve"] *= 0.5
-	_slide_off_towns(l, n, piece, reach)
+	l["piece"] = piece
+	l["nid"] = n.id
+	l["reach"] = reach
+	l["origin0"] = l["origin"]
 	return l
 
 
-## The capital and great cities always show, so a name slides along (or a little
-## across) its axis until no letter sits on one of them, as long as every letter
-## stays over the nation's own land.
-func _slide_off_towns(l: Dictionary, n: NationRegistry.Nation, piece: Array, reach: float) -> void:
-	if sim == null or sim.cities == null:
+## Where the name sits at this zoom. Great cities and capitals always keep their
+## banner and name, and those are drawn at a fixed size on screen, so the room
+## they take on the map grows as the view zooms out. The name slides along or
+## across its land, and shrinks a little if it must, until no letter covers a
+## banner or a town name and every letter stays on the nation's own land.
+func _place(l: Dictionary, zoom: float) -> void:
+	if sim == null or sim.cities == null or not l.has("origin0"):
 		return
-	var towns := []
+	var nid := int(l["nid"])
+	var z := maxf(zoom, 0.0001)
+	var base_size := _eff_size(l, zoom, false)
+	var base: Vector2 = l["origin0"]
+	var reach_r := float(l["half_len"]) + base_size * 4.0
+	var boxes := []               ## map-space rects of banners and their town names
 	for c in sim.cities.list:
-		var cpid := int(c["pid"])
-		if sim.nations.owner_of[cpid] != n.id:
+		var p: Vector2 = c["pos"]
+		if absf(p.x - base.x) > reach_r or absf(p.y - base.y) > reach_r:
 			continue
-		if bool(c["great"]) or (bool(c["main"]) and n.capital == cpid):
-			towns.append(c["pos"])
-	if towns.is_empty():
-		return
-	var size: float = l["size"]
+		var cpid := int(c["pid"])
+		var owner := sim.nations.owner_of[cpid]
+		var cap := owner != 0 and sim.nation(owner) != null and sim.nation(owner).capital == cpid
+		if not (bool(c["great"]) or (bool(c["main"]) and cap)):
+			continue
+		var isz := 46.0 if bool(c["great"]) else 39.0
+		boxes.append(Rect2(p + Vector2(-isz * 0.45, -isz * 0.95) / z, Vector2(isz * 0.9, isz) / z))
+		var tw := 14.0 * 0.95 * String(c["name"]).length() + 8.0
+		boxes.append(Rect2(p + Vector2(-tw * 0.5, 4.0) / z, Vector2(tw, 18.0) / z))
 	var axis := Vector2(cos(l["angle"]), sin(l["angle"]))
 	var normal := Vector2(-axis.y, axis.x)
-	var base: Vector2 = l["origin"]
 	var best_cost := INF
-	var best_o := base
-	for along in [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4]:
-		for across in [0.0, 0.7, -0.7]:
-			l["origin"] = base + axis * (along * size) + normal * (across * size)
-			var cost := absf(along) * 0.05 + absf(across) * 0.08
-			var on_land := true
-			for g in _glyph_points(l):
-				var near := INF
-				for it in piece:
-					near = minf(near, (it[0] as Vector2).distance_squared_to(g[0]))
-				if near > reach * reach:
-					on_land = false
-					break
-				for tp in towns:
-					if (tp as Vector2).distance_to(g[0]) < size * 0.95:
-						cost += 1.0
-			if on_land and cost < best_cost:
-				best_cost = cost
-				best_o = l["origin"]
-		if best_cost < 0.2:
+	var best := [base, 1.0, 0]
+	var owner_of := sim.nations.owner_of
+	var floor_px := IMPORTANT_PX if bool(l.get("important", false)) else MIN_SCREEN_PX + 2.0
+	for scale in [1.0, 0.86, 0.74, 0.62]:
+		var size: float = base_size * float(scale)
+		if scale < 1.0 and size * z < floor_px:
 			break
-	l["origin"] = best_o
+		var r := size * 0.42
+		for along in [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.6, -2.6, 3.4, -3.4]:
+			for across in [0.0, 0.8, -0.8, 1.6, -1.6]:
+				var cost: float = absf(along) * 0.04 + absf(across) * 0.07 + (1.0 - float(scale)) * 1.0
+				if cost >= best_cost:
+					continue
+				l["origin"] = base + axis * (along * size) + normal * (across * size)
+				var hits := 0
+				for g in _glyph_points(l, size):
+					var q: Vector2 = g[0]
+					var pid := map_data.province_at(q)
+					if pid <= 0 or pid >= owner_of.size() or owner_of[pid] != nid:
+						cost += 1.2
+					for bx in boxes:
+						var cx := clampf(q.x, bx.position.x, bx.end.x)
+						var cy := clampf(q.y, bx.position.y, bx.end.y)
+						if q.distance_to(Vector2(cx, cy)) < r:
+							cost += 1.0
+							hits += 1
+					if cost >= best_cost:
+						break
+				if cost < best_cost:
+					best_cost = cost
+					best = [l["origin"], scale, hits]
+		if best_cost < 0.15:
+			break
+	l["origin"] = best[0]
+	l["scale"] = best[1]
+	# A name that cannot keep off the banners waits for a closer zoom, where the
+	# banners take less room; the player's own name is always shown.
+	l["hidden"] = int(best[2]) >= 2 and nid != focus
 
 
 ## Size on the map: important names are never drawn smaller than IMPORTANT_PX on screen.
-func _eff_size(l: Dictionary, zoom: float) -> float:
+func _eff_size(l: Dictionary, zoom: float, scaled := true) -> float:
 	var size: float = l["size"]
 	if bool(l.get("important", false)):
 		size = maxf(size, IMPORTANT_PX / maxf(zoom, 0.0001))
-	return size
+	return size * (float(l.get("scale", 1.0)) if scaled else 1.0)
 
 
 func _draw() -> void:
@@ -301,6 +340,8 @@ func _draw() -> void:
 	var zoom := get_viewport().get_canvas_transform().get_scale().x
 	var w := float(map_data.width)
 	for l in _labels:
+		if bool(l.get("hidden", false)):
+			continue
 		var size := _eff_size(l, zoom)
 		var px: float = size * zoom
 		if px < MIN_SCREEN_PX:
@@ -339,4 +380,19 @@ func _process(_d: float) -> void:
 	var z := get_viewport().get_canvas_transform().get_scale().x
 	if absf(z - float(get_meta("z", 0.0))) > 0.0005:
 		set_meta("z", z)
+		_reslide(z)
 		queue_redraw()
+
+
+## Banners keep their size on screen, so where each name sits is worked out
+## again whenever the zoom moves by more than about 12%.
+func _reslide(zoom: float) -> void:
+	var bucket := int(round(log(maxf(zoom, 0.0001)) / log(1.12)))
+	if bucket == int(get_meta("bucket", -9999)):
+		return
+	set_meta("bucket", bucket)
+	for l in _labels:
+		var px := _eff_size(l, zoom, false) * zoom
+		if px < MIN_SCREEN_PX or px > FADE_TO_PX:
+			continue
+		_place(l, zoom)
