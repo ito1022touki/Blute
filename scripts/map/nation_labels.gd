@@ -53,6 +53,18 @@ func rebuild() -> void:
 	queue_redraw()
 
 
+## Letters that are readable at this zoom, as [map point, radius in map px].
+## The city layer keeps its banners off them, so names stay legible.
+func visible_glyphs(zoom: float) -> Array:
+	var out := []
+	for l in _labels:
+		var px: float = l["size"] * zoom
+		if px < MIN_SCREEN_PX or px > FADE_TO_PX - 20.0:
+			continue
+		out.append_array(_glyph_points(l))
+	return out
+
+
 func _glyph_points(l: Dictionary) -> Array:
 	var n: int = l["text"].length()
 	var axis := Vector2(cos(l["angle"]), sin(l["angle"]))

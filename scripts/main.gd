@@ -53,7 +53,7 @@ func _ready() -> void:
 	unit_layer.setup(sim, map_data)
 	unit_layer.visible = false
 	labels.setup(sim, map_data)
-	city_layer.setup(sim)
+	city_layer.setup(sim, labels, map_data)
 	camera.setup(Vector2(map_data.width, map_data.height))
 	ui.bind(sim)
 	ui.mode_requested.connect(_set_mode)
