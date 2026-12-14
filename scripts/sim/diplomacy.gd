@@ -557,7 +557,7 @@ func protection_refusal(a: int, b: int) -> String:
 			wards += 1
 	if wards >= 2:
 		return "저쪽은 이미 작은 나라 둘을 지키고 있습니다"
-	if sim.military.strength(nb) < maxf(sim.military.strength(na) * 3.0, 10.0):
+	if sim.military.strength(nb) < maxf(sim.military.strength(na) * 2.0, 8.0):
 		return "저쪽이 우리를 지켜 줄 만큼 강하지 않습니다"
 	var r := relation(a, b)
 	if r < -10.0:

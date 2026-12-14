@@ -88,8 +88,14 @@ func _glyph_points(l: Dictionary, size := -1.0) -> Array:
 	var axis := Vector2(cos(l["angle"]), sin(l["angle"]))
 	var normal := Vector2(-axis.y, axis.x)
 	var out := []
+	# a space is half a step, so "왕국" stays with its name
+	var adv := [0.0]
+	for i in range(1, n):
+		var half: bool = l["text"][i] == " " or l["text"][i - 1] == " "
+		adv.append(float(adv[-1]) + (0.5 if half else 1.0))
+	var total: float = maxf(float(adv[-1]), 0.001)
 	for i in n:
-		var t := 0.0 if n == 1 else (float(i) / float(n - 1)) * 2.0 - 1.0
+		var t := 0.0 if n == 1 else (float(adv[i]) / total) * 2.0 - 1.0
 		var u: float = t * spread
 		out.append([l["origin"] + axis * u + normal * (l["curve"] * u * u), size * 0.6])
 	return out
@@ -108,7 +114,7 @@ func _spread(l: Dictionary, size: float) -> float:
 	var n: int = l["text"].length()
 	if n <= 1:
 		return 0.0
-	var steps := float(n - 1) * 0.5
+	var steps := float(n - 1) * 0.5 - 0.5 * float(l["text"].count(" "))
 	return clampf(float(l["spread"]), size * steps * STEP_MIN, size * steps * STEP_MAX)
 
 
