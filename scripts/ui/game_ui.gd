@@ -4213,7 +4213,18 @@ func dialog(title: String, body: String, options: Array, seed := -1.0, tint := U
 		mat.set_shader_parameter("sky", tint)
 		pic.material = mat
 		mount.add_child(pic)
-		var ink_tex := EventArt.tex(art_scene if art_scene != "" else "city", int(seed))
+		var scene_id := art_scene if art_scene != "" else "city"
+		var painted := EventArt.painting(scene_id)
+		var ink_tex: Texture2D = null if painted != null else EventArt.tex(scene_id, int(seed))
+		if painted != null:
+			pic.clip_contents = true
+			var pr := TextureRect.new()
+			pr.texture = painted
+			pr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			pr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			pr.set_anchors_preset(Control.PRESET_FULL_RECT)
+			pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pic.add_child(pr)
 		if ink_tex != null:
 			var art := TextureRect.new()
 			art.texture = ink_tex

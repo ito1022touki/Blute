@@ -30,6 +30,26 @@ const SCENE := {
 static var _cache := {}
 
 
+## A real painting for a scene, when one has been added: a file named after the
+## scene (drought.png, court.jpg ...) in assets/art/events. It replaces the ink
+## silhouette, cropped to the scroll's 520 x 210 frame. None ship yet.
+const PAINT_DIR := "res://assets/art/events/"
+static var _paint_cache := {}
+
+
+static func painting(scene: String) -> Texture2D:
+	if _paint_cache.has(scene):
+		return _paint_cache[scene]
+	var t: Texture2D = null
+	for ext in ["png", "jpg", "webp"]:
+		var path := "%s%s.%s" % [PAINT_DIR, scene, ext]
+		if ResourceLoader.exists(path):
+			t = load(path) as Texture2D
+			break
+	_paint_cache[scene] = t
+	return t
+
+
 static func scene_for(event_id: String) -> String:
 	return SCENE.get(event_id, "city")
 
