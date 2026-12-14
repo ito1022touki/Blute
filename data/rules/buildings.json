@@ -180,6 +180,179 @@
     "siege": 1
    },
    "desc": "국경을 지키는 요새(리메스). 지나가려는 적군은 멈춰야 하고, 주변 땅까지 보급이 닿습니다."
+  },
+  {
+   "id": "w_pharos",
+   "name": "파로스 등대",
+   "era": "ancient",
+   "cost_gold": 220,
+   "cost_prod": 140,
+   "turns": 4,
+   "requires_tech": "cartography",
+   "stats": {
+    "urban": 0.15
+   },
+   "wonder": true,
+   "national": {
+    "trade": 0.15
+   },
+   "fame": 60,
+   "desc": "항구 입구 섬에 세운 높은 등대. 밤에도 배가 들어옵니다.",
+   "coastal": true,
+   "ai_cultures": [
+    "mediterranean",
+    "middle_east"
+   ]
+  },
+  {
+   "id": "w_library",
+   "name": "대도서관",
+   "era": "ancient",
+   "cost_gold": 240,
+   "cost_prod": 120,
+   "turns": 4,
+   "requires_tech": "philosophy",
+   "stats": {
+    "urban": 0.1
+   },
+   "wonder": true,
+   "national": {
+    "research": 0.15
+   },
+   "fame": 60,
+   "desc": "세상의 모든 책을 모으려는 도서관. 학자들이 몰려듭니다.",
+   "ai_cultures": [
+    "mediterranean",
+    "middle_east"
+   ]
+  },
+  {
+   "id": "w_colosseum",
+   "name": "원형 경기장",
+   "era": "ancient",
+   "cost_gold": 280,
+   "cost_prod": 180,
+   "turns": 5,
+   "requires_tech": "concrete",
+   "stats": {
+    "urban": 0.15
+   },
+   "wonder": true,
+   "national": {
+    "stability": 5
+   },
+   "fame": 70,
+   "desc": "5만 명이 앉는 경기장. 빵과 구경거리로 백성을 달랩니다.",
+   "ai_cultures": [
+    "mediterranean"
+   ]
+  },
+  {
+   "id": "w_pantheon",
+   "name": "만신전",
+   "era": "ancient",
+   "cost_gold": 260,
+   "cost_prod": 160,
+   "turns": 5,
+   "requires_tech": "concrete",
+   "stats": {
+    "urban": 0.1
+   },
+   "wonder": true,
+   "national": {
+    "stability": 3,
+    "research": 0.05
+   },
+   "fame": 70,
+   "desc": "둥근 지붕 아래 모든 신을 모십니다.",
+   "ai_cultures": [
+    "mediterranean"
+   ]
+  },
+  {
+   "id": "w_great_wall",
+   "name": "장성",
+   "era": "ancient",
+   "cost_gold": 360,
+   "cost_prod": 260,
+   "turns": 6,
+   "requires_tech": "great_works",
+   "stats": {},
+   "wonder": true,
+   "national": {
+    "combat": 0.06,
+    "stability": 2
+   },
+   "fame": 90,
+   "desc": "산등성이를 따라 수천 리를 잇는 성벽. 초원의 기병을 막습니다.",
+   "ai_cultures": [
+    "east_asia"
+   ]
+  },
+  {
+   "id": "w_terracotta",
+   "name": "흙 병사의 무덤",
+   "era": "ancient",
+   "cost_gold": 300,
+   "cost_prod": 220,
+   "turns": 5,
+   "requires_tech": "professional_army",
+   "stats": {},
+   "wonder": true,
+   "national": {
+    "combat": 0.05,
+    "manpower": 0.15
+   },
+   "fame": 70,
+   "desc": "실물 크기 흙 병사 수천을 묻은 무덤. 통치자의 힘을 보여 줍니다.",
+   "ai_cultures": [
+    "east_asia"
+   ]
+  },
+  {
+   "id": "w_stupa",
+   "name": "큰 탑",
+   "era": "ancient",
+   "cost_gold": 240,
+   "cost_prod": 140,
+   "turns": 4,
+   "requires_tech": "theology",
+   "stats": {
+    "urban": 0.1
+   },
+   "wonder": true,
+   "national": {
+    "stability": 4,
+    "growth": 0.15
+   },
+   "fame": 60,
+   "desc": "사리를 모신 돌탑과 네 개의 문. 순례자가 끊이지 않습니다.",
+   "ai_cultures": [
+    "south_asia",
+    "east_asia"
+   ]
+  },
+  {
+   "id": "w_royal_road",
+   "name": "왕의 길",
+   "era": "ancient",
+   "cost_gold": 300,
+   "cost_prod": 200,
+   "turns": 5,
+   "requires_tech": "coinage_reform",
+   "stats": {},
+   "wonder": true,
+   "national": {
+    "tax": 0.1,
+    "upkeep": -0.1
+   },
+   "fame": 70,
+   "desc": "나라 끝에서 끝까지 역참을 둔 큰길. 명령과 세금이 빨리 오갑니다.",
+   "ai_cultures": [
+    "middle_east",
+    "south_asia",
+    "steppe"
+   ]
   }
  ]
 }

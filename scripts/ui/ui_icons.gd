@@ -145,6 +145,46 @@ const SVG := {
 	"barracks": """<path d="M6 56 v-28 l26 -18 l26 18 v28 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
 <path d="M22 56 v-16 q10 -8 20 0 v16" fill="{d}" opacity=".6"/>
 <path d="M32 10 v-8 h12 l-3 4 l3 4 h-12" fill="{h}" stroke="{d}" stroke-width="2.5" stroke-linejoin="round"/>""",
+	"w_pharos": """<path d="M24 58 l4 -40 h8 l4 40 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<rect x="25" y="10" width="14" height="8" fill="{h}" stroke="{d}" stroke-width="2.5"/>
+<path d="M32 4 v6 M18 12 l7 3 M46 12 l-7 3" stroke="{d}" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M27 30 h10 M26 42 h12" stroke="{d}" stroke-width="2" opacity=".6"/>
+<path d="M6 60 q8 -5 16 0 q10 5 20 0 q8 -5 16 0" fill="none" stroke="{d}" stroke-width="3" stroke-linecap="round"/>""",
+	"w_library": """<path d="M6 22 l26 -14 l26 14 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<rect x="8" y="22" width="48" height="34" fill="{c}" stroke="{d}" stroke-width="3"/>
+<path d="M14 28 v22 M22 28 v22 M42 28 v22 M50 28 v22" stroke="{d}" stroke-width="2.5"/>
+<rect x="27" y="30" width="10" height="20" fill="{h}" stroke="{d}" stroke-width="2"/>
+<path d="M29 35 h6 M29 40 h6 M29 45 h6" stroke="{d}" stroke-width="1.5"/>""",
+	"w_colosseum": """<ellipse cx="32" cy="34" rx="27" ry="20" fill="{c}" stroke="{d}" stroke-width="3"/>
+<ellipse cx="32" cy="34" rx="14" ry="8" fill="{d}" opacity=".55"/>
+<path d="M8 40 q24 16 48 0" fill="none" stroke="{d}" stroke-width="2"/>
+<path d="M12 44 v-8 M20 48 v-8 M28 50 v-8 M36 50 v-8 M44 48 v-8 M52 44 v-8" stroke="{d}" stroke-width="2.5"/>""",
+	"w_pantheon": """<path d="M10 36 a22 22 0 0 1 44 0 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="32" cy="16" r="3" fill="{d}"/>
+<rect x="6" y="36" width="52" height="5" fill="{c}" stroke="{d}" stroke-width="2.5"/>
+<path d="M12 43 v14 M22 43 v14 M32 43 v14 M42 43 v14 M52 43 v14" stroke="{d}" stroke-width="5"/>
+<path d="M12 43 v14 M22 43 v14 M32 43 v14 M42 43 v14 M52 43 v14" stroke="{c}" stroke-width="2"/>""",
+	"w_great_wall": """<path d="M2 50 l14 -14 l14 8 l14 -18 l18 10 v10 l-18 -10 l-14 18 l-14 -8 l-14 14 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<rect x="11" y="28" width="10" height="12" fill="{c}" stroke="{d}" stroke-width="2.5"/>
+<rect x="39" y="18" width="10" height="12" fill="{c}" stroke="{d}" stroke-width="2.5"/>
+<path d="M11 28 v-3 h3 v3 M18 28 v-3 h3 v3 M39 18 v-3 h3 v3 M46 18 v-3 h3 v3" fill="none" stroke="{d}" stroke-width="2"/>""",
+	"w_terracotta": """<circle cx="32" cy="13" r="7" fill="{c}" stroke="{d}" stroke-width="3"/>
+<path d="M25 8 q7 -6 14 0" fill="{d}"/>
+<path d="M20 58 v-30 q0 -6 12 -6 q12 0 12 6 v30 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M20 34 h24 M20 40 h24 M20 46 h24" stroke="{d}" stroke-width="2" opacity=".7"/>
+<path d="M50 20 v38" stroke="{d}" stroke-width="3.5" stroke-linecap="round"/>
+<path d="M47 22 l3 -10 l3 10 z" fill="{d}"/>""",
+	"w_stupa": """<path d="M10 50 a22 22 0 0 1 44 0 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<rect x="27" y="20" width="10" height="7" fill="{c}" stroke="{d}" stroke-width="2.5"/>
+<path d="M32 20 v-12 M26 12 h12 M28 16 h8" stroke="{d}" stroke-width="2.5" stroke-linecap="round"/>
+<rect x="4" y="50" width="56" height="6" fill="{c}" stroke="{d}" stroke-width="2.5"/>
+<path d="M8 50 v-10 h6 v10 M50 50 v-10 h6 v10" fill="none" stroke="{d}" stroke-width="2.5"/>""",
+	"w_royal_road": """<path d="M24 60 l6 -52 h4 l6 52 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M32 14 v6 M32 28 v8 M32 44 v10" stroke="{d}" stroke-width="2.5" stroke-dasharray="1 0"/>
+<rect x="6" y="20" width="12" height="10" fill="{h}" stroke="{d}" stroke-width="2.5"/>
+<path d="M6 20 l6 -6 l6 6" fill="{c}" stroke="{d}" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="50" cy="26" r="6" fill="{c}" stroke="{d}" stroke-width="2.5"/>
+<path d="M44 40 h12 M50 32 v8" stroke="{d}" stroke-width="2.5" stroke-linecap="round"/>""",
 	"walls": """<path d="M4 56 v-30 h8 v-6 h8 v6 h6 v-6 h8 v6 h6 v-6 h8 v6 h6 v-6 h6 v36 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
 <path d="M24 56 v-12 q8 -8 16 0 v12" fill="{d}" opacity=".65"/>
 <path d="M4 36 h56 M4 46 h20 M40 46 h20" stroke="{d}" stroke-width="1.5" opacity=".5"/>""",

@@ -295,6 +295,273 @@
    "icon": "wagon"
   },
   {
+   "id": "concrete",
+   "name": "로마 콘크리트",
+   "era": "ancient",
+   "cost": 340,
+   "requires": [
+    "engineering"
+   ],
+   "cat": "works",
+   "icon": "aqueduct",
+   "stats": {
+    "urban": 0.1,
+    "production": 0.05
+   },
+   "desc": "화산재를 섞은 돌가루로 큰 둥근 지붕과 부두를 짓습니다. 도시가 더 커집니다."
+  },
+  {
+   "id": "crossbow",
+   "name": "쇠뇌",
+   "era": "ancient",
+   "cost": 320,
+   "requires": [
+    "iron",
+    "mathematics"
+   ],
+   "cat": "military",
+   "icon": "bow",
+   "stats": {
+    "combat": 0.08
+   },
+   "desc": "방아쇠로 쏘는 활. 훈련이 짧아도 쓸 수 있습니다."
+  },
+  {
+   "id": "paper",
+   "name": "종이",
+   "era": "ancient",
+   "cost": 360,
+   "requires": [
+    "writing",
+    "agriculture"
+   ],
+   "cat": "science",
+   "icon": "scroll",
+   "stats": {
+    "research": 0.12
+   },
+   "desc": "나무껍질과 헝겊으로 값싼 종이를 만듭니다. 글이 널리 퍼집니다."
+  },
+  {
+   "id": "coinage_reform",
+   "name": "화폐 개혁",
+   "era": "ancient",
+   "cost": 340,
+   "requires": [
+    "bureaucracy"
+   ],
+   "cat": "economy",
+   "icon": "gold",
+   "stats": {
+    "tax": 0.08,
+    "trade": 0.1
+   },
+   "desc": "무게와 순도를 하나로 맞춘 돈. 먼 곳까지 장사가 늘어납니다."
+  },
+  {
+   "id": "cartography",
+   "name": "지도 제작",
+   "era": "ancient",
+   "cost": 330,
+   "requires": [
+    "astronomy",
+    "sailing"
+   ],
+   "cat": "economy",
+   "icon": "compass",
+   "stats": {
+    "trade": 0.12
+   },
+   "desc": "해안선과 길을 그린 지도. 배와 상인이 더 멀리 갑니다."
+  },
+  {
+   "id": "hydraulics",
+   "name": "물레방아와 관개",
+   "era": "ancient",
+   "cost": 360,
+   "requires": [
+    "engineering",
+    "agriculture"
+   ],
+   "cat": "works",
+   "icon": "farm",
+   "stats": {
+    "food": 0.1,
+    "production": 0.05
+   },
+   "desc": "물의 힘으로 방아를 돌리고 마른 땅에 물을 댑니다."
+  },
+  {
+   "id": "professional_army",
+   "name": "직업 군대",
+   "era": "ancient",
+   "cost": 420,
+   "requires": [
+    "logistics",
+    "political_theory"
+   ],
+   "cat": "military",
+   "icon": "helmet",
+   "stats": {
+    "combat": 0.1,
+    "manpower": 0.15,
+    "stability": -1
+   },
+   "desc": "땅 없는 사람을 군인으로 받아 평생 싸우게 합니다. 군대가 강하지만 장군에게 충성합니다."
+  },
+  {
+   "id": "stirrup",
+   "name": "등자",
+   "era": "ancient",
+   "cost": 440,
+   "requires": [
+    "horseback",
+    "iron"
+   ],
+   "cat": "military",
+   "icon": "horse",
+   "stats": {
+    "combat": 0.06
+   },
+   "desc": "발을 걸 고리. 말 위에서 창을 꽂고 버틸 수 있습니다."
+  },
+  {
+   "id": "codified_law",
+   "name": "법전 편찬",
+   "era": "ancient",
+   "cost": 460,
+   "requires": [
+    "bureaucracy",
+    "political_theory"
+   ],
+   "cat": "civic",
+   "icon": "scales",
+   "stats": {
+    "stability": 4,
+    "tax": 0.04
+   },
+   "desc": "흩어진 판례를 모아 한 권의 법전으로 만듭니다."
+  },
+  {
+   "id": "imperial_cult",
+   "name": "황제 숭배",
+   "era": "ancient",
+   "cost": 480,
+   "requires": [
+    "theology",
+    "bureaucracy"
+   ],
+   "cat": "civic",
+   "icon": "crown",
+   "stats": {
+    "stability": 5
+   },
+   "desc": "통치자를 신처럼 모셔 먼 땅의 백성까지 한 뜻으로 묶습니다."
+  },
+  {
+   "id": "historiography",
+   "name": "역사 서술",
+   "era": "ancient",
+   "cost": 420,
+   "requires": [
+    "paper",
+    "philosophy"
+   ],
+   "cat": "science",
+   "icon": "chronicle",
+   "stats": {
+    "research": 0.06,
+    "stability": 1
+   },
+   "desc": "나라의 일을 해마다 적어 남깁니다. 이름이 오래 기억됩니다."
+  },
+  {
+   "id": "great_works",
+   "name": "거대 건축",
+   "era": "ancient",
+   "cost": 560,
+   "requires": [
+    "concrete",
+    "hydraulics"
+   ],
+   "cat": "works",
+   "icon": "walls",
+   "stats": {
+    "production": 0.12
+   },
+   "desc": "수만 명을 부려 성벽과 운하와 신전을 한 세대 안에 세웁니다."
+  },
+  {
+   "id": "medicine_schools",
+   "name": "의학 학파",
+   "era": "ancient",
+   "cost": 520,
+   "requires": [
+    "medicine",
+    "paper"
+   ],
+   "cat": "science",
+   "icon": "herb",
+   "stats": {
+    "growth": 0.3,
+    "stability": 1
+   },
+   "desc": "해부와 약초를 가르치는 학교. 역병에도 사람이 덜 죽습니다."
+  },
+  {
+   "id": "silk_roads",
+   "name": "비단길",
+   "era": "ancient",
+   "cost": 600,
+   "requires": [
+    "cartography",
+    "coinage_reform"
+   ],
+   "cat": "economy",
+   "icon": "trade",
+   "stats": {
+    "trade": 0.15,
+    "research": 0.05
+   },
+   "desc": "사막과 초원을 건너는 긴 상로를 지킵니다. 먼 나라의 물건과 생각이 흘러듭니다."
+  },
+  {
+   "id": "monasticism",
+   "name": "수도원",
+   "era": "ancient",
+   "cost": 640,
+   "requires": [
+    "imperial_cult",
+    "historiography"
+   ],
+   "cat": "civic",
+   "icon": "temple",
+   "stats": {
+    "stability": 3,
+    "research": 0.06
+   },
+   "desc": "세상을 떠난 이들이 모여 기도하고 책을 베낍니다. 어지러운 때에도 배움이 남습니다."
+  },
+  {
+   "id": "late_antiquity",
+   "name": "제국의 기술",
+   "era": "ancient",
+   "cost": 900,
+   "requires": [
+    "great_works",
+    "professional_army",
+    "codified_law"
+   ],
+   "cat": "military",
+   "icon": "laurel",
+   "stats": {
+    "combat": 0.08,
+    "tax": 0.05,
+    "stability": 2
+   },
+   "desc": "천 년의 경험을 모은 군사, 행정, 건축. 고대 세계의 꼭대기입니다."
+  },
+  {
    "id": "industry",
    "name": "산업화",
    "era": "modern",

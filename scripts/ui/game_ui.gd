@@ -1379,9 +1379,28 @@ func _fill_province() -> void:
 		var tiles := HFlowContainer.new()
 		tiles.add_theme_constant_override("h_separation", 6)
 		tiles.add_theme_constant_override("v_separation", 6)
+		var wtiles := HFlowContainer.new()
+		wtiles.add_theme_constant_override("h_separation", 6)
+		wtiles.add_theme_constant_override("v_separation", 6)
 		for b in sim.rules.buildings:
 			var bid: String = b["id"]
 			var why := sim.economy.can_build(me, pid, bid)
+			if b.get("wonder", false):
+				if why == "수도나 위대한 도시에만 세울 수 있습니다" or why.ends_with("연구가 필요합니다") or why == "이 시대의 건물이 아닙니다":
+					continue
+				var wt := UiTheme.tile(bid, "%s\n금%d 생%d" % [b["name"], int(b["cost_gold"]), int(b["cost_prod"])])
+				wt.disabled = why != ""
+				_cost_tint(wt, why)
+				wt.tooltip_text = "%s (불가사의), %d턴\n%s\n\n%s\n나라 전체: %s\n명성 +%d\n\n세상에 하나뿐입니다. 다른 나라가 먼저 세우면 공사비 절반만 돌려받습니다.%s" % [
+					b["name"], int(b.get("turns", 1)), b.get("desc", ""), UiText.cost(b["cost_gold"], b["cost_prod"]),
+					UiText.stats(b.get("national", {}), sim), int(b.get("fame", 0)), ("\n\n" + why) if why != "" else ""]
+				wt.pressed.connect(func():
+					if sim.economy.build(me, pid, bid):
+						Sfx.play("fame")
+						toast("%s 공사를 시작했습니다. 온 세상이 지켜봅니다" % b["name"])
+						refresh())
+				wtiles.add_child(wt)
+				continue
 			if why in ["이미 있습니다", "이 시대의 건물이 아닙니다", "해안에만 지을 수 있습니다"]:
 				continue
 			if why.ends_with("연구가 필요합니다"):
@@ -1396,6 +1415,13 @@ func _fill_province() -> void:
 					toast("%s 공사를 시작했습니다" % b["name"])
 					refresh())
 			tiles.add_child(t)
+		if wtiles.get_child_count() > 0:
+			if _fold(_prov_box, "laurel", "불가사의", wtiles.get_child_count()):
+				_prov_box.add_child(wtiles)
+			else:
+				wtiles.queue_free()
+		else:
+			wtiles.queue_free()
 		if tiles.get_child_count() > 0:
 			if _fold(_prov_box, "production", "짓기", tiles.get_child_count()):
 				_prov_box.add_child(tiles)
@@ -1975,8 +2001,8 @@ func _tab_goals(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 		bar.custom_minimum_size = Vector2(220, 18)
 		grid.add_child(bar)
 		var tip := {"land": "지역 수(늘어날수록 덜 오름)와 처음보다 넓힌 땅", "people": "백성 수(늘어날수록 덜 오름)",
-			"cities": "큰 도시 하나에 10", "works": "지은 건물 하나에 1", "order": "안정의 4분의 1",
-			"glory": "전투 승리 3, 전쟁 승리 20", "ambition": "이룬 야망의 보상"}
+			"cities": "큰 도시 하나에 10", "works": "지은 건물 하나에 1, 불가사의는 60에서 90", "order": "안정의 4분의 1",
+			"glory": "전투 승리 3, 전쟁 승리 20", "learning": "아는 기술 하나에 3", "ambition": "이룬 야망의 보상"}
 		bar.tooltip_text = tip[p[0]]
 		grid.add_child(Control.new())
 	v.add_child(HSeparator.new())
@@ -2040,6 +2066,61 @@ func _tab_goals(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 			shown_me = true
 		line.add_child(nl)
 		line.add_child(UiTheme.label(UiText.num(float(r[i][1])), "Caption"))
+	_wonder_board(v, n)
+
+
+## Eight wonders, one of each in the world: who holds it, who is racing for it, what it needs.
+func _wonder_board(v: VBoxContainer, n: NationRegistry.Nation) -> void:
+	v.add_child(HSeparator.new())
+	v.add_child(UiTheme.label("세상의 불가사의", "Lead"))
+	var building := {}
+	for q in range(1, sim.build_item.size()):
+		var it := sim.build_item[q]
+		if it >= 0 and sim.rules.buildings[it].get("wonder", false):
+			var bid: String = sim.rules.buildings[it]["id"]
+			if not building.has(bid):
+				building[bid] = []
+			(building[bid] as Array).append([sim.build_by[q], sim.build_left[q]])
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 4)
+	v.add_child(grid)
+	for b in sim.rules.buildings:
+		if not b.get("wonder", false):
+			continue
+		var bid: String = b["id"]
+		var row := _hbox(6)
+		row.custom_minimum_size = Vector2(250, 0)
+		row.mouse_filter = Control.MOUSE_FILTER_STOP
+		var col := UiTheme.IVORY_DIM
+		var state := ""
+		if sim.wonder_at.has(bid):
+			var o := sim.nation(sim.nations.owner_of[int(sim.wonder_at[bid])])
+			state = (o.name if o != null else "주인 없음")
+			col = UiTheme.GOOD if o == n else UiTheme.IVORY_DIM
+		elif building.has(bid):
+			var who := []
+			for w in building[bid]:
+				var o2 := sim.nation(int(w[0]))
+				if o2 != null:
+					who.append("%s %d턴" % [o2.name, int(w[1])])
+			state = "짓는 중: " + ", ".join(who)
+			col = UiTheme.cat("laurel")
+		else:
+			var t := sim.rules.tech(String(b.get("requires_tech", "")))
+			state = "아무도 없음" + (("  (%s 필요)" % t.get("name", "")) if not t.is_empty() and not n.techs.has(b["requires_tech"]) else "")
+		row.add_child(UiTheme.icon_rect(bid, 26))
+		var tv := _vbox(0)
+		var nm := UiTheme.label(String(b["name"]), "")
+		nm.add_theme_font_size_override("font_size", 15)
+		tv.add_child(nm)
+		var st := UiTheme.label(state, "Caption")
+		st.add_theme_color_override("font_color", col)
+		tv.add_child(st)
+		row.add_child(tv)
+		row.tooltip_text = "%s\n%s\n나라 전체: %s\n명성 +%d" % [b["name"], b.get("desc", ""), UiText.stats(b.get("national", {}), sim), int(b.get("fame", 0))]
+		grid.add_child(row)
 
 
 ## The end of the age (or of our nation): a scroll with how the reign went.

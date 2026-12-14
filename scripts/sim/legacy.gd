@@ -29,7 +29,7 @@ const AMBITIONS := {
 ## How the score is split, in the order the goals tab shows it.
 const PARTS := [["land", "땅", "land"], ["people", "백성", "population"], ["cities", "큰 도시", "city"],
 	["works", "건물", "production"], ["order", "안정", "stability"], ["glory", "무훈", "war"],
-	["ambition", "이룬 야망", "laurel"]]
+	["learning", "학문", "research"], ["ambition", "이룬 야망", "laurel"]]
 
 var sim: Simulation
 var data := {}                 ## nation id -> {bank, wins, wars_won, done, active, peace, start_prov}
@@ -72,7 +72,7 @@ func breakdown(nid: int) -> Dictionary:
 	var n := sim.nation(nid)
 	var e := _entry(nid)
 	if n == null or not n.is_alive():
-		return {"land": 0.0, "people": 0.0, "cities": 0.0, "works": 0.0, "order": 0.0,
+		return {"land": 0.0, "people": 0.0, "cities": 0.0, "works": 0.0, "order": 0.0, "learning": 0.0,
 			"glory": float(e["wins"]) * 3.0 + float(e["wars_won"]) * 20.0, "ambition": float(e["bank"])}
 	var great := 0
 	var works := 0
@@ -88,11 +88,19 @@ func breakdown(nid: int) -> Dictionary:
 		"land": sqrt(float(n.province_count)) * 12.0 + grown * 3.0,
 		"people": sqrt(sim.total_pop(nid)) * 1.0,
 		"cities": float(great) * 10.0,
-		"works": float(works) * 1.0,
+		"works": float(works) * 1.0 + _wonder_fame(nid),
 		"order": n.stability / 4.0,
+		"learning": float(n.techs.size()) * 3.0,
 		"glory": float(e["wins"]) * 3.0 + float(e["wars_won"]) * 20.0,
 		"ambition": float(e["bank"]),
 	}
+
+
+func _wonder_fame(nid: int) -> float:
+	var f := 0.0
+	for w in sim.wonders_of(nid):
+		f += float(sim.rules.building(w[0]).get("fame", 0)) - 1.0
+	return f
 
 
 static func _bits(mask: int) -> int:

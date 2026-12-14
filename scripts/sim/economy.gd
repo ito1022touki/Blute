@@ -347,6 +347,16 @@ func can_build(n: NationRegistry.Nation, pid: int, bid: String) -> String:
 		return "이 시대의 건물이 아닙니다"
 	if sim.has_building(pid, bid):
 		return "이미 있습니다"
+	if b.get("wonder", false):
+		if sim.wonder_at.has(bid):
+			var o := sim.nation(sim.nations.owner_of[int(sim.wonder_at[bid])])
+			return "이미 %s 세웠습니다" % Simulation.jo(o.name if o != null else "다른 나라", "가")
+		if pid != n.capital and not bool(sim.cities.main_city(pid).get("great", false)):
+			return "수도나 위대한 도시에만 세울 수 있습니다"
+		var idx: int = sim.rules.building_index[bid]
+		for q in range(1, sim.build_item.size()):
+			if sim.build_item[q] == idx and sim.build_by[q] == n.id:
+				return "이미 짓고 있습니다"
 	if sim.build_item[pid] != -1:
 		return "다른 공사 중입니다"
 	if b.has("requires_tech") and not n.techs.has(b["requires_tech"]):
@@ -367,6 +377,10 @@ func build(n: NationRegistry.Nation, pid: int, bid: String) -> bool:
 	sim.build_item[pid] = sim.rules.building_index[bid]
 	sim.build_left[pid] = int(b.get("turns", 1))
 	sim.build_by[pid] = n.id
+	if b.get("wonder", false):
+		# a race the whole world hears about
+		sim.notify("%s %s 짓기 시작했습니다 (%d턴)" % [Simulation.jo(n.name, "가"), Simulation.jo(b["name"], "를"), int(b.get("turns", 1))],
+			"world", [n.id], pid, "wonder_start")
 	return true
 
 
@@ -435,9 +449,38 @@ func _construction() -> void:
 			sim.core[pid] = by
 			sim.notify("%s %s 땅을 개척했습니다." % [Simulation.jo(sim.nation(by).name, "가"), sim.map.get_province(pid)["name"]], "build", [by])
 			sim.map_changed.emit()
+		elif sim.rules.buildings[item].get("wonder", false):
+			_finish_wonder(pid, item, by)
 		else:
 			sim.buildings[pid] |= 1 << item
 			sim.notify("%s에 %s 완공" % [sim.map.get_province(pid)["name"], sim.rules.buildings[item]["name"]], "build", [by])
+
+
+func _finish_wonder(pid: int, item: int, by: int) -> void:
+	var b: Dictionary = sim.rules.buildings[item]
+	var n := sim.nation(by)
+	if n == null:
+		return
+	if sim.wonder_at.has(b["id"]):
+		# someone finished first this very turn: half the gold comes back
+		n.gold += float(b["cost_gold"]) * 0.5
+		sim.notify("%s 다른 나라가 먼저 세웠습니다. 공사비 절반(금 %d)을 돌려받았습니다" % [Simulation.jo(b["name"], "는"), int(float(b["cost_gold"]) * 0.5)], "build", [by], pid, "wonder_lost")
+		return
+	sim.buildings[pid] |= 1 << item
+	sim.wonder_at[b["id"]] = pid
+	sim.invalidate_stats(n)
+	sim.notify("%s %s %s 완성했습니다. 명성 +%d" % [Simulation.jo(n.name, "가"), sim.cities.town_name(pid) + "에", Simulation.jo(b["name"], "를"), int(b.get("fame", 0))],
+		"world", [by], pid, "wonder")
+	n.history.append({"turn": sim.turn, "year": sim.years_label(), "text": "%s 완성" % b["name"]})
+	# everyone else racing for it loses the race
+	for q in range(1, sim.build_item.size()):
+		if sim.build_item[q] == item and q != pid:
+			var o := sim.nation(sim.build_by[q])
+			sim.build_item[q] = -1
+			if o != null:
+				o.gold += float(b["cost_gold"]) * 0.5
+				sim.notify("%s %s 먼저 세워 우리 공사가 멈췄습니다. 공사비 절반(금 %d)을 돌려받았습니다" % [Simulation.jo(n.name, "가"), Simulation.jo(b["name"], "를"), int(float(b["cost_gold"]) * 0.5)],
+					"build", [o.id], q, "wonder_lost")
 
 
 func _growth() -> void:

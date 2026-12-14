@@ -48,6 +48,7 @@ var urban := PackedFloat32Array()      ## thousands living in the province's tow
 var fertility := PackedFloat32Array()  ## food per farming thousand, see Economy.fertility
 var controller := PackedInt32Array()   ## who holds it now (differs from owner when occupied)
 var buildings := PackedInt32Array()    ## bit mask, bit = Rules.buildings index
+var wonder_at := {}                     ## wonder id -> province where it stands (derived from buildings)
 var build_item := PackedInt32Array()   ## building index under construction, -1 none, -2 settling
 var build_left := PackedInt32Array()
 var build_by := PackedInt32Array()     ## who is building / settling
@@ -210,6 +211,7 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 	else:
 		military.spawn_starting_divisions()
 	rulers.init_all()
+	rebuild_wonders()
 	legacy.reset()
 	map_changed.emit()
 	units_changed.emit()
@@ -316,6 +318,10 @@ func _build_stats(n: NationRegistry.Nation) -> Dictionary:
 	_add_stats(out, rules.ideologies.get(n.gov, {}).get("stats", {}))
 	for m in n.modifiers:
 		_add_stats(out, m.get("stats", {}))
+	# a wonder serves whoever holds its city
+	for bid in wonder_at:
+		if nations.owner_of[int(wonder_at[bid])] == n.id:
+			_add_stats(out, rules.building(bid).get("national", {}))
 	out["_"] = true
 	return out
 
@@ -323,6 +329,26 @@ func _build_stats(n: NationRegistry.Nation) -> Dictionary:
 func _add_stats(out: Dictionary, s: Dictionary) -> void:
 	for k in s:
 		out[k] = float(out.get(k, 0.0)) + float(s[k])
+
+
+func rebuild_wonders() -> void:
+	wonder_at.clear()
+	for i in rules.buildings.size():
+		if not rules.buildings[i].get("wonder", false):
+			continue
+		for pid in range(1, buildings.size()):
+			if (buildings[pid] >> i) & 1 == 1:
+				wonder_at[rules.buildings[i]["id"]] = pid
+				break
+
+
+## Wonders held by a nation: [[id, pid], ...]
+func wonders_of(nid: int) -> Array:
+	var out := []
+	for bid in wonder_at:
+		if nations.owner_of[int(wonder_at[bid])] == nid:
+			out.append([bid, int(wonder_at[bid])])
+	return out
 
 
 func has_building(pid: int, bid: String) -> bool:
@@ -675,6 +701,7 @@ func load_from(path: String) -> Error:
 		for k in ["id", "turn", "pid", "width"]:
 			b[k] = int(b[k])
 	next_battle_id = int(d.get("next_battle_id", 1))
+	rebuild_wonders()
 	if d.has("legacy"):
 		legacy.load_dict(d["legacy"])
 	else:

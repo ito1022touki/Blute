@@ -316,6 +316,39 @@ const BUILD_ORDER := ["farm", "market", "library", "harbor", "temple", "barracks
 	"factory", "rail", "university", "fortress"]
 
 
+## A rich nation starts one wonder at a time in its capital or a great city.
+func _try_wonder(n: NationRegistry.Nation, reserve: float) -> void:
+	for q in range(1, sim.build_item.size()):
+		var it := sim.build_item[q]
+		if it >= 0 and sim.build_by[q] == n.id and sim.rules.buildings[it].get("wonder", false):
+			return
+	var sites := [n.capital]
+	for pid in sim.provinces_of(n.id):
+		if pid != n.capital and bool(sim.cities.main_city(pid).get("great", false)):
+			sites.append(pid)
+	var options := []
+	for b in sim.rules.buildings:
+		# the computer builds what fits its world; the player may build anything
+		if b.get("wonder", false) and n.gold > float(b["cost_gold"]) + reserve and n.culture in b.get("ai_cultures", [n.culture]):
+			options.append(b["id"])
+	if options.is_empty() or sim.rng.randf() > 0.35:
+		return
+	_shuffle_arr(options)
+	for bid in options:
+		for pid in sites:
+			if pid > 0 and sim.economy.can_build(n, pid, bid) == "":
+				sim.economy.build(n, pid, bid)
+				return
+
+
+func _shuffle_arr(a: Array) -> void:
+	for i in range(a.size() - 1, 0, -1):
+		var j := sim.rng.randi() % (i + 1)
+		var t = a[i]
+		a[i] = a[j]
+		a[j] = t
+
+
 func _build(n: NationRegistry.Nation) -> void:
 	var amb := _amb(n)
 	var reserve := 30.0 + n.province_count * 0.5
@@ -325,6 +358,7 @@ func _build(n: NationRegistry.Nation) -> void:
 		reserve *= 0.7
 	if n.gold < reserve:
 		return
+	_try_wonder(n, reserve)
 	var max_builds := maxi(1, n.province_count / 8)
 	if amb.has("builder"):
 		max_builds += 1
