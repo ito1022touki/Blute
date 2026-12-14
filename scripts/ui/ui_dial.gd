@@ -22,10 +22,10 @@ static func make(v: float, text: String, high_is_good := false) -> UiDial:
 func _color() -> Color:
 	var bad := (100.0 - value) if good_high else value
 	if bad >= danger_at:
-		return UiTheme.LAKE.lightened(0.15)
+		return UiTheme.BAD
 	if bad >= 45.0:
-		return UiTheme.GILT
-	return UiTheme.VERDIGRIS.lightened(0.1)
+		return UiTheme.GILT.lightened(0.15)
+	return UiTheme.GOOD
 
 
 func _draw() -> void:

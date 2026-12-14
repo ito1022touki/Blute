@@ -14,8 +14,8 @@ const IVORY := Color("f4efe4")       ## text (about 15:1 on the ink)
 const IVORY_DIM := Color("c3bcad")   ## secondary text (about 9:1)
 const VERDIGRIS := Color("5fbf8f")   ## own things, progress
 const LAKE := Color("d9534a")        ## war, danger, losses
-const GOOD := Color("74e08f")        ## a figure that helps (always with + or ▲)
-const BAD := Color("ff7b6e")         ## a figure that hurts (always with − or ▼)
+const GOOD := Color("#3fe56f")        ## good news: saturated green, 10:1 on the ink panels
+const BAD := Color("#ff5b50")         ## bad news: saturated red, 5.8:1 on the ink panels
 
 ## One colour per kind of thing, used for its icon everywhere.
 const CAT := {

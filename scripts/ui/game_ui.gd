@@ -61,6 +61,14 @@ var _tab_index := 0
 
 
 func _ready() -> void:
+	# coloured tooltips for whatever was built since the last look
+	var tt := Timer.new()
+	tt.wait_time = 0.4
+	tt.autostart = true
+	tt.timeout.connect(func():
+		if _hud != null and is_instance_valid(_hud):
+			RichTip.apply_tree(_hud))
+	add_child(tt)
 	layer = 10
 	_theme = UiTheme.build()
 	root = Control.new()
@@ -565,6 +573,7 @@ func refresh() -> void:
 	refresh_province()
 	_refresh_nation_panel()
 	_refresh_attention()
+	RichTip.apply_tree(_hud)
 
 
 ## "금 12.4" lines that add up to a figure, for tooltips.
@@ -600,7 +609,8 @@ func _refresh_top() -> void:
 	var parts: Dictionary = inc["parts"]
 	var net := float(inc["net"])
 	_stat("gold", UiText.num(me.gold), UiTheme.delta(net, UiText.signed(net)),
-		_parts_tip("금: 턴마다 %s" % UiText.signed(net), parts["tax"] + [["군대 유지비", -float(inc["upkeep"])]]))
+		_parts_tip("금: 턴마다 %s" % UiText.signed(net), parts["tax"] + [["군대 유지비", -float(inc["upkeep"])]]),
+		UiTheme.BAD if me.gold < 0.0 or net < 0.0 else UiTheme.IVORY)
 	var pr := float(inc["production"])
 	_stat("production", UiText.num(me.production), UiTheme.delta(pr, "+%.0f" % pr),
 		_parts_tip("생산: 건물과 부대에 씁니다", parts["production"]))
@@ -609,10 +619,11 @@ func _refresh_top() -> void:
 		_parts_tip("인력: 부대를 만들 사람 (천 명 단위)", parts["manpower"]))
 	var fr := float(inc["food_ratio"])
 	_stat("food", "%d%%" % int(round(fr * 100.0)), UiTheme.delta(fr - 1.0, "남음" if fr >= 1.0 else "모자람"),
-		"식량: 먹을 것 대비 거두는 양\n100%%보다 낮으면 굶주려 인구가 줄고 안정이 떨어집니다.\n남을수록 인구와 도시가 빨리 큽니다.\n\n농촌 인구가 농사를 짓고, 도시는 먹기만 합니다.")
+		"식량: 먹을 것 대비 거두는 양\n100%%보다 낮으면 굶주려 인구가 줄고 안정이 떨어집니다.\n남을수록 인구와 도시가 빨리 큽니다.\n\n농촌 인구가 농사를 짓고, 도시는 먹기만 합니다.", UiTheme.BAD if fr < 1.0 else UiTheme.IVORY)
 	var ti := float(inc["trade_index"])
 	_stat("trade", "×%.2f" % ti, UiTheme.delta(ti - 1.0, "교역"),
-		_parts_tip("교역: 도시 세금에 곱해지고 도시를 키웁니다", parts["trade"], "%+.2f"))
+		_parts_tip("교역: 도시 세금에 곱해지고 도시를 키웁니다", parts["trade"], "%+.2f"),
+		UiTheme.BAD if ti < 1.0 else UiTheme.IVORY)
 	var rt := me.research_tech
 	var rname: String = sim.rules.tech(rt).get("name", "") if rt != "" else "고르세요"
 	var rpct := 0.0
@@ -650,11 +661,16 @@ func _stat(icon: String, big: String, small: Array, tip: String, col := UiTheme.
 	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var a := UiTheme.label(big, "Figure")
 	a.add_theme_font_size_override("font_size", 19)
+	if col == UiTheme.IVORY and small.size() == 2 and small[1] == UiTheme.BAD:
+		col = UiTheme.BAD
 	a.add_theme_color_override("font_color", col)
 	v.add_child(a)
 	if small.size() == 2:
 		var b := UiTheme.label(small[0], "Caption")
 		b.add_theme_color_override("font_color", small[1])
+		b.add_theme_font_size_override("font_size", 15)
+		if UiTheme.bold != null and (small[1] == UiTheme.GOOD or small[1] == UiTheme.BAD):
+			b.add_theme_font_override("font", UiTheme.bold)
 		v.add_child(b)
 	h.add_child(v)
 	_top_stats.add_child(wrap)
@@ -730,16 +746,40 @@ const UNIT_ICON := {"spearman": "spear", "archer": "bow", "chariot": "chariot", 
 	"cavalry": "horse", "siege": "siege"}
 
 
+## "+4.4" for a gain, "-1.2" for a loss; _chip colours them green and red.
+func _plus(v: float, fmt: String) -> String:
+	return ("+" if v >= 0.0 else "") + (fmt % v)
+
+
 ## A small "icon figure" chip with a tooltip, for the province card.
+## A figure that starts with + or - is coloured green or red by itself.
 func _chip(kind: String, text: String, tip: String, col := UiTheme.IVORY) -> Control:
+	if col == UiTheme.IVORY and text.length() > 1:
+		if text.begins_with("+") and text != "+0.0" and text != "+0.00":
+			col = UiTheme.GOOD
+		elif text.begins_with("-"):
+			col = UiTheme.BAD
 	var h := _hbox(3)
 	h.mouse_filter = Control.MOUSE_FILTER_STOP
 	h.tooltip_text = tip
 	h.add_child(UiTheme.icon_rect(kind, 20))
 	var l := UiTheme.label(text)
 	l.add_theme_color_override("font_color", col)
+	if UiTheme.bold != null and (col == UiTheme.GOOD or col == UiTheme.BAD):
+		l.add_theme_font_override("font", UiTheme.bold)
 	h.add_child(l)
 	return h
+
+
+## A tile you cannot pay for is red; one that is ready is green-edged.
+func _cost_tint(b: Button, why: String) -> void:
+	var short := why.contains("금") or why.contains("생산") or why.contains("인력") or why.contains("모자")
+	if why == "":
+		b.add_theme_color_override("font_color", UiTheme.GOOD.lerp(UiTheme.IVORY, 0.35))
+		b.add_theme_color_override("icon_normal_color", Color.WHITE)
+	elif short:
+		b.add_theme_color_override("font_disabled_color", UiTheme.BAD)
+		b.tooltip_text = b.tooltip_text
 
 
 func _section(parent: Control, kind: String, title: String) -> void:
@@ -816,9 +856,9 @@ func _fill_province() -> void:
 		var y := sim.economy.province_yield(pid, owner)
 		var fsur := float(y["food"]) - float(y["need"])
 		chips.add_child(_chip("food", ("+" if fsur >= 0 else "") + UiText.num(fsur / 10.0), "식량 (만 명분): 거두는 %s, 먹는 %s" % [UiText.num(float(y["food"]) / 10.0), UiText.num(float(y["need"]) / 10.0)], UiTheme.GOOD if fsur >= 0 else UiTheme.BAD))
-		chips.add_child(_chip("gold", "%.1f" % float(y["tax"]), _parts_tip("세금 (턴마다)", [["기본", y["tax_base"]], ["농촌", y["tax_rural"]], ["도시", y["tax_town"]], ["건물, 기술 ×%.2f" % y["tax_mult"], (y["tax_base"] + y["tax_rural"] + y["tax_town"]) * (y["tax_mult"] - 1.0)]])))
-		chips.add_child(_chip("production", "%.1f" % float(y["production"]), _parts_tip("생산 (턴마다)", [["기본 (지형)", y["prod_base"]], ["농촌", y["prod_rural"]], ["도시 공방", y["prod_town"]], ["건물, 기술 ×%.2f" % y["prod_mult"], (y["prod_base"] + y["prod_rural"] + y["prod_town"]) * (y["prod_mult"] - 1.0)]])))
-		chips.add_child(_chip("manpower", "%.2f" % float(y["manpower"]), "인력 (턴마다, 천 명)"))
+		chips.add_child(_chip("gold", _plus(float(y["tax"]), "%.1f"), _parts_tip("세금 (턴마다)", [["기본", y["tax_base"]], ["농촌", y["tax_rural"]], ["도시", y["tax_town"]], ["건물, 기술 ×%.2f" % y["tax_mult"], (y["tax_base"] + y["tax_rural"] + y["tax_town"]) * (y["tax_mult"] - 1.0)]])))
+		chips.add_child(_chip("production", _plus(float(y["production"]), "%.1f"), _parts_tip("생산 (턴마다)", [["기본 (지형)", y["prod_base"]], ["농촌", y["prod_rural"]], ["도시 공방", y["prod_town"]], ["건물, 기술 ×%.2f" % y["prod_mult"], (y["prod_base"] + y["prod_rural"] + y["prod_town"]) * (y["prod_mult"] - 1.0)]])))
+		chips.add_child(_chip("manpower", _plus(float(y["manpower"]), "%.2f"), "인력 (턴마다, 천 명)"))
 	if sim.siege[pid] > 0:
 		chips.add_child(_chip("siege", "포위 %d턴" % sim.siege[pid], "포위가 길어지면 성이 함락됩니다.", UiTheme.BAD))
 
@@ -894,6 +934,7 @@ func _fill_province() -> void:
 				continue
 			var t := UiTheme.tile(bid, "%s\n금%d 생%d" % [b["name"], int(b["cost_gold"]), int(b["cost_prod"])])
 			t.disabled = why != ""
+			_cost_tint(t, why)
 			t.tooltip_text = "%s 짓기, %d턴\n%s\n%s%s" % [b["name"], int(b.get("turns", 1)), UiText.cost(b["cost_gold"], b["cost_prod"]), UiText.stats(b.get("stats", {}), sim), ("\n\n" + why) if why != "" else ""]
 			t.pressed.connect(func():
 				if sim.economy.build(me, pid, bid):
@@ -916,6 +957,7 @@ func _fill_province() -> void:
 				var ub := UiTheme.tile(UNIT_ICON.get(String(d.get("id", "")), "army"), "%s\n금%d 인%d" % [d["name"], int(d["cost_gold"]), int(d["manpower"])])
 				ub.icon = UiIcons.tex(UNIT_ICON.get(String(d.get("id", "")), "army"), 32, UiTheme.cat("army"))
 				ub.disabled = why2 != ""
+				_cost_tint(ub, why2)
 				ub.tooltip_text = "%s 모집 (다음 턴에 나옵니다)\n공격 %d, 방어 %d, 이동 %d\n%s, 유지비 %.1f%s" % [d["name"], d["attack"], d["defense"], d["moves"], UiText.cost(d["cost_gold"], d["cost_prod"], d["manpower"]), d["upkeep"], ("\n\n" + why2) if why2 != "" else ""]
 				ub.pressed.connect(func():
 					if sim.military.recruit(me, pid, tix):
@@ -930,6 +972,7 @@ func _fill_province() -> void:
 		var why3 := sim.economy.can_settle(me, pid)
 		var st := UiTheme.tile("settle", "개척하기\n금%d 생%d" % [int(cc["gold"]), int(cc["production"])])
 		st.disabled = why3 != ""
+		_cost_tint(st, why3)
 		st.tooltip_text = "2턴 뒤 우리 땅이 됩니다.\n%s%s" % [UiText.cost(cc["gold"], cc["production"]), ("\n\n" + why3) if why3 != "" else ""]
 		st.pressed.connect(func():
 			if sim.economy.settle(me, pid):
@@ -1018,12 +1061,12 @@ func _tab_overview(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 	var low := _hbox(10)
 	v.add_child(low)
 	low.add_child(UiTheme.icon_rect("discontent", 22))
-	var b1 := _bar(n.discontent, "군 불만 %d" % int(n.discontent), UiTheme.cat("discontent").darkened(0.35))
+	var b1 := _bar(n.discontent, "군 불만 %d" % int(n.discontent), (UiTheme.BAD if n.discontent >= 50.0 else UiTheme.GOOD).darkened(0.45))
 	b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b1.tooltip_text = "군 불만: 높으면 쿠데타 위험이 커집니다. 군 처우 개선으로 낮춥니다."
 	low.add_child(b1)
 	low.add_child(UiTheme.icon_rect("exhaustion", 22))
-	var b2 := _bar(n.war_exhaustion, "전쟁 피로 %d" % int(n.war_exhaustion), UiTheme.LAKE.darkened(0.3))
+	var b2 := _bar(n.war_exhaustion, "전쟁 피로 %d" % int(n.war_exhaustion), (UiTheme.BAD if n.war_exhaustion >= 30.0 else UiTheme.GOOD).darkened(0.45))
 	b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b2.tooltip_text = "전쟁 피로: 전쟁이 길어지고 큰 도시를 잃을수록 쌓입니다. 안정을 깎습니다."
 	low.add_child(b2)
@@ -1180,7 +1223,12 @@ func _tab_diplomacy(v: VBoxContainer, me: NationRegistry.Nation) -> void:
 		elif sim.diplomacy.allied(me.id, o):
 			status = ", 동맹"
 		var oi: int = o
-		var b := UiTheme.button("%s: 관계 %d%s" % [on.name, int(sim.diplomacy.relation(me.id, o)), status])
+		var rel := sim.diplomacy.relation(me.id, o)
+		var b := UiTheme.button("%s: 관계 %+d%s" % [on.name, int(rel), status])
+		if rel >= 20.0:
+			b.add_theme_color_override("font_color", UiTheme.GOOD)
+		elif rel <= -20.0:
+			b.add_theme_color_override("font_color", UiTheme.BAD)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.pressed.connect(func():
 			focus_nation = oi
