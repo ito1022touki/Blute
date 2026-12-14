@@ -32,6 +32,7 @@ func setup(s: Simulation, data: MapData) -> void:
 
 func rebuild() -> void:
 	_labels.clear()
+	_queue.clear()
 	if sim == null:
 		return
 	_important.clear()
@@ -459,13 +460,24 @@ func _process(_d: float) -> void:
 	var z := get_viewport().get_canvas_transform().get_scale().x
 	if absf(z - float(get_meta("z", 0.0))) > 0.0005:
 		set_meta("z", z)
-		_reslide(z)
+		_reslide(z, FRAME_BUDGET_MS)
+		queue_redraw()
+	elif not _queue.is_empty():
+		_drain(FRAME_BUDGET_MS)
 		queue_redraw()
 
 
+## Placing every name takes 100-170 ms late in a game, which stalled the frame
+## each time the zoom crossed a step. While zooming, names are placed a few
+## milliseconds per frame instead, the player's own and the big ones first.
+const FRAME_BUDGET_MS := 4.0
+var _queue: Array = []
+var _queue_zoom := 1.0
+
+
 ## Banners keep their size on screen, so where each name sits is worked out
-## again whenever the zoom moves by more than about 12%.
-func _reslide(zoom: float) -> void:
+## again whenever the zoom moves by more than about 12%. budget_ms < 0: all now.
+func _reslide(zoom: float, budget_ms := -1.0) -> void:
 	var bucket := int(round(log(maxf(zoom, 0.0001)) / log(1.12)))
 	if bucket == int(get_meta("bucket", -9999)):
 		return
@@ -473,10 +485,20 @@ func _reslide(zoom: float) -> void:
 	# Names grow to a readable size when zoomed out, so two neighbours can meet
 	# (Buyeo written across Gojoseon). Place the player's own name first, then the
 	# bigger ones, and let each later name step around the letters already down.
-	var order := _labels.duplicate()
-	order.sort_custom(func(a, b): return _rank(a) > _rank(b))
+	_queue = _labels.duplicate()
+	_queue.sort_custom(func(a, b): return _rank(a) > _rank(b))
+	_queue_zoom = zoom
 	_taken.clear()
-	for l in order:
+	_drain(budget_ms)
+
+
+func _drain(budget_ms: float) -> void:
+	var start := Time.get_ticks_usec()
+	var zoom := _queue_zoom
+	while not _queue.is_empty():
+		if budget_ms > 0.0 and float(Time.get_ticks_usec() - start) > budget_ms * 1000.0:
+			return
+		var l: Dictionary = _queue.pop_front()
 		var px := _eff_size(l, zoom, false) * zoom
 		if px < MIN_SCREEN_PX or px > FADE_TO_PX:
 			continue

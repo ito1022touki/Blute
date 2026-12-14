@@ -684,6 +684,11 @@ func _save_screenshot(path: String) -> void:
 		camera.clamp_view()
 	for i in 8:
 		await get_tree().process_frame
+	# nation names are placed a few per frame while the zoom settles
+	for i in 200:
+		if labels._queue.is_empty():
+			break
+		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path)
 	print("screenshot saved: ", path)
