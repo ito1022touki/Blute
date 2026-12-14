@@ -97,6 +97,12 @@ func refresh_controllers() -> void:
 	_ctrl_tex.update(_ctrl_img)
 
 
+## The player's own land gets a thin gilt band inside its border, so "where am I"
+## is answered at a glance on every map.
+func set_player(nid: int) -> void:
+	_shader_mat.set_shader_parameter("player_owner", nid)
+
+
 func set_selected(id: int) -> void:
 	selected_id = id
 	_shader_mat.set_shader_parameter("selected_id", id)
@@ -121,6 +127,7 @@ func refresh_colors() -> void:
 
 
 func refresh_owners() -> void:
+	set_player(sim.player if sim != null else 0)
 	for id in range(1, map_data.max_id + 1):
 		_write(_owner_img, id, _encode(nations.owner_of[id]))
 	_owner_tex.update(_owner_img)

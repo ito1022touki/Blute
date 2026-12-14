@@ -160,6 +160,7 @@ func _on_nation_chosen(nid: int) -> void:
 	ui.focus_nation = nid
 	ui.selected_pid = 0
 	map_view.focus_nation = nid
+	map_view.set_player(nid)
 	unit_layer.fog_nation = nid
 	labels.focus = nid
 	labels.rebuild()

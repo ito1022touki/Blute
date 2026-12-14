@@ -31,6 +31,10 @@ uniform ivec2 map_size = ivec2(8192, 3277);
 uniform int lookup_width = 256;
 
 uniform int selected_id = 0;
+// the player's nation: a gilt band runs just inside its border and coast
+uniform int player_owner = 0;
+uniform vec4 gilt_color : source_color = vec4(0.92, 0.74, 0.30, 1.0);
+uniform float gilt_px = 3.2;
 uniform int hovered_id = 0;
 uniform bool show_nation_borders = true;
 
@@ -275,6 +279,18 @@ void fragment() {
 		}
 		if (coast) {
 			col = mix(col, coast_color.rgb, has_terrain ? 0.45 : 0.75);
+		}
+		if (player_owner > 0 && own == player_owner && !nation_edge && !coast) {
+			bool rim = false;
+			for (int i = 0; i < 8; i++) {
+				int ng = id_at(p + dirs[i] * gilt_px * tpp);
+				if (ng == 0 || owner_of(ng) != own) {
+					rim = true;
+				}
+			}
+			if (rim) {
+				col = mix(col, gilt_color.rgb, 0.78);
+			}
 		}
 		if (sel_edge) {
 			col = select_color.rgb;
