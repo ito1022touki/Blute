@@ -330,7 +330,7 @@ func _place(l: Dictionary, zoom: float) -> void:
 	if String(l["text"]).length() <= 3 and not bool(l.get("vertical", false)) and absf(float(l.get("angle_raw", l["angle0"])) - float(l["angle0"])) > 0.1:
 		angles.append(float(l["angle_raw"]))   # or follow a steep land (Italy) more closely than the usual limit
 	var best_cost := INF
-	var best := [base, 1.0, 0, float(l["angle0"]), float(l["curve0"]), 0]
+	var best := [base, 1.0, 0, float(l["angle0"]), float(l["curve0"]), 0, 0]
 	var owner_of := sim.nations.owner_of
 	var main_pids: Dictionary = l.get("main", {})
 	var floor_px := IMPORTANT_PX * 0.85 if bool(l.get("important", false)) else MIN_SCREEN_PX + 2.0
@@ -358,6 +358,7 @@ func _place(l: Dictionary, zoom: float) -> void:
 					l["origin"] = base + axis * (along * size) + normal * (across * size)
 					var hits := 0
 					var clash := 0
+					var wet := 0
 					for g in _glyph_points(l, size):
 						var q: Vector2 = g[0]
 						for t in near:
@@ -367,6 +368,7 @@ func _place(l: Dictionary, zoom: float) -> void:
 						var pid := map_data.province_at(q)
 						if pid <= 0 or pid >= owner_of.size() or owner_of[pid] != nid:
 							cost += sea_cost       # a name on the sea reads as the sea's name
+							wet += 1
 						elif not main_pids.has(pid):
 							cost += isle_cost       # an outlying island is not the realm's heart
 						for bx in boxes:
@@ -379,7 +381,7 @@ func _place(l: Dictionary, zoom: float) -> void:
 							break
 					if cost < best_cost:
 						best_cost = cost
-						best = [l["origin"], scale, hits, ang, l["curve"], clash]
+						best = [l["origin"], scale, hits, ang, l["curve"], clash, wet]
 		if best_cost < 0.15:
 			break
 	l["angle"] = best[3]
@@ -393,7 +395,11 @@ func _place(l: Dictionary, zoom: float) -> void:
 	# letters sit above the banners with their parchment edge, and a missing name
 	# is worse than a crowded one.
 	var allowed := String(l["text"]).length() if bool(l.get("important", false)) else 1
-	l["hidden"] = (int(best[2]) > allowed or int(best[5]) > 0) and nid != focus
+	# a name with most of its letters on the sea or a neighbour's land is read
+	# as theirs (Aetolia written down the Ionian Sea): better left to a closer zoom
+	var n_letters := String(l["text"]).replace(" ", "").length()
+	var adrift := int(best[6]) * 2 > n_letters
+	l["hidden"] = (int(best[2]) > allowed or int(best[5]) > 0 or adrift) and nid != focus
 
 
 ## Size on the map: important names are never drawn smaller than IMPORTANT_PX on screen.
