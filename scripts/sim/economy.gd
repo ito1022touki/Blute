@@ -59,51 +59,177 @@ func stab_factor(n: NationRegistry.Nation) -> float:
 	return 0.6 + n.stability / 250.0
 
 
+## Food a farming thousand grows on this land. Terrain sets it, but never below what
+## fed the province's people when the scenario starts: the starting populations are
+## historical, so whatever fed them (oases, irrigation, fishing) is assumed to exist.
+func fertility(pid: int) -> float:
+	if sim.fertility.size() > pid and sim.fertility[pid] > 0.0:
+		return sim.fertility[pid]
+	return float(province_terrain(pid).get("food", 1.0))
+
+
+func init_fertility() -> void:
+	sim.fertility = PackedFloat32Array()
+	sim.fertility.resize(sim.pop.size())
+	var k := 0.55 * (3.2 if sim.era == "modern" else 1.0)
+	for pid in range(1, sim.pop.size()):
+		var p: float = sim.pop[pid]
+		var r := maxf(p - sim.urban[pid], 0.01)
+		var needed := p * 1.08 / (r * k)
+		sim.fertility[pid] = maxf(float(province_terrain(pid).get("food", 1.0)), needed)
+
+
+## How well the realm trades: peace, coasts, markets and know-how. 1.0 is ordinary.
+## Returns [index, parts] where parts lists [label, change].
+func trade_breakdown(n: NationRegistry.Nation) -> Array:
+	var parts := []
+	var provs := sim.provinces_of(n.id)
+	var coast := 0
+	var bld := 0.0
+	for pid in provs:
+		if sim.map.get_province(pid).get("coastal", false):
+			coast += 1
+		bld += sim.building_stat(pid, "trade")
+	var cnt := maxf(provs.size(), 1)
+	var idx := 1.0
+	var c := 0.5 * coast / cnt
+	if c > 0.001:
+		parts.append(["바다로 열린 땅", c])
+	var b := bld / cnt + sim.stat(n, "trade")
+	if absf(b) > 0.001:
+		parts.append(["시장, 항구, 기술", b])
+	var partners := 0
+	for o in sim.neighbor_nations(n.id):
+		if not sim.diplomacy.at_war_with(n.id, o):
+			partners += 1
+	var pa := minf(partners, 6) * 0.04
+	if pa > 0.0:
+		parts.append(["평화로운 이웃 %d" % partners, pa])
+	idx += c + b + pa
+	var wars := sim.diplomacy.wars_of(n.id).size()
+	if wars > 0:
+		var wf := maxf(0.5, pow(0.85, wars))
+		parts.append(["전쟁 %d개" % wars, idx * (wf - 1.0)])
+		idx *= wf
+	return [idx, parts]
+
+
+func trade_index(n: NationRegistry.Nation) -> float:
+	if n == null:
+		return 1.0
+	if n.last.has("trade_index") and int(n.last.get("turn", -1)) == sim.turn:
+		return float(n.last["trade_index"])
+	return float(trade_breakdown(n)[0])
+
+
 ## One province's yearly figures for its owner (0 if it is occupied).
-func province_yield(pid: int, n: NationRegistry.Nation) -> Dictionary:
+## Towns pay most of the tax and do the research; the countryside grows the food,
+## does the heavy work and fills the ranks.
+func province_yield(pid: int, n: NationRegistry.Nation, ti := -1.0) -> Dictionary:
 	var t := province_terrain(pid)
 	var p: float = sim.pop[pid]
-	var sp := sqrt(p)
+	var u: float = minf(sim.urban[pid], p) if sim.urban.size() > pid else 0.0
+	var r := maxf(p - u, 0.0)
 	var occupied := sim.controller[pid] != n.id
 	var f := 0.0 if occupied else 1.0
-	var tax := (0.3 + sp * 0.12) * (1.0 + sim.building_stat(pid, "tax") + sim.stat(n, "tax")) * f
-	var prod := float(t.get("production", 1.0)) * (0.4 + sp * 0.08) \
-		* (1.0 + sim.building_stat(pid, "production") + sim.stat(n, "production")) * f
-	var mp := p * 0.0004 * (1.0 + sim.building_stat(pid, "manpower") + sim.stat(n, "manpower")) * f
-	if sim.era == "modern":
-		tax *= 0.35
-		prod *= 0.35
-		mp *= 0.12
-	return {"tax": tax, "production": prod, "manpower": mp}
+	if ti < 0.0:
+		ti = trade_index(n)
+	var modern := sim.era == "modern"
+	var k_tax := 0.22 if modern else 0.8
+	var k_prod := 0.35 if modern else 1.0
+	var k_mp := 0.12 if modern else 1.0
+	var tax_base := 0.25 * k_tax
+	var tax_rural := sqrt(r) * 0.07 * k_tax
+	var tax_town := sqrt(u) * 0.17 * ti * k_tax
+	var tax_mult := 1.0 + sim.building_stat(pid, "tax") + sim.stat(n, "tax")
+	var tp := float(t.get("production", 1.0))
+	var prod_base := tp * 0.4 * k_prod
+	var prod_rural := tp * sqrt(r) * 0.055 * k_prod
+	var prod_town := sqrt(u) * 0.06 * k_prod
+	var prod_mult := 1.0 + sim.building_stat(pid, "production") + sim.stat(n, "production")
+	var mp_rural := r * 0.00045 * k_mp
+	var mp_town := u * 0.0002 * k_mp
+	var mp_mult := 1.0 + sim.building_stat(pid, "manpower") + sim.stat(n, "manpower")
+	var food_mult := 1.0 + sim.building_stat(pid, "food") + sim.stat(n, "food")
+	var food := r * 0.55 * fertility(pid) * food_mult * (3.2 if modern else 1.0)
+	if occupied:
+		food *= 0.3
+	return {
+		"tax": (tax_base + tax_rural + tax_town) * tax_mult * f,
+		"production": (prod_base + prod_rural + prod_town) * prod_mult * f,
+		"manpower": (mp_rural + mp_town) * mp_mult * f,
+		"food": food, "need": p, "urban": u,
+		# pieces for the breakdown tooltips
+		"tax_base": tax_base * f, "tax_rural": tax_rural * f, "tax_town": tax_town * f, "tax_mult": tax_mult,
+		"prod_base": prod_base * f, "prod_rural": prod_rural * f, "prod_town": prod_town * f, "prod_mult": prod_mult,
+		"mp_rural": mp_rural * f, "mp_town": mp_town * f, "mp_mult": mp_mult,
+		"occupied": occupied,
+	}
 
 
-func income(n: NationRegistry.Nation) -> Dictionary:
-	var tax := 0.0
-	var prod := 0.0
-	var mp := 0.0
+## The realm's yearly accounts. With detail, also why each number is what it is:
+## result["parts"][key] = Array of [label, amount] that add up to the number.
+func income(n: NationRegistry.Nation, detail := false) -> Dictionary:
+	var acc := {}
+	for k in ["tax", "production", "manpower", "food", "need", "urban", "tax_base", "tax_rural", "tax_town",
+			"prod_base", "prod_rural", "prod_town", "mp_rural", "mp_town"]:
+		acc[k] = 0.0
+	var tax_bonus := 0.0
+	var prod_bonus := 0.0
+	var mp_bonus := 0.0
 	var tpop := 0.0
 	var libs := 0.0
 	var stability_b := 0.0
+	var occ := 0
+	var occ_tax := 0.0
+	var tb := trade_breakdown(n)
+	var ti: float = tb[0]
 	var provs := sim.provinces_of(n.id)
 	for pid in provs:
-		var y := province_yield(pid, n)
-		tax += y["tax"]
-		prod += y["production"]
-		mp += y["manpower"]
+		var y := province_yield(pid, n, ti)
+		for k in acc:
+			acc[k] += float(y[k])
+		tax_bonus += (y["tax_base"] + y["tax_rural"] + y["tax_town"]) * (y["tax_mult"] - 1.0)
+		prod_bonus += (y["prod_base"] + y["prod_rural"] + y["prod_town"]) * (y["prod_mult"] - 1.0)
+		mp_bonus += (y["mp_rural"] + y["mp_town"]) * (y["mp_mult"] - 1.0)
+		if y["occupied"]:
+			occ += 1
 		tpop += sim.pop[pid]
 		libs += sim.building_stat(pid, "research")
 		stability_b += sim.building_stat(pid, "stability")
 	var sf := stab_factor(n)
-	tax *= sf
+	var tax: float = acc["tax"] * sf
 	var count := maxf(provs.size(), 1)
-	var research := (2.0 + sqrt(tpop) * 0.25) * (1.0 + sim.stat(n, "research") + libs / count * 0.5)
-	if sim.era == "modern":
-		research *= 0.3
+	var food_ratio: float = acc["food"] / maxf(acc["need"], 0.001)
+	var r_base := 2.0
+	var r_town := sqrt(acc["urban"]) * 0.55
+	var r_pop := sqrt(tpop) * 0.08
+	var r_mult := 1.0 + sim.stat(n, "research") + libs / count * 0.5
+	var k_res := 0.16 if sim.era == "modern" else 1.0
+	var research := (r_base + r_town + r_pop) * r_mult * k_res
 	var upkeep := sim.military.upkeep(n)
-	return {
-		"tax": tax, "production": prod, "manpower": mp, "research": research, "upkeep": upkeep,
-		"net": tax - upkeep, "pop": tpop, "building_stability": stability_b / count * 8.0,
+	var out := {
+		"tax": tax, "production": acc["production"], "manpower": acc["manpower"], "research": research,
+		"upkeep": upkeep, "net": tax - upkeep, "pop": tpop, "urban": acc["urban"],
+		"building_stability": stability_b / count * 8.0, "food_ratio": snappedf(food_ratio, 0.001), "trade_index": snappedf(ti, 0.001),
+		"turn": sim.turn, "battles": int(n.last.get("battles", 0)),
 	}
+	if detail:
+		var parts := {}
+		parts["tax"] = [["기본", acc["tax_base"]], ["농촌", acc["tax_rural"]], ["도시 (교역 ×%.2f)" % ti, acc["tax_town"]],
+			["건물, 기술, 이념", tax_bonus], ["안정도 ×%.2f" % sf, acc["tax"] * (sf - 1.0)]]
+		parts["net"] = [["세금", tax], ["군대 유지비", -upkeep]]
+		parts["production"] = [["기본 (지형)", acc["prod_base"]], ["농촌", acc["prod_rural"]], ["도시 공방", acc["prod_town"]],
+			["건물, 기술, 이념", prod_bonus]]
+		parts["manpower"] = [["농촌 장정", acc["mp_rural"]], ["도시 장정", acc["mp_town"]], ["건물, 기술, 이념", mp_bonus]]
+		parts["research"] = [["기본", r_base * k_res], ["도시 인구", r_town * k_res], ["전체 인구", r_pop * k_res],
+			["도서관, 기술", (r_base + r_town + r_pop) * (r_mult - 1.0) * k_res]]
+		parts["food"] = [["생산", acc["food"]], ["필요", -acc["need"]]]
+		parts["trade"] = [["기본", 1.0]] + tb[1]
+		if occ > 0:
+			parts["tax"].append(["점령당한 땅 %d곳 (거두지 못함)" % occ, 0.0])
+		out["parts"] = parts
+	return out
 
 
 func process_turn() -> void:
@@ -112,6 +238,7 @@ func process_turn() -> void:
 	_construction()
 	sim.military.process_recruits()
 	_growth()
+	sim.cities.process_turn()
 
 
 func _nation_turn(n: NationRegistry.Nation) -> void:
@@ -312,14 +439,20 @@ func _growth() -> void:
 		var p: float = sim.pop[pid]
 		var cap := pop_cap(pid, n)
 		var rate := g
+		var food_ratio := 1.0
 		if n != null:
 			rate *= (1.0 + sim.stat(n, "growth") + sim.building_stat(pid, "growth")) * (0.5 + n.stability / 100.0)
+			food_ratio = float(n.last.get("food_ratio", 1.0))
+			# Granaries are shared across the realm: a surplus speeds growth, a shortfall stops it.
+			rate *= clampf(food_ratio - 0.15, 0.0, 1.3)
 		if sim.controller[pid] != o:
 			rate *= 0.3
-		var t := province_terrain(pid)
-		var food := float(t.get("food", 1.0)) * (1.0 + sim.building_stat(pid, "food") + (sim.stat(n, "food") if n else 0.0))
-		if food < 1.0:
-			rate *= 0.5
+			sim.pop[pid] = p * 0.99      # war on the doorstep: people die or flee
+			p = sim.pop[pid]
+		if food_ratio < 0.9:
+			# famine
+			sim.pop[pid] = maxf(0.3, p - p * (0.9 - food_ratio) * 0.06)
+			continue
 		if p > cap:
 			sim.pop[pid] = maxf(0.3, p - (p - cap) * 0.2)
 		else:

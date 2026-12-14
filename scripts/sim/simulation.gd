@@ -29,6 +29,7 @@ var military: Military
 var diplomacy: Diplomacy
 var politics: Politics
 var ai: AI
+var cities: Cities
 
 var scenario_id := ""
 var era := "ancient"
@@ -40,6 +41,8 @@ var rng := RandomNumberGenerator.new()
 # per-province state (index = province id)
 var pop := PackedFloat32Array()        ## thousands of people
 var pop_cap := PackedFloat32Array()    ## base carrying capacity (thousands)
+var urban := PackedFloat32Array()      ## thousands living in the province's towns (part of pop)
+var fertility := PackedFloat32Array()  ## food per farming thousand, see Economy.fertility
 var controller := PackedInt32Array()   ## who holds it now (differs from owner when occupied)
 var buildings := PackedInt32Array()    ## bit mask, bit = Rules.buildings index
 var build_item := PackedInt32Array()   ## building index under construction, -1 none, -2 settling
@@ -74,6 +77,7 @@ func _init() -> void:
 	diplomacy = Diplomacy.new(self)
 	politics = Politics.new(self)
 	ai = AI.new(self)
+	cities = Cities.new(self)
 
 
 ## Load rules and map once. Pass an already loaded MapData to share it with the view.
@@ -154,6 +158,9 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 		pop[pid] = float(pops[pid]) if pid < pops.size() else 1.0
 		pop[pid] = maxf(pop[pid], 0.3)
 		pop_cap[pid] = economy.base_cap(pid)
+	cities.load_era(era)
+	cities.init_urban()
+	economy.init_fertility()
 
 	var ideos: Array = rules.era_ideologies(era)
 	for entry in data["nations"]:
@@ -534,7 +541,8 @@ func to_dict() -> Dictionary:
 		"version": SAVE_VERSION, "scenario": scenario_id, "era": era, "turn": turn, "year": year,
 		"player": player, "rng_seed": str(rng.seed), "rng_state": str(rng.state),
 		"nations": nations.to_dict(),
-		"pop": Array(pop), "pop_cap": Array(pop_cap), "controller": Array(controller),
+		"pop": Array(pop), "pop_cap": Array(pop_cap), "urban": Array(urban), "fertility": Array(fertility),
+		"city_share": cities.list.map(func(c): return snappedf(float(c.get("share", 1.0)), 0.0001)), "controller": Array(controller),
 		"buildings": Array(buildings), "build_item": Array(build_item), "build_left": Array(build_left),
 		"build_by": Array(build_by), "core": Array(core), "siege": Array(siege),
 		"units": units, "next_unit_id": next_unit_id, "recruit_queue": recruit_queue,
@@ -569,6 +577,16 @@ func load_from(path: String) -> Error:
 	nations.load_dict(d["nations"])
 	pop = PackedFloat32Array(d["pop"])
 	pop_cap = PackedFloat32Array(d["pop_cap"])
+	cities.load_era(era)
+	if d.has("urban"):
+		urban = PackedFloat32Array(d["urban"])
+		cities.restore(d.get("city_share", []))
+	else:
+		cities.init_urban()
+	if d.has("fertility"):
+		fertility = PackedFloat32Array(d["fertility"])
+	else:
+		economy.init_fertility()
 	controller = PackedInt32Array(d["controller"])
 	buildings = PackedInt32Array(d["buildings"])
 	build_item = PackedInt32Array(d["build_item"])

@@ -106,13 +106,13 @@ func _init() -> void:
 	var after := sim2.to_dict()
 	check(_same(before, after), "loaded state matches saved state")
 	if not _same(before, after):
-		_diff(sim.to_dict(), sim2.to_dict(), "")
+		_diff(_norm(sim.to_dict()), _norm(sim2.to_dict()), "")
 	sim.end_turn()
 	sim2.end_turn()
 	var same := _same(sim.to_dict(), sim2.to_dict())
 	check(same, "same turn after load gives same result")
 	if not same:
-		_diff(sim.to_dict(), sim2.to_dict(), "")
+		_diff(_norm(sim.to_dict()), _norm(sim2.to_dict()), "")
 
 	# era transition
 	sim.politics.transition_to_modern()

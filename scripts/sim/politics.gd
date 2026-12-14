@@ -93,23 +93,42 @@ func risks(n: NationRegistry.Nation) -> Dictionary:
 
 
 func stability_target(n: NationRegistry.Nation) -> float:
-	var t := 46.0 + sim.stat(n, "stability")
-	t += float(n.last.get("building_stability", 0.0))
-	t += (float(n.support.get(n.gov, 0.0)) - 40.0) * 0.35
-	t -= n.war_exhaustion * 0.25
+	return stability_breakdown(n)[0]
+
+
+## Where stability is heading, and every reason why: [target, [[label, change], ...]].
+func stability_breakdown(n: NationRegistry.Nation) -> Array:
+	var parts := []
+	var add := func(label: String, v: float):
+		if absf(v) >= 0.05:
+			parts.append([label, v])
+	add.call("기본", 46.0)
+	add.call("기술, 이념, 효과", sim.stat(n, "stability"))
+	add.call("신전 같은 건물", float(n.last.get("building_stability", 0.0)))
+	add.call("집권 세력 지지율", (float(n.support.get(n.gov, 0.0)) - 40.0) * 0.35)
+	add.call("전쟁 피로", -n.war_exhaustion * 0.25)
 	if n.gold < 0.0:
-		t -= 10.0
+		add.call("국고 빚", -10.0)
 	var provs := sim.provinces_of(n.id)
 	var occ := 0
 	for pid in provs:
 		if sim.controller[pid] != n.id:
 			occ += 1
 	if provs.size() > 0:
-		t -= float(occ) / provs.size() * 30.0
-	t -= maxf(0.0, n.discontent - 50.0) * 0.2
-	# Very large realms are hard to hold together.
-	t -= maxf(0.0, provs.size() - 40.0) * 0.08
-	return clampf(t, 0.0, 100.0)
+		add.call("점령당한 땅", -float(occ) / provs.size() * 30.0)
+	add.call("군 불만", -maxf(0.0, n.discontent - 50.0) * 0.2)
+	add.call("넓은 영토", -maxf(0.0, provs.size() - 40.0) * 0.08)
+	var food := float(n.last.get("food_ratio", 1.0))
+	if food < 1.0:
+		add.call("식량 부족", -(1.0 - food) * 45.0)
+	elif food > 1.2:
+		add.call("넉넉한 곡식", minf((food - 1.2) * 10.0, 3.0))
+	var ti := float(n.last.get("trade_index", 1.0))
+	add.call("교역 경기", clampf((ti - 1.0) * 6.0, -4.0, 4.0))
+	var t := 0.0
+	for pr in parts:
+		t += pr[1]
+	return [clampf(t, 0.0, 100.0), parts]
 
 
 # ------------------------------------------------------------------ turn
@@ -161,6 +180,13 @@ func _drift(n: NationRegistry.Nation) -> void:
 		delta[r] += (n.war_exhaustion - 30.0) * 0.04
 	if n.gold < 0.0:
 		delta[r] += 1.0
+	# Hunger and a collapsing trade turn people against those in power; good years help them.
+	var food := float(n.last.get("food_ratio", 1.0))
+	if food < 1.0:
+		delta[r] += (1.0 - food) * 6.0
+		delta[n.gov] -= (1.0 - food) * 4.0
+	var ti := float(n.last.get("trade_index", 1.0))
+	delta[n.gov] += clampf((ti - 1.0) * 0.8, -0.6, 0.6)
 	# buildings like temples lean people toward an ideology
 	for pid in sim.provinces_of(n.id):
 		var t := sim.building_stat(pid, "support:theocracy")
@@ -709,6 +735,10 @@ func transition_to_modern() -> void:
 		sim.pop_cap[pid] = sim.economy.base_cap(pid) * scale
 		if sim.build_item[pid] >= 0:
 			sim.build_item[pid] = -1
+	# Ancient towns give way to the cities of the modern map.
+	sim.cities.load_era("modern")
+	sim.cities.init_urban()
+	sim.economy.init_fertility()
 	for n in sim.nations.nations.values():
 		var sup := {}
 		for k in n.support:

@@ -404,6 +404,7 @@ func capture(pid: int, nid: int) -> void:
 		on.war_exhaustion = minf(100.0, on.war_exhaustion + 10.0)
 		on.stability = maxf(0.0, on.stability - 5.0)
 	sim.diplomacy.on_capture(pid, prev, new_c)
+	sim.cities.on_capture(pid, prev, new_c)
 	sim.map_changed.emit()
 
 
