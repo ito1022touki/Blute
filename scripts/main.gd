@@ -177,7 +177,7 @@ func _on_nation_chosen(nid: int) -> void:
 	if n != null:
 		sim.apply_difficulty(nid, ui.difficulty_level())
 		sim.notify("%s 이끌게 되었습니다." % Simulation.jo(n.name, "를"), "world")
-		_center_on(n.capital)
+		_center_on(n.capital, true)
 	else:
 		sim.notify("세계를 지켜봅니다. 자동 진행을 누르면 턴이 저절로 넘어갑니다.", "world")
 	ui.show_hud()
@@ -653,15 +653,24 @@ func _select_next_unit(wrap := true) -> void:
 	unit_layer.selected_ids[int(nxt["id"])] = true
 	unit_layer.refresh_reach()
 	if wrap:
-		_center_on(int(nxt["p"]))
+		_center_on(int(nxt["p"]), false, true)
 	ui.refresh()
 
 
-func _center_on(pid: int) -> void:
+## close: at the start of a game in the unit war, come down near enough to see
+## the soldiers rather than their round chips. keep: leave the zoom as the
+## player set it (only pull in if the units would be chips).
+func _center_on(pid: int, close := false, keep := false) -> void:
 	if pid <= 0:
 		return
 	camera.position = map_data.get_province(pid)["center"]
-	camera.zoom = Vector2.ONE * camera.min_zoom() * 3.0
+	var z := camera.min_zoom() * 3.0
+	if sim.civ != null and sim.civ.on():
+		if close:
+			z = maxf(z, 2.2)
+		elif keep:
+			z = maxf(camera.zoom.x, 1.0)
+	camera.zoom = Vector2.ONE * minf(z, camera.max_zoom)
 	camera.clamp_view()
 
 

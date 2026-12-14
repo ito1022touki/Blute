@@ -402,7 +402,10 @@ func _bar(value: float, text: String, col: Color) -> ProgressBar:
 	p.show_percentage = false
 	p.custom_minimum_size = Vector2(0, 18)
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = col
+	# a deeper shade than the pure good/bad colour, so the ivory words on it read
+	fill.bg_color = col.darkened(0.38)
+	fill.border_width_bottom = 2
+	fill.border_color = col
 	p.add_theme_stylebox_override("fill", fill)
 	var l := UiTheme.label(text, "Caption")
 	l.set_anchors_preset(Control.PRESET_FULL_RECT)
