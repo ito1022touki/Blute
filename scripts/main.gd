@@ -794,6 +794,56 @@ func _save_screenshot(path: String) -> void:
 			if opts.has("hover"):
 				var hv := String(opts["hover"])
 				_shot_hover = int(hv) if hv.is_valid_int() else (sim.player_nation().capital if sim.player_nation() else 0)
+			if opts.has("civparade") and sim.player_nation() != null:
+				# screenshot only: one of every kind, standing in our provinces
+				var pm := sim.player_nation()
+				for u in sim.military.units_of(pm.id):
+					u["hp"] = 0.0
+				sim.military._remove_dead()
+				# provinces near the capital, far enough apart that no two tokens touch
+				var home: Vector2 = sim.map.get_province(pm.capital)["center"]
+				var cand := []
+				for q in range(1, sim.map.provinces.size()):
+					var pv: Dictionary = sim.map.get_province(q)
+					if pv.is_empty() or pv.get("water", false):
+						continue
+					var dd: float = (pv["center"] as Vector2).distance_to(home)
+					if dd < 260.0:
+						cand.append([dd, q])
+				cand.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+				var spots := []
+				for e in cand:
+					var cq: Vector2 = sim.map.get_province(int(e[1]))["center"]
+					var ok := true
+					for s in spots:
+						if cq.distance_to(sim.map.get_province(int(s))["center"]) < 36.0:
+							ok = false
+							break
+					if ok:
+						spots.append(int(e[1]))
+				var hp_steps := [100.0, 85.0, 60.0, 35.0]
+				var i := 0
+				for t in sim.rules.units.size():
+					var d: Dictionary = sim.rules.units[t]
+					if d.get("era") != "ancient":
+						continue
+					var at := 0
+					while i < spots.size():
+						var q: int = spots[i]
+						i += 1
+						if d.get("naval", false) == bool(sim.map.get_province(q).get("coastal", false)) or not d.get("naval", false):
+							at = q
+							break
+					if at == 0:
+						continue
+					var nu := sim.military._new_unit(pm.id, t, at)
+					nu["p"] = at
+					nu["hp"] = hp_steps[t % hp_steps.size()]
+					nu["lvl"] = t % 3
+					var pc: Vector2 = sim.map.get_province(at)["center"]
+					print("PARADE %s %d %d" % [String(d.get("id", "")), int(pc.x), int(pc.y)])
+				sim.military.mark_dirty()
+				_after_world_change()
 			if opts.has("civstage"):
 				_shot_hover = _civ_stage(String(opts["civstage"]))
 				if opts.has("civpromo"):
