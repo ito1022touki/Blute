@@ -100,8 +100,9 @@ static func collect(sim: Simulation) -> Array:
 			for pid in provs:
 				if sim.controller[pid] != me.id:
 					occ += 1
-			out.append(_a("siege", "walls", DANGER, "적이 우리 땅에 있습니다",
-				"%s에 적군\n점령당한 땅 %d곳" % [sim.place_name(siege_pid), occ], "", siege_pid))
+			if not sim.civ.on():   # the unit war says it unit by unit, below
+				out.append(_a("siege", "walls", DANGER, "적이 우리 땅에 있습니다",
+					"%s에 적군\n점령당한 땅 %d곳" % [sim.place_name(siege_pid), occ], "", siege_pid))
 		elif near_pid > 0:
 			out.append(_a("border", "army", WARN, "국경에 적군",
 				"%s에 적군이 모였습니다." % sim.place_name(near_pid), "", near_pid))
@@ -151,6 +152,7 @@ static func collect(sim: Simulation) -> Array:
 		if sim.civ.on():
 			stacks.clear()
 			_civ_city_alerts(sim, me, out)
+			_civ_invaders(sim, me, mine, out)
 		var bare := 0
 		var bare_pid := -1
 		for p in stacks:
@@ -278,3 +280,42 @@ static func _civ_city_alerts(sim: Simulation, me: NationRegistry.Nation, out: Ar
 	if take_pid > 0:
 		out.append(_a("walls_down", "assault", WARN, "%s 성벽이 무너졌습니다" % sim.place_name(take_pid),
 			"옆의 근접 부대로 그 땅을 오른쪽 클릭하면 도시를 점령합니다.", "", take_pid))
+
+
+## Foes standing on our land, the closest to a city first: the one thing a
+## player at war most needs to see at a glance.
+static func _civ_invaders(sim: Simulation, me: NationRegistry.Nation, mine: Dictionary, out: Array) -> void:
+	var found := []
+	for u in sim.units:
+		var nid := int(u["n"])
+		if nid == me.id or sim.civ.is_naval(u) or not sim.diplomacy.at_war_with(me.id, nid):
+			continue
+		var pid := int(u["p"])
+		if mine.has(pid) or sim.nations.owner_of[pid] == me.id:
+			found.append(u)
+	if found.is_empty():
+		return
+	var near_city := -1
+	var lines := []
+	for u in found:
+		var pid := int(u["p"])
+		var by_city := sim.civ.is_city(pid)
+		if not by_city:
+			for q in sim.neighbors_of(pid):
+				if sim.civ.is_city(q) and sim.controller[q] == me.id:
+					by_city = true
+					break
+		if by_city and near_city < 0:
+			near_city = pid
+		if lines.size() < 5:
+			var n := sim.nation(int(u["n"]))
+			lines.append("%s: %s %s, 체력 %d%s" % [sim.place_name(pid), n.name if n else "", String(sim.military.unit_def(u).get("name", "")), int(u["hp"]), " (도시 곁)" if by_city else ""])
+	var occ := 0
+	for pid in mine:
+		if sim.controller[pid] != me.id:
+			occ += 1
+	if occ > 0:
+		lines.append("점령당한 땅 %d곳" % occ)
+	var at := near_city if near_city > 0 else int(found[0]["p"])
+	out.append(_a("invaders", "assault", DANGER if near_city > 0 else WARN, "우리 땅에 적 부대 %d" % found.size(),
+		"\n".join(lines) + "\n누르면 그곳으로 갑니다. 성 곁의 적부터 치세요.", "", at))
