@@ -271,6 +271,12 @@ func show_menu(has_quicksave: bool, save_line := "") -> void:
 		sb.pressed.connect(it[1])
 		row.add_child(sb)
 	v.add_child(row)
+	# the build number, small in the corner, for anyone reporting a problem
+	var ver := UiTheme.label("판 %s" % String(ProjectSettings.get_setting("application/config/version", "")), "Caption")
+	ver.add_theme_color_override("font_color", Color(UiTheme.IVORY_DIM, 0.55))
+	_place(ver, Control.PRESET_BOTTOM_RIGHT, -120, -30, -14, -8)
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_menu.add_child(ver)
 	# the one moment of motion: the seal turns once into place as the page opens
 	seal.rotation = -0.6
 	seal.modulate.a = 0.0
