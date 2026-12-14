@@ -458,6 +458,8 @@ func _end_war(w: Dictionary) -> void:
 			if n != null and n.is_alive():
 				u["p"] = n.capital if sim.nations.owner_of[n.capital] == nid else sim.provinces_of(nid)[0]
 				u["path"] = []
+				if sim.civ != null and sim.civ.on():
+					sim.civ.spill(u)   # one to a province: the rest of the way home is the nearest free land
 	sim.military.mark_dirty()
 	sim.map_changed.emit()
 
