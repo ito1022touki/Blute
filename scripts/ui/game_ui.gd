@@ -478,7 +478,10 @@ func show_hud() -> void:
 		b.add_theme_font_override("font", UiTheme.regular)
 		b.add_theme_font_size_override("font_size", 17)
 		b.add_theme_constant_override("h_separation", 10)
-		_plate_button(b, 4.0)
+		_plate_button(b, 4.0, true)
+		b.add_theme_color_override("font_color", Color("f6e3b4"))
+		b.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.01, 0.8))
+		b.add_theme_constant_override("outline_size", 3)
 		var page: String = d[2]
 		if page != "":
 			b.tooltip_text = "%s (Tab: 접기/펴기)" % d[1]
@@ -592,7 +595,7 @@ func show_hud() -> void:
 	var ac := _framed(false)
 	_place(ac, Control.PRESET_BOTTOM_LEFT, 700, -BOTTOM_H + 44, 1046, 0)
 	_hud.add_child(ac)
-	var arow := _hbox(6)
+	var arow := _hbox(10)
 	arow.alignment = BoxContainer.ALIGNMENT_CENTER
 	ac.add_child(arow)
 	for a in [["production", "건설", "수도의 카드를 열어 건물을 짓습니다", "build"],
@@ -620,7 +623,7 @@ func show_hud() -> void:
 		var cap := UiTheme.label(a[1], "Caption")
 		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cap.add_theme_color_override("font_color", UiTheme.IVORY)
-		cap.add_theme_font_size_override("font_size", 13)
+		cap.add_theme_font_size_override("font_size", 15)
 		cell.add_child(cap)
 		arow.add_child(cell)
 
@@ -689,12 +692,12 @@ func _framed(warm: bool, ornate := true) -> PanelContainer:
 	return p
 
 
-func _plate_button(b: Button, radius: float) -> void:
-	b.add_theme_stylebox_override("normal", UiFrames.plate("normal", radius))
-	b.add_theme_stylebox_override("hover", UiFrames.plate("hover", radius))
-	b.add_theme_stylebox_override("pressed", UiFrames.plate("pressed", radius))
-	b.add_theme_stylebox_override("hover_pressed", UiFrames.plate("pressed", radius))
-	b.add_theme_stylebox_override("disabled", UiFrames.plate("disabled", radius))
+func _plate_button(b: Button, radius: float, wood := false) -> void:
+	b.add_theme_stylebox_override("normal", UiFrames.plate("normal", radius, wood))
+	b.add_theme_stylebox_override("hover", UiFrames.plate("hover", radius, wood))
+	b.add_theme_stylebox_override("pressed", UiFrames.plate("pressed", radius, wood))
+	b.add_theme_stylebox_override("hover_pressed", UiFrames.plate("pressed", radius, wood))
+	b.add_theme_stylebox_override("disabled", UiFrames.plate("disabled", radius, wood))
 	b.add_theme_color_override("font_color", Color("efe3c8"))
 	b.add_theme_color_override("font_hover_color", Color("fff4d8"))
 	b.add_theme_color_override("font_pressed_color", Color("ffe7a6"))
@@ -918,21 +921,22 @@ func _refresh_ruler(me: NationRegistry.Nation) -> void:
 	g.add_theme_constant_override("v_separation", 2)
 	_ruler_box.add_child(g)
 	var cap: String = sim.map.get_province(me.capital).get("name", "-") if me.capital > 0 else "없음"
+	# four facts, large enough to read at a glance; the rest is in the ledger
 	var rows := [
-		["city", "%s (수도)" % cap, UiTheme.IVORY, "나라의 수도"],
-		["population", UiText.pop(sim.total_pop(me.id)), UiTheme.IVORY, "나라 전체 인구, 지역 %d개" % me.province_count],
+		["city", "%s" % cap, UiTheme.IVORY, "수도 %s\n인구 %s, 지역 %d개" % [cap, UiText.pop(sim.total_pop(me.id)), me.province_count]],
 		["stability", "안정 %d" % int(me.stability), UiTheme.BAD if me.stability < 35 else UiTheme.GOOD, "안정: 낮으면 세금이 줄고 위기가 다가옵니다"],
-		["discontent", "군 불만 %d%%" % int(me.discontent), UiTheme.BAD if me.discontent >= 50 else UiTheme.IVORY, "군 불만: 높으면 쿠데타 위험이 커집니다"],
-		["exhaustion", "전쟁 피로 %d%%" % int(me.war_exhaustion), UiTheme.BAD if me.war_exhaustion >= 40 else UiTheme.IVORY, "전쟁 피로: 오래 싸울수록 쌓입니다"],
+		["discontent", "군 불만 %d%%" % int(me.discontent), UiTheme.BAD if me.discontent >= 50 else UiTheme.IVORY, "군 불만: 높으면 쿠데타 위험이 커집니다\n전쟁 피로 %d%%" % int(me.war_exhaustion)],
 		["army", "부대 %d" % sim.military.units_of(me.id).size(), UiTheme.IVORY, "지도에서 깃발을 눌러 고르고, 오른쪽 클릭으로 보냅니다"],
 	]
+	g.add_theme_constant_override("v_separation", 8)
+	g.add_theme_constant_override("h_separation", 22)
 	for r in rows:
-		var h := _hbox(5)
+		var h := _hbox(6)
 		h.tooltip_text = r[3]
 		h.mouse_filter = Control.MOUSE_FILTER_STOP
-		h.add_child(UiTheme.icon_rect(r[0], 17))
+		h.add_child(UiTheme.icon_rect(r[0], 20))
 		var l := UiTheme.label(r[1])
-		l.add_theme_font_size_override("font_size", 14)
+		l.add_theme_font_size_override("font_size", 16)
 		l.add_theme_color_override("font_color", r[2])
 		h.add_child(l)
 		g.add_child(h)
@@ -1819,7 +1823,7 @@ func _rebuild_log() -> void:
 		var l: Dictionary = sim.log_lines[i]
 		if _news_filter == "" or String(l.get("kind", "")) == _news_filter:
 			picked.append(l)
-		if picked.size() >= 4:
+		if picked.size() >= 3:
 			break
 	if picked.is_empty():
 		_notes.add_child(UiTheme.label("아직 소식이 없습니다.", "Caption"))
@@ -1837,7 +1841,7 @@ func _rebuild_log() -> void:
 		var ic: String = NOTE_ICON.get(kind, "chronicle")
 		h.add_child(UiTheme.icon_rect(ic, 18))
 		var tl := UiTheme.label(String(l.get("text", "")))
-		tl.add_theme_font_size_override("font_size", 13)
+		tl.add_theme_font_size_override("font_size", 15)
 		tl.clip_text = true
 		tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL

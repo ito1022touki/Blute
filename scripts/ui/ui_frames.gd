@@ -96,9 +96,13 @@ static func panel(warm := false, ornate := true, alpha := 0.95) -> StyleBoxTextu
 
 
 ## A brass-rimmed plate for buttons. state: normal, hover, pressed, disabled.
-static func plate(state: String, radius := 4.0) -> StyleBoxTexture:
+static func plate(state: String, radius := 4.0, wood := false) -> StyleBoxTexture:
 	var fill_top: String = {"normal": "#2e2924", "hover": "#3b342b", "pressed": "#4a3b25", "disabled": "#1f1c19"}[state]
 	var fill_bot: String = {"normal": "#1b1815", "hover": "#231f1a", "pressed": "#2a2116", "disabled": "#151311"}[state]
+	if wood:
+		# polished walnut, lighter than the slate, for the big menu
+		fill_top = {"normal": "#6a4a2a", "hover": "#7d5832", "pressed": "#8a6233", "disabled": "#3a2a1a"}[state]
+		fill_bot = {"normal": "#3a2814", "hover": "#47301a", "pressed": "#4f361b", "disabled": "#24190e"}[state]
 	var rim: String = {"normal": "url(#b)", "hover": BRASS_HI, "pressed": BRASS_HI, "disabled": "#5a4a33"}[state]
 	var glow := "<rect x=\"4\" y=\"4\" width=\"56\" height=\"40\" rx=\"%.1f\" fill=\"none\" stroke=\"%s\" stroke-opacity=\".35\" stroke-width=\"3\"/>" % [radius, BRASS_HI] if state == "pressed" else ""
 	var svg := """<svg xmlns="http://www.w3.org/2000/svg" width="64" height="48" viewBox="0 0 64 48"><defs>%s
@@ -108,7 +112,7 @@ static func plate(state: String, radius := 4.0) -> StyleBoxTexture:
 <path d="M5 4.5 H59" stroke="#fff3d0" stroke-opacity=".12"/>
 <rect x="4.2" y="4.2" width="55.6" height="39.6" rx="%.1f" fill="none" stroke="#000" stroke-opacity=".55" stroke-width=".8"/>
 %s</svg>""" % [_grad(), fill_top, fill_bot, radius + 1.0, radius, rim, maxf(radius - 1.0, 0.0), glow]
-	return _box(_tex("plate|%s|%.1f" % [state, radius], svg, 1.0, 0.03), 9.0, Vector4(10, 6, 10, 6))
+	return _box(_tex("plate|%s|%.1f|%s" % [state, radius, wood], svg, 1.0, 0.05 if wood else 0.03), 9.0, Vector4(10, 6, 10, 6))
 
 
 ## A gilt progress fill and its sunken track.

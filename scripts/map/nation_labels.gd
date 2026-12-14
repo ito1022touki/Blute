@@ -5,15 +5,15 @@ extends Node2D
 ## Size comes from the land's extent, so empires shout and city states whisper.
 
 const MIN_SCREEN_PX := 10.0      ## smaller than this on screen: hidden
-const FADE_FROM_PX := 110.0       ## bigger than this on screen: fades out (you are zoomed in)
-const FADE_TO_PX := 190.0
+const FADE_FROM_PX := 80.0       ## bigger than this on screen: fades out (you are zoomed in)
+const FADE_TO_PX := 140.0
 const BASE_PX := 96             ## glyphs are rasterised once at this size and scaled
 
 var sim: Simulation
 var map_data: MapData
 var font: Font
-var ink := Color(0.16, 0.10, 0.06, 0.62)
-var halo := Color(0.93, 0.86, 0.70, 0.35)
+var ink := Color(0.18, 0.12, 0.07, 0.58)
+var halo := Color(0.93, 0.86, 0.70, 0.22)
 var _labels: Array = []          ## {text, origin, angle, half_len, curve, size}
 
 
@@ -193,10 +193,11 @@ func _layout(n: NationRegistry.Nation) -> Dictionary:
 	var mid := Vector2((umax + umin) * 0.5, 0.0)
 	var text := n.name
 	var chars := text.length()
-	var size := minf(half_len * 2.0 * 0.72 / maxf(chars * 1.35, 1.0), thick * 0.40)
-	size = clampf(size, 6.0, 260.0)
+	# engraved, not shouted: smaller letters spaced wide along the long axis
+	var size := minf(half_len * 2.0 * 0.72 / maxf(chars * 1.35, 1.0), thick * 0.40) * 0.6
+	size = clampf(size, 5.0, 150.0)
 	var l := {"text": text, "origin": mean + axis * mid.x, "angle": angle, "vertical": vertical, "half_len": half_len,
-		"curve": curve, "size": size, "spread": minf(half_len * 0.7, size * maxf(chars - 1, 0) * 0.68)}
+		"curve": curve, "size": size, "spread": minf(half_len * 0.75, size * maxf(chars - 1, 0) * 1.0)}
 	# Pull the letters in until every one of them sits over the nation's own land
 	# (long thin countries at a steep angle, like Chile, would otherwise spill into the sea).
 	var reach := cell * 1.1

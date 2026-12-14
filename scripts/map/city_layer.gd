@@ -9,9 +9,9 @@ extends Node2D
 ## inverse of the zoom), so their lettering stays sharp at every zoom.
 
 const SHOW_GREAT := 0.32      ## screen px per map texel at which great cities appear
-const SHOW_BIG := 0.9         ## ...the biggest towns (size 5)
-const SHOW_MAIN := 1.6        ## ...every province's main town
-const SHOW_EXTRA := 2.6       ## ...the other notable towns
+const SHOW_BIG := 2.0         ## ...the biggest towns (size 5)
+const SHOW_MAIN := 2.8        ## ...every province's main town
+const SHOW_EXTRA := 4.0       ## ...the other notable towns
 
 const MIN_GAP_PX := 46.0      ## towns closer than this on screen to one already shown are skipped
 
@@ -86,7 +86,9 @@ func _draw() -> void:
 		if budget <= 0:
 			break
 		var great: bool = c["great"]
-		if not great:
+		var own_c := sim.nation(sim.nations.owner_of[int(c["pid"])])
+		var capital: bool = c["main"] and own_c != null and own_c.capital == int(c["pid"])
+		if not great and not (capital and z >= SHOW_GREAT * 2.0):
 			if z < SHOW_BIG:
 				continue
 			if c["main"] and z < SHOW_MAIN and sim.cities.size_class(c["pid"]) < 5:
@@ -166,8 +168,8 @@ func _draw() -> void:
 ## How big a town is drawn on screen, by its size.
 static func icon_px(sc: int, great: bool) -> float:
 	if great:
-		return 58.0
-	return [34.0, 34.0, 38.0, 44.0, 50.0, 54.0][clampi(sc, 0, 5)]
+		return 46.0
+	return [26.0, 28.0, 31.0, 35.0, 39.0, 42.0][clampi(sc, 0, 5)]
 
 
 static func icon_tier(sc: int, great: bool) -> int:
@@ -197,7 +199,7 @@ func _banner(pl: Array, z: float) -> void:
 	var col := owner.color if owner != null else Color(0.45, 0.42, 0.38)
 	# the town as a little model standing on the map
 	var isz := icon_px(sc, great)
-	var tex := MapSprites.town(icon_tier(sc, great))
+	var tex := MapSprites.town(icon_tier(sc, great), MapSprites.style_at(c["pos"], float(map_data.width), float(map_data.height)) if map_data != null else 0)
 	draw_texture_rect(tex, Rect2(Vector2(-isz * 0.5, -isz * 57.0 / 64.0), Vector2(isz, isz)), false)
 	# the owner's pennant over a capital or a great city
 	var is_cap := owner != null and owner.capital == pid

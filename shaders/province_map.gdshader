@@ -22,6 +22,11 @@ uniform int map_style = 0;
 uniform float realm_tint = 0.16;
 // slow glints on open water (off on weak machines)
 uniform bool animate_water = true;
+// colour grade for the painted terrain: less saturated, softer, warmer, like an old atlas
+uniform float grade_desat = 0.30;
+uniform float grade_soft = 0.16;
+uniform float relief_soften = 0.35;
+uniform float cloud_shadow = 0.13;
 uniform ivec2 map_size = ivec2(8192, 3277);
 uniform int lookup_width = 256;
 
@@ -99,6 +104,13 @@ float strokes(vec2 p) {
 }
 
 // Canvas weave, fixed to the screen so it stays fine at every zoom.
+// Slow cloud shadows drifting east over land and sea.
+float clouds(vec2 p) {
+	vec2 q = p * 0.0016 + vec2(TIME * 0.006, TIME * 0.0022);
+	float c = vnoise(q) * 0.6 + vnoise(q * 2.3 + 7.1) * 0.3 + vnoise(q * 5.1 - 3.3) * 0.1;
+	return smoothstep(0.52, 0.78, c);
+}
+
 float weave(vec2 sp) {
 	return 0.5 + 0.25 * sin(sp.x * 1.9) + 0.25 * sin(sp.y * 1.9);
 }
@@ -157,6 +169,9 @@ void fragment() {
 		float shallow = near < 90.0 ? 1.0 - near / (ripple_px.z * 1.4) : 0.0;
 		if (has_terrain) {
 			col = texture(terrain_tex, p / vec2(map_size)).rgb;
+			// a lighter, slightly greyed sea, as on a printed atlas
+			col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(0.86, 1.0, 1.12), 0.18);
+			col = col * 1.16 + vec3(0.02, 0.035, 0.05);
 			col = mix(col, col * 1.18, shallow * 0.35);
 			if (coast) {
 				col = mix(col, vec3(0.80, 0.86, 0.80), 0.35);
@@ -201,6 +216,12 @@ void fragment() {
 		}
 		if (has_terrain && map_style != 1) {
 			vec3 land = texture(terrain_tex, p / vec2(map_size)).rgb;
+			// soften the relief: blend toward a blurrier level of the same picture
+			vec3 soft = textureLod(terrain_tex, p / vec2(map_size), 3.5).rgb;
+			land = mix(land, soft, relief_soften);
+			float ll = dot(land, vec3(0.299, 0.587, 0.114));
+			land = mix(land, vec3(ll) * vec3(1.07, 1.0, 0.84), grade_desat);
+			land = mix(vec3(0.46, 0.43, 0.34), land, 1.0 - grade_soft);
 			land *= mix(1.0, 0.92 + 0.14 * st, paint);
 			col = land;
 			if (map_style == 0) {
@@ -258,6 +279,9 @@ void fragment() {
 		if (sel_edge) {
 			col = select_color.rgb;
 		}
+	}
+	if (animate_water && has_terrain) {
+		col *= 1.0 - cloud_shadow * clouds(p);
 	}
 	col *= mix(1.0, 0.94 + 0.08 * weave(FRAGCOORD.xy), paint);
 	COLOR = vec4(col, 1.0);

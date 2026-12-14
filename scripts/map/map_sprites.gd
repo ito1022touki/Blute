@@ -22,11 +22,30 @@ const INK := "#24180f"
 static var _cache := {}
 
 
-static func town(tier: int) -> Texture2D:
-	var key := "town%d" % tier
+## Roofs by region: 0 Mediterranean terracotta, 1 northern thatch and timber,
+## 2 East Asian grey tile, 3 desert flat roofs.
+const STYLES := [["#b04a2e", "#6f2a1a", "#8e5a2e", "#5a3519"], ["#a7833f", "#5e4620", "#7b5a2c", "#4a3418"],
+	["#4f5a63", "#262d33", "#6a5a48", "#3a3027"], ["#d8c49a", "#8f7a52", "#c9b080", "#7d6a46"]]
+
+
+static func town(tier: int, style := 0) -> Texture2D:
+	var key := "town%d_%d" % [tier, style]
 	if not _cache.has(key):
-		_cache[key] = _tex(_town_svg(clampi(tier, 0, 3)))
+		_cache[key] = _tex(_town_svg(clampi(tier, 0, 3), clampi(style, 0, 3)))
 	return _cache[key]
+
+
+## Which roofs a town at this map position has.
+static func style_at(pos: Vector2, map_w: float, map_h: float) -> int:
+	var lon := pos.x / map_w * 360.0 - 180.0
+	var lat := 84.0 - pos.y / map_h * 144.0
+	if lon > 95.0:
+		return 2
+	if lat < 33.0 and lon > -18.0 and lon < 75.0:
+		return 3
+	if lat > 46.0 or (lon > 42.0 and lat > 38.0):
+		return 1
+	return 0
 
 
 static func soldiers() -> Texture2D:
@@ -104,7 +123,8 @@ static func _wall(x0: float, x1: float, y: float, h: float) -> String:
 	return s
 
 
-static func _town_svg(tier: int) -> String:
+static func _town_svg(tier: int, style := 0) -> String:
+	var rs: Array = STYLES[style]
 	var defs := "<defs><linearGradient id='stone' x1='0' x2='1'><stop offset='0' stop-color='%s'/><stop offset='0.55' stop-color='%s'/><stop offset='1' stop-color='%s'/></linearGradient>" % [STONE, STONE, STONE_SH]
 	defs += "<radialGradient id='sh'><stop offset='0' stop-color='#000' stop-opacity='0.55'/><stop offset='1' stop-color='#000' stop-opacity='0'/></radialGradient></defs>"
 	var s := defs
@@ -112,29 +132,29 @@ static func _town_svg(tier: int) -> String:
 	s += "<ellipse cx='32' cy='55' rx='%.1f' ry='%.1f' fill='url(#sh)'/>" % [rx, rx * 0.3]
 	match tier:
 		0:
-			s += _house(22, 54, 11, 8)
-			s += _house(31, 57, 10, 7, "#8e5a2e", "#5a3519")
+			s += _house(22, 54, 11, 8, rs[0], rs[1])
+			s += _house(31, 57, 10, 7, rs[2], rs[3])
 		1:
-			s += _house(15, 52, 11, 9)
-			s += _house(29, 50, 12, 11, "#8e5a2e", "#5a3519")
-			s += _house(22, 58, 11, 8)
-			s += _house(36, 58, 10, 7)
+			s += _house(15, 52, 11, 9, rs[0], rs[1])
+			s += _house(29, 50, 12, 11, rs[2], rs[3])
+			s += _house(22, 58, 11, 8, rs[0], rs[1])
+			s += _house(36, 58, 10, 7, rs[0], rs[1])
 		2:
-			s += _house(18, 47, 10, 9, "#8e5a2e", "#5a3519")
-			s += _tower(38, 47, 4.5, 15)
-			s += _house(26, 50, 11, 10)
+			s += _house(18, 47, 10, 9, rs[2], rs[3])
+			s += _tower(38, 47, 4.5, 15, rs[0])
+			s += _house(26, 50, 11, 10, rs[0], rs[1])
 			s += _wall(10, 50, 59, 8)
 		_:
-			s += _tower(18, 44, 4.0, 14)
-			s += _tower(46, 44, 4.0, 14)
+			s += _tower(18, 44, 4.0, 14, rs[0])
+			s += _tower(46, 44, 4.0, 14, rs[0])
 			# a temple on a terrace in the middle
 			s += _poly([Vector2(21, 44), Vector2(43, 44), Vector2(46, 41), Vector2(24, 41)], STONE_SH)
 			s += "<rect x='21' y='36' width='22' height='8' fill='%s' stroke='%s' stroke-width='0.6'/>" % [PLASTER, INK]
 			for i in 6:
 				s += "<rect x='%.1f' y='36.5' width='1.4' height='7' fill='%s'/>" % [22.4 + float(i) * 3.8, PLASTER_SH]
-			s += _poly([Vector2(19.5, 36), Vector2(44.5, 36), Vector2(32, 29)], ROOF)
-			s += _house(13, 51, 10, 8)
-			s += _house(38, 51, 10, 8, "#8e5a2e", "#5a3519")
+			s += _poly([Vector2(19.5, 36), Vector2(44.5, 36), Vector2(32, 29)], rs[0])
+			s += _house(13, 51, 10, 8, rs[0], rs[1])
+			s += _house(38, 51, 10, 8, rs[2], rs[3])
 			s += _wall(6, 54, 60, 9)
 	return _wrap(s)
 
