@@ -435,9 +435,51 @@ func go_into_exile(n: NationRegistry.Nation) -> void:
 	n.history.append({"turn": sim.turn, "year": sim.years_label(), "text": "망명"})
 
 
+## An exiled court with gold can send it home to its supporters: each gift
+## makes a rising likelier, up to three. Without it, a full treasury in exile
+## was gold with nothing to buy.
+const EXILE_FUND_MAX := 3
+
+func exile_fund_level(n: NationRegistry.Nation) -> int:
+	for m in n.modifiers:
+		if m.get("id") == "exile_fund":
+			return int(m.get("level", 0))
+	return 0
+
+
+func exile_fund_cost(n: NationRegistry.Nation) -> float:
+	return 120.0 * float(exile_fund_level(n) + 1)
+
+
+## "" when the gift can be sent, else why not.
+func can_fund_exile(n: NationRegistry.Nation) -> String:
+	if not n.exiled:
+		return "망명 중일 때만 보낼 수 있습니다"
+	if exile_fund_level(n) >= EXILE_FUND_MAX:
+		return "지지자들이 이미 충분히 준비했습니다"
+	if n.gold < exile_fund_cost(n):
+		return "금 %d가 필요합니다" % int(exile_fund_cost(n))
+	return ""
+
+
+func fund_exile(n: NationRegistry.Nation) -> bool:
+	if can_fund_exile(n) != "":
+		return false
+	n.gold -= exile_fund_cost(n)
+	var lv := exile_fund_level(n) + 1
+	sim.add_modifier(n, {"id": "exile_fund", "name": "옛 땅의 지지자 (%d/%d)" % [lv, EXILE_FUND_MAX],
+		"turns": 0, "level": lv, "stats": {"revive": 0.2 * lv}})
+	return true
+
+
+## The chance each turn that the exiles rise again (when the holder wavers).
+func revival_chance(n: NationRegistry.Nation) -> float:
+	return 0.01 + sim.stat(n, "revive") * 0.3
+
+
 func _exile_turn(n: NationRegistry.Nation) -> void:
 	_routes(n)
-	var chance := 0.01 + sim.stat(n, "revive") * 0.3
+	var chance := revival_chance(n)
 	if sim.rng.randf() > chance:
 		return
 	# find who holds most of our homeland
@@ -464,6 +506,10 @@ func _exile_turn(n: NationRegistry.Nation) -> void:
 		return
 	sim.nations.transfer(region, n.id)
 	n.exiled = false
+	for i in range(n.modifiers.size() - 1, -1, -1):
+		if n.modifiers[i].get("id") == "exile_fund":
+			n.modifiers.remove_at(i)
+	sim.invalidate_stats(n)
 	n.capital = region[0]
 	for pid in region:
 		sim.controller[pid] = n.id

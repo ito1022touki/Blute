@@ -286,6 +286,10 @@ func _place(l: Dictionary, zoom: float) -> void:
 	var base: Vector2 = l["origin0"]
 	# the player looks for their name near their capital, where the camera starts
 	var me := sim.nation(nid)
+	if me == null or not me.is_alive():
+		l["hidden"] = true        # a court in exile has no land to write its name on
+		l["plate"] = false
+		return
 	if nid == focus and me != null and me.capital > 0 and (l["main"] as Dictionary).has(me.capital):
 		var cap: Vector2 = map_data.get_province(me.capital)["center"]
 		if absf(cap.x - base.x) < float(map_data.width) * 0.5:

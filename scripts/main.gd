@@ -6,7 +6,7 @@ extends Node2D
 ##   --benchmark                      camera fly-through, prints FPS, quits
 ##   --screenshot=out.png             saves one frame and quits, with optional
 ##     --screen=menu|pick|game  --scen=ancient|modern  --nation=TAG  --turns=N
-##     --mode=N  --view=x,y,zoom  --select=pid  --tab=N  --focus=TAG  --dialog=event|era|battle|wargoal|chronicle  --war=TAG  --hover=pid
+##     --mode=N  --view=x,y,zoom  --select=pid  --tab=N  --focus=TAG  --dialog=event|era|battle|wargoal|chronicle  --war=TAG  --hover=pid  --exile=TAG
 
 const PROVINCES_JSON := "res://data/map/provinces.json"
 const PROVINCE_IDS := "res://data/map/province_ids.png"
@@ -585,6 +585,18 @@ func _save_screenshot(path: String) -> void:
 					spid = best
 				_click(spid)
 			_shot_hover = -1
+			if opts.has("exile") and sim.player_nation() != null:
+				# screenshot only: the player's land passes to a neighbour and the court goes abroad
+				var me := sim.player_nation()
+				var taker := sim.nation_by_tag(String(opts["exile"]))
+				if taker != null:
+					sim.nations.transfer(sim.provinces_of(me.id), taker.id)
+					for pid in sim.provinces_of(taker.id):
+						sim.controller[pid] = taker.id
+					sim.politics.go_into_exile(me)
+					me.gold = 600.0
+					_refresh_map()
+					ui.refresh()
 			if opts.has("hover"):
 				var hv := String(opts["hover"])
 				_shot_hover = int(hv) if hv.is_valid_int() else (sim.player_nation().capital if sim.player_nation() else 0)

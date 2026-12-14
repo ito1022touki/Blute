@@ -1461,7 +1461,22 @@ func _refresh_attention() -> void:
 		return
 	_clear(_console)
 	var me := sim.player_nation()
-	if me == null or me.exiled:
+	if me != null and me.exiled:
+		var ch := sim.politics.revival_chance(me)
+		var l := UiTheme.label("다시 일어설 가능성: 턴마다 %d%%" % int(round(ch * 100.0)), "", true)
+		l.tooltip_text = "옛 땅의 주인이 흔들리거나 전쟁 중일 때 봉기가 일어납니다.\n망명 정부 노선과 지지자에게 보낸 금이 가능성을 높입니다."
+		_console.add_child(l)
+		var why := sim.politics.can_fund_exile(me)
+		var lv := sim.politics.exile_fund_level(me)
+		var fb := _btn("지지자에게 금 보내기 (금 %d)" % int(sim.politics.exile_fund_cost(me)) if lv < Politics.EXILE_FUND_MAX else "지지자 준비 끝 (%d/%d)" % [lv, Politics.EXILE_FUND_MAX], "", func():
+			if sim.politics.fund_exile(me):
+				toast("옛 땅의 지지자들에게 금을 보냈습니다")
+				refresh())
+		fb.disabled = why != ""
+		fb.tooltip_text = "보낼 때마다 가능성 +6%%p, %d번까지. 나라를 되찾으면 지지자는 다시 흩어집니다.%s" % [Politics.EXILE_FUND_MAX, ("\n" + why) if why != "" else ""]
+		_console.add_child(fb)
+		return
+	if me == null:
 		_console.add_child(UiTheme.label("다음 턴을 눌러 역사가 흘러가는 것을 지켜보세요.", "Caption", true))
 		return
 	var items := []
