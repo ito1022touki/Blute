@@ -176,6 +176,8 @@ func _on_nation_chosen(nid: int) -> void:
 		sim.notify("세계를 지켜봅니다. 자동 진행을 누르면 턴이 저절로 넘어갑니다.", "world")
 	ui.show_hud()
 	_set_mode(MapView.Mode.POLITICAL)
+	if n != null and not OS.get_cmdline_user_args().has("--no-guide"):
+		ui.start_hints()
 	if n != null and not OS.get_cmdline_user_args().has("--no-guide") and (Guide.should_offer() or OS.get_cmdline_user_args().has("--guide")):
 		ui.start_guide()
 		for a in OS.get_cmdline_user_args():
@@ -352,6 +354,8 @@ func _quick_load(prefer_quick := false) -> void:
 	unit_layer.selected_ids.clear()
 	unit_layer.visible = sim.era_rule("war_mode") == "units"
 	ui.show_hud()
+	if sim.player != 0 and not OS.get_cmdline_user_args().has("--no-guide"):
+		ui.start_hints()
 	_after_world_change()
 	ui.toast("불러왔습니다")
 
@@ -644,6 +648,9 @@ func _save_screenshot(path: String) -> void:
 				ui._show_game_menu()
 			elif opts.get("dialog", "") == "credits":
 				ui.show_credits()
+			elif String(opts.get("dialog", "")).begins_with("hint-"):
+				ui.start_hints()
+				ui.hints.show_hint(String(opts["dialog"]).substr(5))
 			elif opts.get("dialog", "") == "epilogue":
 				sim.year = Legacy.END_YEAR
 				ui.show_epilogue("time")

@@ -40,6 +40,7 @@ func _initialize() -> void:
 	main._to_menu()
 	ok(FileAccess.file_exists(main.AUTOSAVE), "menu exit wrote the autosave")
 	var s2 := Simulation.new()
+	s2.setup()
 	ok(s2.load_from(main.AUTOSAVE) == OK if s2.has_method("load_from") else false, "autosave loads")
 	print("FAILURES ", fails)
 	quit(1 if fails > 0 else 0)

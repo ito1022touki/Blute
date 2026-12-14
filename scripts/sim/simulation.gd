@@ -296,7 +296,7 @@ func years_label(y: float = INF) -> String:
 	var yi := int(round(y))
 	if yi < 0:
 		return "기원전 %d년" % -yi
-	return "%d년" % maxi(yi, 1)
+	return "서기 %d년" % maxi(yi, 1)
 
 
 func era_rule(key: String) -> Variant:

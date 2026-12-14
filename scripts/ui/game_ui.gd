@@ -507,6 +507,7 @@ var _big_queue: Array = []             ## happenings that pause the game and ope
 var _speed_btns := {}
 var _action_btns := {}     ## action bar buttons by label, for the guide
 var guide: Guide
+var hints: Hints
 var _news_filter := ""
 
 
@@ -3378,6 +3379,17 @@ func show_era_change() -> void:
 
 
 ## The first-game guide: seven short steps over the real screen.
+## Advice for first wars, empty treasuries and the like, shown once each.
+func start_hints() -> void:
+	if _hud == null or not is_instance_valid(_hud):
+		return
+	if hints != null and is_instance_valid(hints):
+		hints.queue_free()
+	hints = Hints.new()
+	hints.setup(self, sim)
+	_hud.add_child(hints)
+
+
 func start_guide() -> void:
 	if _hud == null or not is_instance_valid(_hud) or sim.player_nation() == null:
 		return
@@ -3389,7 +3401,9 @@ func start_guide() -> void:
 
 
 func _show_game_menu() -> void:
-	dialog("메뉴", "스페이스: 턴 넘기기\n1~6: 지도 바꾸기 (두루마리가 떠 있으면 그 번호 고르기)\n왼쪽 클릭: 지역과 내 부대 고르기\n오른쪽 클릭: 고른 부대 보내기\nTab: 장부 접고 펴기\nM: 소리 끄고 켜기\nF5 저장, F9 불러오기\nF11 전체 화면", [["계속하기", func(): pass], ["길잡이 다시 보기", func(): start_guide()], ["빠른 저장 (F5)", func(): save_requested.emit()],
+	dialog("메뉴", "스페이스: 턴 넘기기\n1~6: 지도 바꾸기 (두루마리가 떠 있으면 그 번호 고르기)\n왼쪽 클릭: 지역과 내 부대 고르기\n오른쪽 클릭: 고른 부대 보내기\nTab: 장부 접고 펴기\nM: 소리 끄고 켜기\nF5 저장, F9 불러오기\nF11 전체 화면", [["계속하기", func(): pass], ["길잡이 다시 보기", func():
+		Hints.reset()
+		start_guide()], ["빠른 저장 (F5)", func(): save_requested.emit()],
 		["빠른 저장 불러오기 (F9)", func(): quickload_requested.emit()], ["만든 이와 사용 허가", func(): show_credits()], ["처음 화면으로", func(): menu_requested.emit()]], -1.0, UiTheme.GILT, _sound_panel())
 
 

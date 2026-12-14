@@ -1,0 +1,191 @@
+class_name Hints
+extends Control
+## One-off advice when something happens for the first time: the first war,
+## the first time the treasury runs dry, stability falling low, losing the
+## realm. The guide teaches the first turn; these teach the moments that come
+## later, when the player is most likely to be lost. Each hint shows once per
+## install, waits until no scroll is open, and can be switched off for good.
+
+const SETTINGS := "user://settings.cfg"
+
+## [key, title, text, check]
+const HINTS := [
+	["war", "전쟁이 시작되었습니다",
+		"6 키를 누르면 군사 지도가 열려 전선과 적 부대가 보입니다. 우리 깃발을 왼쪽 클릭해 고르고, 적의 땅을 오른쪽 클릭하면 그리로 진군해 싸웁니다. 땅을 차지해 전쟁 점수가 오르면 외교에서 점령지를 요구하며 강화할 수 있습니다.",
+		"at_war"],
+	["broke", "금고가 비었습니다",
+		"금이 바닥나면 부대를 먹이지 못하고 나라가 흔들립니다. 쓸모없는 부대를 풀어 주고, 시장이나 항구를 지으세요. 급하면 대응책의 외국 지원 요청으로 금을 빌릴 수 있습니다.",
+		"broke"],
+	["unstable", "안정이 낮습니다",
+		"안정이 낮으면 반란과 혁명, 쿠데타가 일어날 수 있습니다. 아래 대응책 단추에서 개혁이나 양보로 안정을 올리고, 신전을 지으세요. 전쟁이 길어지면 강화하는 것도 방법입니다.",
+		"unstable"],
+	["exiled", "나라를 잃었습니다",
+		"마지막 땅을 잃어 망명 중입니다. 옛 땅을 되찾으면 나라가 다시 일어섭니다. 아니면 다음 턴을 눌러 서기 500년까지 역사가 흘러가는 것을 지켜볼 수 있습니다.",
+		"exiled"],
+]
+
+var ui: GameUI
+var sim: Simulation
+var _card: PanelContainer
+var _title: Label
+var _body: Label
+var _showing := ""
+var _poll := 0.0
+
+
+static func _seen(key: String) -> bool:
+	var c := ConfigFile.new()
+	if c.load(SETTINGS) != OK:
+		return false
+	return bool(c.get_value("hints", "off", false)) or bool(c.get_value("hints", key, false))
+
+
+static func _mark(key: String, value := true) -> void:
+	var c := ConfigFile.new()
+	c.load(SETTINGS)
+	c.set_value("hints", key, value)
+	c.save(SETTINGS)
+
+
+## Forget which hints were seen (the menu's "길잡이 다시 보기" does this too).
+static func reset() -> void:
+	var c := ConfigFile.new()
+	if c.load(SETTINGS) != OK:
+		return
+	if c.has_section("hints"):
+		c.erase_section("hints")
+	c.save(SETTINGS)
+
+
+func setup(u: GameUI, s: Simulation) -> void:
+	ui = u
+	sim = s
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build()
+	_card.visible = false
+
+
+func _build() -> void:
+	_card = PanelContainer.new()
+	_card.add_theme_stylebox_override("panel", UiFrames.scroll())
+	_card.custom_minimum_size = Vector2(400, 0)
+	# the same open water the guide uses, so the two never fight for one spot
+	_card.anchor_left = 0.44
+	_card.anchor_right = 0.44
+	_card.anchor_top = 1.0
+	_card.anchor_bottom = 1.0
+	_card.offset_left = -220
+	_card.offset_right = 220
+	_card.offset_top = -330
+	_card.offset_bottom = -178
+	_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_card)
+	var ink := Color("2b1d10")
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	_card.add_child(v)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	v.add_child(head)
+	var face := TextureRect.new()
+	face.texture = UiFrames.ruler_portrait({"robe": Color("5a4a3a"), "culture": "mediterranean", "gov": "theocracy", "age": 66, "seed": 4242}, 64)
+	face.custom_minimum_size = Vector2(56, 66)
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	head.add_child(face)
+	var hv := VBoxContainer.new()
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hv.add_theme_constant_override("separation", 0)
+	head.add_child(hv)
+	var tag := UiTheme.label("길잡이의 조언", "Caption")
+	tag.add_theme_color_override("font_color", Color("7a2418"))
+	hv.add_child(tag)
+	_title = UiTheme.label("", "Heading", true)
+	_title.add_theme_color_override("font_color", ink)
+	hv.add_child(_title)
+	_body = UiTheme.label("", "", true)
+	_body.add_theme_color_override("font_color", ink)
+	_body.custom_minimum_size = Vector2(360, 0)
+	v.add_child(_body)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	v.add_child(row)
+	var off := UiTheme.button("조언 그만 보기")
+	off.focus_mode = Control.FOCUS_NONE
+	off.tooltip_text = "메뉴의 길잡이 다시 보기로 되살릴 수 있습니다"
+	off.pressed.connect(func():
+		_mark("off")
+		_close())
+	row.add_child(off)
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(sp)
+	var ok := UiTheme.button("알겠습니다")
+	ok.theme_type_variation = "AccentButton"
+	ok.focus_mode = Control.FOCUS_NONE
+	ok.pressed.connect(_close)
+	row.add_child(ok)
+
+
+func _close() -> void:
+	if _showing != "":
+		_mark(_showing)
+	_showing = ""
+	_card.visible = false
+	Sfx.play("click")
+
+
+func _process(delta: float) -> void:
+	_poll -= delta
+	if _poll > 0.0:
+		return
+	_poll = 0.5
+	if _showing != "" or sim == null or ui == null:
+		return
+	# the first-turn guide and open scrolls come first
+	if ui.guide != null and is_instance_valid(ui.guide):
+		return
+	if ui.has_dialog():
+		return
+	var key := pending()
+	if key != "":
+		show_hint(key)
+
+
+## The first hint whose moment has come and that has not been seen, or "".
+func pending() -> String:
+	var me := sim.player_nation()
+	if me == null:
+		return ""
+	for h in HINTS:
+		if _seen(h[0]):
+			continue
+		if _holds(String(h[3]), me):
+			return h[0]
+	return ""
+
+
+func _holds(check: String, me: NationRegistry.Nation) -> bool:
+	match check:
+		"at_war":
+			return not me.exiled and sim.diplomacy.is_at_war(me.id)
+		"broke":
+			return not me.exiled and me.gold < 0.0
+		"unstable":
+			return not me.exiled and me.stability < 35.0
+		"exiled":
+			return me.exiled
+	return false
+
+
+func show_hint(key: String) -> void:
+	for h in HINTS:
+		if h[0] == key:
+			_showing = key
+			_title.text = h[1]
+			_body.text = h[2]
+			_card.visible = true
+			Sfx.play("scroll")
+			return
