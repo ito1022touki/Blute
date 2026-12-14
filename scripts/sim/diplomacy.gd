@@ -724,7 +724,7 @@ func propose_union(a: int, b: int) -> bool:
 	na.manpower += nb.manpower
 	na.gold += maxf(nb.gold, 0.0)
 	sim.nations.transfer(pids, a)
-	nb.history.append({"turn": sim.turn, "year": sim.years_label(), "text": "%s와 하나가 됨" % na.name})
+	nb.history.append({"turn": sim.turn, "year": sim.years_label(), "text": "%s 하나가 됨" % Simulation.jo(na.name, "와")})
 	na.history.append({"turn": sim.turn, "year": sim.years_label(), "text": "%s 연합해 받아들임" % Simulation.jo(nb.name, "와")})
 	sim.legacy.on_union(a)
 	sim.add_modifier(na, {"id": "union_settling", "name": "연합 뒤 자리 잡는 중", "turns": 4, "stats": {"stability": -1.0}})

@@ -1886,7 +1886,7 @@ func offer_next_battle() -> void:
 		for u in list:
 			t += float(u["hp"])
 		return int(t)
-	var head := ("%s 군이 %s에서 우리를 막아섭니다." if mine_att else "%s 군이 %s를 공격해 옵니다.") % [foe.name if foe else "?", place]
+	var head := ("%s 군이 %s에서 우리를 막아섭니다." % [foe.name if foe else "?", place]) if mine_att else ("%s 군이 %s 공격해 옵니다." % [foe.name if foe else "?", Simulation.jo(place, "를")])
 	var body := "%s\n우리: 부대 %d개, 병력 %d\n적: 부대 %d개, 병력 %d\n땅: %s" % [head, ours.size(), sum.call(ours),
 		theirs.size(), sum.call(theirs), Military.TERRAIN_NAME.get(mil.terrain_key(int(pb["pid"])), "")]
 	var left := mil.pending.size() - 1

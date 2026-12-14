@@ -319,7 +319,7 @@ func describe(a: Dictionary) -> String:
 			return "큰 도시 %d곳을 갖기" % int(a["target"])
 		"rival":
 			var t := sim.nation(int(a["target"]))
-			return "%s와의 전쟁에서 이겨 땅이나 배상을 받아 내기" % (t.name if t else "숙적")
+			return "%s의 전쟁에서 이겨 땅이나 배상을 받아 내기" % Simulation.jo(t.name if t else "숙적", "와")
 		"golden_age":
 			return "전쟁 없이 안정 60 이상으로 %d턴 이어 가기" % int(a["target"])
 		"warlord":

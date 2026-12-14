@@ -311,8 +311,8 @@ func _ground_effect(s: int) -> Array:
 			return ["%s 언덕: %s 방어 +18%%, 사격 +20%%" % [mark, who], tone]
 		"river":
 			if s == tb.ford:
-				return ["%s 여울: %s가 건넘, %s -7%%" % [mark, them, them], tone]
-			return ["%s 강: %s가 건너야 함, %s -20%%, 느림" % [mark, them, them], tone]
+				return ["%s 여울: %s 건넘, %s -7%%" % [mark, Simulation.jo(them, "가"), them], tone]
+			return ["%s 강: %s 건너야 함, %s -20%%, 느림" % [mark, Simulation.jo(them, "가"), them], tone]
 		"town":
 			return ["%s 마을 어귀: %s 방어 +20%%" % [mark, who], tone]
 		"forest":
