@@ -1387,7 +1387,7 @@ func _fill_province() -> void:
 	head.add_child(hv)
 	# the era's town name heads the card; today's name, when different, is a hint at where it is
 	var place := sim.place_name(pid)
-	var today := String(p.get("name", ""))
+	var today := sim.plain_province_name(pid)
 	hv.add_child(UiTheme.label(place, "Heading", true))
 	hv.add_child(UiTheme.label("%s, %s%s%s" % [owner.name if owner else "주인 없는 땅", terrain.get("name", ""), ", 바닷가" if p.get("coastal", false) else "",
 		(", 오늘날 " + today) if today != place and today != "" else ""], "Caption", true))

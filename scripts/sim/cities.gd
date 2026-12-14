@@ -171,7 +171,7 @@ func town_name(pid: int) -> String:
 	var c := main_city(pid)
 	if not c.is_empty():
 		return c["name"]
-	return "%s 고을" % sim.map.get_province(pid)["name"] if sim.era == "ancient" else sim.map.get_province(pid)["name"]
+	return "%s 고을" % sim.plain_province_name(pid) if sim.era == "ancient" else sim.plain_province_name(pid)
 
 
 ## Size class 1..5 from the urban core, for icons and building limits.

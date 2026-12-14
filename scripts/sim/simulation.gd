@@ -275,7 +275,14 @@ func place_name(pid: int) -> String:
 		var c := cities.main_city(pid)
 		if not c.is_empty() and String(c.get("name", "")) != "":
 			return String(c["name"])
-	return String(map.get_province(pid).get("name", ""))
+	return plain_province_name(pid)
+
+
+static var _split_num := RegEx.create_from_string(" \\d+$")
+
+## A province's name without the number a split region carries ("로마 2" reads "로마").
+func plain_province_name(pid: int) -> String:
+	return _split_num.sub(String(map.get_province(pid).get("name", "")), "")
 
 
 func years_label(y: float = INF) -> String:
