@@ -30,5 +30,16 @@ func _initialize() -> void:
 	ok(not ui.pick_dialog_choice(3), "key 4 out of range")
 	ok(ui.pick_dialog_choice(-1), "enter takes lone choice")
 	ok(picked[0] == 9, "lone choice ran")
+	# leaving a game keeps it in the autosave
+	main._on_start("res://data/scenarios/ancient.json")
+	main._on_nation_chosen(main.sim.nation_by_tag("ROM").id)
+	await process_frame
+	main.sim.end_turn()
+	if FileAccess.file_exists(main.AUTOSAVE):
+		DirAccess.remove_absolute(main.AUTOSAVE)
+	main._to_menu()
+	ok(FileAccess.file_exists(main.AUTOSAVE), "menu exit wrote the autosave")
+	var s2 := Simulation.new()
+	ok(s2.load_from(main.AUTOSAVE) == OK if s2.has_method("load_from") else false, "autosave loads")
 	print("FAILURES ", fails)
 	quit(1 if fails > 0 else 0)

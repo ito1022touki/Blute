@@ -182,7 +182,22 @@ func _on_nation_chosen(nid: int) -> void:
 				ui.guide._begin(int(a.get_slice("=", 1)))
 
 
+## Leaving a game, by the menu or by closing the window, keeps it in the autosave,
+## so "이어 하기" always starts where the player stopped.
+func _save_on_leave() -> void:
+	if not in_game or _busy or sim == null or sim.player == 0:
+		return
+	DirAccess.make_dir_recursive_absolute("user://saves")
+	sim.save_to(AUTOSAVE)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_save_on_leave()
+
+
 func _to_menu() -> void:
+	_save_on_leave()
 	in_game = false
 	picking = false
 	ui.autoplay = false
