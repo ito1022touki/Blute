@@ -17,6 +17,9 @@ func setup(s: Simulation, data: MapData) -> void:
 	sim.units_changed.connect(queue_redraw)
 
 
+const NEUTRAL_ZOOM := 1.4      ## below this zoom an exiled player sees only armies at war with it or friendly
+
+
 func _draw() -> void:
 	if sim == null or sim.era_rule("war_mode") != "units":
 		return
@@ -29,6 +32,10 @@ func _draw() -> void:
 			stacks[k] = []
 		stacks[k].append(u)
 	var seen := _visible_provinces()
+	# A realm in exile has no land to see from, so every army in the world was
+	# drawn and the map was all flags. Zoomed out, it sees only its enemies and
+	# friends; closer in, everyone. The hover card still names any army.
+	var calm := zoom < NEUTRAL_ZOOM and seen.is_empty() and fog_nation != 0 and sim.nation(fog_nation) != null
 	var offset_in_prov := {}
 	for k in stacks:
 		var list: Array = stacks[k]
@@ -38,6 +45,8 @@ func _draw() -> void:
 		if n == null:
 			continue
 		if not seen.is_empty() and not seen.has(pid) and not _friendly(nid):
+			continue
+		if calm and not _friendly(nid) and not sim.diplomacy.at_war_with(fog_nation, nid):
 			continue
 		var c: Vector2 = map_data.get_province(pid)["center"]
 		var slot := int(offset_in_prov.get(pid, 0))
