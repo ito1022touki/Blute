@@ -857,7 +857,7 @@ func show_hud() -> void:
 	_hud.add_child(_alert_row)
 	# our wars hang under the date, each a tug of war that moves as land and battles change hands
 	_war_strip = _vbox(4)
-	_place(_war_strip, Control.PRESET_TOP_LEFT, 8, TOP_H + 14, 392, TOP_H + 136)
+	_place(_war_strip, Control.PRESET_TOP_LEFT, 8, TOP_H + 14, 248, TOP_H + 136)
 	_hud.add_child(_war_strip)
 	# one-off notices: a column of tokens on the right edge, newest at the bottom
 	_notice_col = _vbox(6)
@@ -2044,11 +2044,29 @@ func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 			ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 			ic.custom_minimum_size = Vector2(22, 18)
 			row.add_child(ic)
-			var bar := _bar(100.0 * mine_s / (mine_s + their), "%s %s  %d 대 %d" % [arrow, on.name, int(round(mine_s)), int(round(their))], col.darkened(0.4))
+			# name, then a bare bar, then the figures in the bar's colour: no text over the fill
+			var nm := UiTheme.label(on.name, "Caption")
+			nm.add_theme_color_override("font_color", UiTheme.IVORY)
+			nm.custom_minimum_size = Vector2(118, 0)
+			nm.clip_text = true
+			nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			row.add_child(nm)
+			var bar := _bar(100.0 * mine_s / (mine_s + their), "", col.darkened(0.2))
 			bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			bar.tooltip_text = "우리 군사력 %d, %s %d. %s.\n막대가 길수록 우리가 강합니다. 빨간 막대는 우리보다 강하고 우리를 적대하는 이웃입니다." % [
+			bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			bar.custom_minimum_size.y = 10
+			var tip := "우리 군사력 %d, %s %d. %s.\n막대가 길수록 우리가 강합니다. 빨간색은 우리보다 강하고 우리를 적대하는 이웃입니다." % [
 				int(round(mine_s)), on.name, int(round(their)), note]
+			bar.tooltip_text = tip
 			row.add_child(bar)
+			var fig := UiTheme.label("%s %d 대 %d" % [arrow, int(round(mine_s)), int(round(their))], "Caption")
+			fig.add_theme_color_override("font_color", UiTheme.GOOD if mine_s >= their else (UiTheme.BAD if hostile else UiTheme.IVORY_DIM))
+			fig.custom_minimum_size = Vector2(86, 0)
+			fig.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			row.add_child(fig)
+			row.tooltip_text = tip
+			nm.tooltip_text = tip
+			nm.mouse_filter = Control.MOUSE_FILTER_PASS
 			v.add_child(row)
 	# wars
 	var wars := sim.diplomacy.wars_of(n.id)
@@ -3228,6 +3246,8 @@ func _refresh_wars() -> void:
 		var name := UiTheme.label("%s의 전쟁" % Simulation.jo(foe.name, "와"), "Caption")
 		name.add_theme_color_override("font_color", UiTheme.IVORY)
 		name.add_theme_font_size_override("font_size", 14)
+		name.clip_text = true
+		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(name)
 		var bar := WarBar.new()

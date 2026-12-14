@@ -10,7 +10,7 @@ var value := 0.0:
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(150, 12)
+	custom_minimum_size = Vector2(100, 12)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
