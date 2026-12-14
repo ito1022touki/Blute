@@ -375,10 +375,9 @@ func _save_screenshot(path: String) -> void:
 						u["p"] = sim.neighbors_of(me.capital)[0]
 					sim.military.mark_dirty()
 				_end_turn()
-				ui._clear(ui._dialog_layer)
+				if opts.get("stress", "") != "big":
+					ui._clear(ui._dialog_layer)
 				ui.refresh()
-				if opts.get("stress", "") == "big":
-					ui._show_big_next()
 			if opts.has("tip"):
 				# open the coloured tooltip of a control, as hovering would
 				var target: Control = null
