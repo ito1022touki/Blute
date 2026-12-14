@@ -70,6 +70,7 @@ func _ready() -> void:
 	ui.end_turn_requested.connect(_end_turn)
 	ui.select_units_requested.connect(_select_units_at)
 	ui.player_switch_requested.connect(_switch_player)
+	ui.world_changed.connect(_after_world_change)
 	sim.civil_war_started.connect(_on_civil_war)
 	_set_mode(MapView.Mode.POLITICAL)
 	ui.show_menu(FileAccess.file_exists(QUICKSAVE))
@@ -152,6 +153,7 @@ func _end_turn() -> void:
 	var me := sim.player_nation()
 	var was_exiled := me != null and me.exiled
 	var era_before := sim.era
+	sim.military.interactive = sim.player != 0 and ui.battle_mode == "ask"
 	sim.end_turn()
 	_busy = false
 	for uid in unit_layer.selected_ids.keys():
@@ -168,6 +170,46 @@ func _end_turn() -> void:
 	for offer in sim.pending_peace.duplicate():
 		ui.show_peace_offer(offer)
 	ui.show_next_event()
+	# battles last, so the first thing the player sees is the fight
+	ui.offer_next_battle()
+
+
+## For screenshots: put the player's biggest army next to an enemy and have it attack.
+func _stage_battle() -> void:
+	var me := sim.player_nation()
+	if me == null:
+		return
+	var foe_id := 0
+	for w in sim.diplomacy.wars_of(me.id):
+		var side := sim.diplomacy.side_of(w, me.id)
+		foe_id = int((w["defenders"] if side == "a" else w["attackers"])[0])
+		break
+	if foe_id == 0:
+		return
+	var foe_units := sim.military.land_units_of(foe_id)
+	var mine := sim.military.land_units_of(me.id)
+	if foe_units.is_empty() or mine.is_empty():
+		return
+	var target := int(foe_units[0]["p"])
+	var from := 0
+	for q in sim.neighbors_of(target):
+		if sim.military.passable(me.id, q) and sim.military.enemy_units_at(me.id, q).is_empty():
+			from = q
+			break
+	if from == 0:
+		return
+	var group := []
+	for u in mine.slice(0, 6):
+		u["p"] = from
+		u["path"] = [target]
+		u["mv"] = 2.0
+		group.append(u)
+	# a second enemy unit makes a better fight
+	for v in foe_units.slice(1, 3):
+		v["p"] = target
+	sim.military.mark_dirty()
+	sim.military.interactive = true
+	sim.military._defer_battle(group, target, sim.military.enemy_units_at(me.id, target))
 
 
 func _after_world_change() -> void:
@@ -434,6 +476,24 @@ func _save_screenshot(path: String) -> void:
 				var foe2 := sim.nation_by_tag(String(opts.get("war", "")))
 				if foe2 != null:
 					ui._confirm_war(sim.player_nation(), foe2)
+			elif opts.get("dialog", "") in ["offer", "tactical"]:
+				# make sure a battle is waiting: march the biggest army into an enemy neighbour
+				if sim.military.pending.is_empty():
+					_stage_battle()
+				if opts.get("dialog", "") == "offer":
+					ui.offer_next_battle()
+				elif not sim.military.pending.is_empty():
+					ui._command_battle(sim.military.pending[0])
+					var view: TacticalView = ui._dialog_layer.get_child(ui._dialog_layer.get_child_count() - 1)
+					for r in int(opts.get("rounds", "0")):
+						view._play_round()
+						view.anim = float(opts.get("anim", "1.0"))
+					view.hold_frame = opts.has("anim")
+					if opts.has("pick"):
+						for b in view.tb.side_blocks(view.me):
+							view.sel = int(b["id"])
+							break
+					view._refresh()
 			elif opts.get("dialog", "") == "era":
 				ui.show_era_change()
 			elif opts.get("dialog", "") == "event":

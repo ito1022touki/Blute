@@ -1424,6 +1424,14 @@ func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 	v.add_child(UiTheme.label("군대", "Lead"))
 	v.add_child(_chip("army", "육군 %d, 배 %d" % [land.size(), ships], "", UiTheme.IVORY))
 	v.add_child(_chip("food", "군량 %.1f (턴마다 곡식)" % food, "병사와 말이 먹는 곡식입니다. 곡식이 모자라면 모든 군대가 굶어 약해집니다.", Color("e6c15a")))
+	if own and n.id == sim.player:
+		var tg := CheckButton.new()
+		tg.text = "전투를 직접 지휘할지 묻기"
+		tg.button_pressed = battle_mode == "ask"
+		tg.tooltip_text = "켜 두면 우리 군대가 싸울 때마다 턴이 끝난 뒤 직접 지휘할지 묻습니다."
+		tg.focus_mode = Control.FOCUS_NONE
+		tg.toggled.connect(func(on: bool): battle_mode = "ask" if on else "auto")
+		v.add_child(tg)
 	var starving := 0
 	for u in land:
 		if float(u.get("att", 0.0)) > 0.0:
@@ -1511,7 +1519,93 @@ const INK_BAD := "#a3231a"
 
 ## The account of one battle on a scroll: who fought, the phases with the
 ## losses on each side, and what tipped it, in green and red from our side.
-func show_battle(rep: Dictionary) -> void:
+## Battles the player is in wait until the turn is over. Ask how to fight each one.
+var battle_mode := "ask"          ## "ask" or "auto"
+signal world_changed
+
+
+func offer_next_battle() -> void:
+	var mil := sim.military
+	if mil.pending.is_empty():
+		return
+	if battle_mode == "auto":
+		_auto_all_battles()
+		return
+	var pb: Dictionary = mil.pending[0]
+	var sides := mil.pending_sides(pb)
+	if (sides[0] as Array).is_empty() or (sides[1] as Array).is_empty():
+		mil.resolve_pending_auto(pb)
+		world_changed.emit()
+		offer_next_battle()
+		return
+	var mine_att := mil.pending_player_attacks(pb)
+	var ours: Array = sides[0] if mine_att else sides[1]
+	var theirs: Array = sides[1] if mine_att else sides[0]
+	var foe := sim.nation(int(theirs[0]["n"]))
+	var place: String = _map_data.get_province(int(pb["pid"])).get("name", "")
+	var sum := func(list: Array) -> int:
+		var t := 0.0
+		for u in list:
+			t += float(u["hp"])
+		return int(t)
+	var head := ("%s 군이 %s에서 우리를 막아섭니다." if mine_att else "%s 군이 %s를 공격해 옵니다.") % [foe.name if foe else "?", place]
+	var body := "%s\n우리: 부대 %d개, 병력 %d\n적: 부대 %d개, 병력 %d\n땅: %s" % [head, ours.size(), sum.call(ours),
+		theirs.size(), sum.call(theirs), Military.TERRAIN_NAME.get(mil.terrain_key(int(pb["pid"])), "")]
+	var left := mil.pending.size() - 1
+	if left > 0:
+		body += "\n이번 턴에 남은 전투 %d개" % left
+	var opts := [
+		["직접 지휘", func(): _command_battle(pb), "전장을 보며 대형과 명령을 고릅니다. 3~5분쯤 걸립니다."],
+		["자동으로 결정", func(): _auto_battle(pb), "장군과 병력, 땅에 따라 바로 결판이 납니다."],
+	]
+	if left > 0:
+		opts.append(["이번 턴 전투는 모두 자동", func(): _auto_all_battles(), ""])
+	opts.append(["앞으로 늘 자동", _always_auto_battles, "군사 탭에서 다시 켤 수 있습니다."])
+	dialog("%s 전투" % place, body, opts, -1.0, UiTheme.LAKE)
+
+
+func _always_auto_battles() -> void:
+	battle_mode = "auto"
+	_auto_all_battles()
+
+
+func _auto_battle(pb: Dictionary) -> void:
+	var rep := sim.military.resolve_pending_auto(pb)
+	world_changed.emit()
+	if rep.is_empty():
+		offer_next_battle()
+	else:
+		show_battle(rep, offer_next_battle)
+
+
+func _auto_all_battles() -> void:
+	sim.military.resolve_all_pending()
+	world_changed.emit()
+	refresh()
+
+
+func _command_battle(pb: Dictionary) -> void:
+	var tb := sim.military.start_tactical(pb)
+	if tb == null:
+		world_changed.emit()
+		offer_next_battle()
+		return
+	var view := TacticalView.new()
+	view.theme = root.theme
+	_dialog_layer.add_child(view)
+	view.open(tb, sim)
+	view.finished.connect(func(done: TacticalBattle):
+		view.queue_free()
+		var rep := sim.military.finish_tactical(pb, done)
+		world_changed.emit()
+		refresh()
+		if rep.is_empty():
+			offer_next_battle()
+		else:
+			show_battle(rep, offer_next_battle))
+
+
+func show_battle(rep: Dictionary, then: Callable = Callable()) -> void:
 	var me := sim.player_nation()
 	var my_side := ""
 	if me != null:
@@ -1572,9 +1666,16 @@ func show_battle(rep: Dictionary) -> void:
 	rt.add_theme_constant_override("table_h_separation", 10)
 	rt.add_theme_constant_override("table_v_separation", 3)
 	rt.text = t
-	var opts := [["닫기", func(): pass]]
+	var close := func() -> void:
+		if then.is_valid():
+			then.call()
+	var look := func() -> void:
+		province_requested.emit(int(rep["pid"]))
+		if then.is_valid():
+			then.call()
+	var opts := [["닫기", close]]
 	if int(rep["pid"]) > 0:
-		opts.insert(0, ["그곳을 본다", func(): province_requested.emit(int(rep["pid"]))])
+		opts.insert(0, ["그곳을 본다", look])
 	dialog("전투 기록", "", opts, -1.0, UiTheme.GILT, rt)
 
 

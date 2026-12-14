@@ -213,6 +213,7 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 # ------------------------------------------------------------------ turn loop
 
 func end_turn() -> void:
+	military.resolve_all_pending()
 	_stat_cache.clear()
 	var order := alive_nations()
 	# AI decisions first, then everybody's orders resolve together.
@@ -576,6 +577,7 @@ func to_dict() -> Dictionary:
 
 
 func save_to(path: String) -> Error:
+	military.resolve_all_pending()
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:

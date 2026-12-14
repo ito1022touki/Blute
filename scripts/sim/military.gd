@@ -6,6 +6,10 @@ extends RefCounted
 var sim: Simulation
 var _at := {}            ## province id -> Array of unit dicts (rebuilt when dirty)
 var _at_dirty := true
+## Field battles the player fights are held back until the turn is over, so the
+## player can command them (or let them resolve). Off in tests and headless runs.
+var interactive := false
+var pending: Array = []  ## [{pid, att: [unit], def: [unit]}]
 
 
 func _init(s: Simulation) -> void:
@@ -362,7 +366,7 @@ func resolve_movement() -> void:
 	var order := sim.units.duplicate()
 	_shuffle(order)
 	for u in order:
-		if float(u["hp"]) <= 5.0:
+		if float(u["hp"]) <= 5.0 or bool(u.get("pb", false)):
 			continue
 		_advance(u)
 	_remove_dead()
@@ -414,6 +418,8 @@ func _advance(u: Dictionary) -> void:
 				if v != u and int(v["n"]) == nid and float(v["mv"]) > 0.0 and float(v["hp"]) > 5.0 \
 						and not (v["path"] as Array).is_empty() and int(v["path"][0]) == nxt:
 					group.append(v)
+			if _defer_battle(group, nxt, enemies):
+				return
 			var won := battle(group, nxt, enemies)
 			for v in group:
 				v["mv"] = 0.0
@@ -1264,3 +1270,122 @@ func visible_provinces(nid: int) -> Dictionary:
 
 func sees(nid: int, pid: int) -> bool:
 	return sim.nation(nid) == null or visible_provinces(nid).has(pid)
+
+
+# ------------------------------------------------------------------ battles the player commands
+
+## Hold a field battle the player is in until the turn is over. The armies stop
+## where they stand and do not move until it is fought.
+func _defer_battle(group: Array, pid: int, enemies: Array) -> bool:
+	if not interactive or sim.player == 0:
+		return false
+	var a_nid := int(group[0]["n"])
+	var mine := a_nid == sim.player
+	for v in enemies:
+		if int(v["n"]) == sim.player:
+			mine = true
+	if not mine:
+		return false
+	for pb in pending:
+		if int(pb["pid"]) != pid:
+			continue
+		if int(pb["att"][0]["n"]) != a_nid or int(pb["from"]) != int(group[0]["p"]):
+			return false
+		for v in group:
+			if not (v in pb["att"]):
+				pb["att"].append(v)
+			_hold(v)
+		return true
+	var pb := {"pid": pid, "from": int(group[0]["p"]), "att": group.duplicate(), "def": enemies.duplicate()}
+	pending.append(pb)
+	for v in group:
+		_hold(v)
+	for v in enemies:
+		v["pb"] = true
+	return true
+
+
+func _hold(v: Dictionary) -> void:
+	v["mv"] = 0.0
+	v["pb"] = true
+
+
+## Who is still standing on each side of a held battle.
+func pending_sides(pb: Dictionary) -> Array:
+	var att := []
+	for v in pb["att"]:
+		if float(v["hp"]) > 5.0 and not find_unit(int(v["id"])).is_empty() and int(v["p"]) == int(pb["from"]):
+			att.append(v)
+	var def := []
+	if not att.is_empty():
+		def = enemy_units_at(int(att[0]["n"]), int(pb["pid"]))
+	return [att, def]
+
+
+## Is the player attacking in this held battle?
+func pending_player_attacks(pb: Dictionary) -> bool:
+	return int(pb["att"][0]["n"]) == sim.player
+
+
+## Fight it the usual way (the three phases).
+func resolve_pending_auto(pb: Dictionary) -> Dictionary:
+	var sides := pending_sides(pb)
+	var won := true
+	if not (sides[0] as Array).is_empty() and not (sides[1] as Array).is_empty():
+		won = battle(sides[0], int(pb["pid"]), sides[1])
+	_finish_pending(pb, sides[0], won)
+	return last_battle_at(int(pb["pid"]))
+
+
+## Set up the field for the player to command. Returns null when there is no one
+## left to fight (the battle is then settled).
+func start_tactical(pb: Dictionary) -> TacticalBattle:
+	var sides := pending_sides(pb)
+	if (sides[0] as Array).is_empty() or (sides[1] as Array).is_empty():
+		_finish_pending(pb, sides[0], true)
+		return null
+	var tb := TacticalBattle.new(sim)
+	tb.setup(sides[0], sides[1], int(pb["pid"]), "a" if pending_player_attacks(pb) else "d")
+	return tb
+
+
+func finish_tactical(pb: Dictionary, tb: TacticalBattle) -> Dictionary:
+	var att := []
+	for b in tb.side_blocks("a", true):
+		var u := find_unit(int(b["uid"]))
+		if not u.is_empty():
+			att.append(u)
+	var won := tb.apply()
+	_finish_pending(pb, att, won)
+	return last_battle_at(int(pb["pid"]))
+
+
+func _finish_pending(pb: Dictionary, att: Array, won: bool) -> void:
+	var pid := int(pb["pid"])
+	pending.erase(pb)
+	for v in pb["att"]:
+		v.erase("pb")
+	for v in pb["def"]:
+		v.erase("pb")
+	for v in units_at(pid):
+		v.erase("pb")
+	for v in att:
+		if find_unit(int(v["id"])).is_empty():
+			continue
+		v["mv"] = 0.0
+		var path: Array = v["path"]
+		if won and float(v["hp"]) > 5.0:
+			_enter(v, pid)
+			if not path.is_empty() and int(path[0]) == pid:
+				path.pop_front()
+		else:
+			v["path"] = []
+	_remove_dead()
+	sim.units_changed.emit()
+	sim.map_changed.emit()
+
+
+## Anything still held is fought the usual way (before the next turn, and before saving).
+func resolve_all_pending() -> void:
+	while not pending.is_empty():
+		resolve_pending_auto(pending[0])

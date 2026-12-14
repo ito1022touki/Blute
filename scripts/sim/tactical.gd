@@ -11,7 +11,7 @@ extends RefCounted
 ## Sides are "a" (attacker) and "d" (defender). Sector 0..2 = left, centre,
 ## right from the defender's map side; sector 3 = reserve.
 
-const MAX_ROUNDS := 8
+const MAX_ROUNDS := 10
 const ROUT_AT := 25.0
 const SECTOR_NAME := ["왼쪽", "가운데", "오른쪽", "예비"]
 
@@ -94,6 +94,9 @@ func setup(attackers: Array, defenders: Array, at_pid: int, player := "") -> voi
 	for side in ["a", "d"]:
 		doctrine[side] = _pick_doctrine(side)
 		auto_deploy(side)
+	# the player starts from the plan their own officers would pick, and changes what they like
+	if player_side != "":
+		ai_orders(player_side)
 
 
 func _block(bid: int, u: Dictionary, side: String) -> Dictionary:
@@ -458,6 +461,21 @@ func ai_orders(side: String) -> void:
 			if weak >= 2:
 				b["order"] = "rally"
 				continue
+		# a flanker already on the enemy's side keeps at it
+		if int(b["row"]) == 2:
+			b["order"] = "charge" if is_horse(b) and not bool(b["charged"]) else "advance"
+			continue
+		# with nobody in front, close up on the fight: foot always, horse when there is no flank to ride for
+		if s < 3 and c != "siege" and in_sector(foe, s, false).is_empty() and round_no >= 1 \
+				and (not is_horse(b) or _flank_target(side, s) < 0):
+			var t := _flank_target(side, s)
+			if t < 0:
+				t = _busiest(foe)
+			if t >= 0 and t != s:
+				place(b, t)
+				b["order"] = "advance"
+				_log(round_no + 1, "%s %s 부대가 %s 구역으로 옮겨 갑니다." % [_name(side), b["name"], SECTOR_NAME[t]], side)
+				continue
 		if float(b["ranged"]) > 0.0 and (c == "missile" or gap <= 1):
 			b["order"] = "shoot" if gap <= 1 else ("hold" if doc == "hill" else "advance")
 			if c == "horse_archer" and gap > 1:
@@ -503,6 +521,20 @@ func _formations_in_fight(side: String) -> void:
 
 
 ## An adjacent sector where the enemy line is engaged and our horse can hit its side.
+## The sector where the enemy stands thickest, or -1 if they hold none.
+func _busiest(side: String) -> int:
+	var best := -1
+	var best_v := 0.0
+	for k in 3:
+		var v := 0.0
+		for o in in_sector(side, k, false):
+			v += float(o["str"])
+		if v > best_v:
+			best_v = v
+			best = k
+	return best
+
+
 func _flank_target(side: String, s: int) -> int:
 	var foe := _other(side)
 	var best := -1
@@ -551,6 +583,16 @@ func step() -> void:
 		if String(e.get("note", "")) != "":
 			note = String(e["note"])
 	round_losses.append({"a": la, "d": ld, "note": note})
+	var said := false
+	for l in log_lines:
+		if int(l["round"]) == round_no:
+			said = true
+			break
+	if not said:
+		var close := []
+		for s in 3:
+			close.append(int(gaps[s]))
+		_log(round_no, "양쪽 전열이 서로를 살핍니다." if close.min() > 0 else "맞붙은 채 밀고 밀립니다.", "")
 	_check_end()
 
 
@@ -597,7 +639,7 @@ func _move() -> void:
 		var closing := maxi(step_a, step_d)
 		if closing > 0:
 			gaps[s] = maxi(0, int(gaps[s]) - closing)
-			if int(gaps[s]) == 0:
+			if int(gaps[s]) == 0 and not in_sector("a", s).is_empty() and not in_sector("d", s).is_empty():
 				events.append({"kind": "contact", "sector": s, "note": "%s 구역에서 두 군대가 맞붙었습니다" % SECTOR_NAME[s]})
 				_log(round_no, "%s 구역에서 전열이 맞붙었습니다." % SECTOR_NAME[s], "")
 
@@ -662,6 +704,10 @@ func _side_mult(side: String) -> float:
 			m *= 1.1
 	if side == "a" and _landed:
 		m *= 0.82
+	# the attacker chose the day and the place (the automatic battle gives the same edge
+	# by setting its attack against the defence)
+	if side == "a":
+		m *= 1.15
 	if side == "d" and sim.controller[pid] == d_nid:
 		m *= 1.0 + sim.building_stat(pid, "defense") * 0.5
 	return m
@@ -735,10 +781,14 @@ func _melee() -> void:
 		var pa := _power(A, D, s, "a")
 		var pd := _power(D, A, s, "d")
 		var r := pa / maxf(pd, 0.05)
-		var to_d := clampf(9.0 * pow(r, 0.8), 2.0, 28.0) * rng.randf_range(0.9, 1.1)
-		var to_a := clampf(9.0 / pow(r, 0.8), 2.0, 28.0) * rng.randf_range(0.9, 1.1)
+		var to_d := clampf(12.0 * pow(r, 0.8), 2.5, 34.0) * rng.randf_range(0.9, 1.1)
+		var to_a := clampf(12.0 / pow(r, 0.8), 2.5, 34.0) * rng.randf_range(0.9, 1.1)
 		_deal(D, to_d, Af.size() > 0)
 		_deal(A, to_a, Df.size() > 0)
+		# the side being pushed back feels it
+		var loser: Array = D if to_d > to_a * 1.15 else (A if to_a > to_d * 1.15 else [])
+		for b in loser:
+			b["morale"] = float(b["morale"]) - 6.0
 		events.append({"kind": "clash", "sector": s, "to_a": to_a, "to_d": to_d})
 		for b in A + D:
 			b["contact"] = true
@@ -814,7 +864,7 @@ func _deal(targets: Array, dmg: float, flanked: bool) -> void:
 	for t in front:
 		var d := minf(each * float(FORMATIONS[String(t["formation"])]["def"]) ** -1.0, float(t["str"]))
 		t["str"] = float(t["str"]) - d
-		t["morale"] = float(t["morale"]) - d * 1.1 - (10.0 if flanked else 0.0)
+		t["morale"] = float(t["morale"]) - d * 1.5 - (12.0 if flanked else 0.0)
 		losses[String(t["side"])] = float(losses[String(t["side"])]) + d
 
 
@@ -825,7 +875,7 @@ func _morale_and_routs() -> void:
 		var s := int(b["sector"])
 		# a general nearby steadies men; rest in reserve heals morale
 		if _gen_alive(side) and s < 3 and not _gen_block(side).is_empty() and int(_gen_block(side)["sector"]) == s:
-			b["morale"] = float(b["morale"]) + (12.0 if sim.officers.has_trait(gen[side], "beloved") else 6.0)
+			b["morale"] = float(b["morale"]) + (8.0 if sim.officers.has_trait(gen[side], "beloved") else 4.0)
 		if s == 3:
 			b["morale"] = minf(100.0 * float(b["mbase"]) + 10.0, float(b["morale"]) + 12.0)
 			b["fatigue"] = maxf(0.0, float(b["fatigue"]) - 15.0)
@@ -834,7 +884,9 @@ func _morale_and_routs() -> void:
 			b["gone"] = true
 			newly.append(b)
 			continue
-		if float(b["morale"]) + float(FORMATIONS[String(b["formation"])]["morale"]) < ROUT_AT:
+		# men break sooner once their ranks are thinned
+		var thinned := 1.0 - float(b["str"]) / maxf(float(b["str0"]), 1.0)
+		if float(b["morale"]) + float(FORMATIONS[String(b["formation"])]["morale"]) < ROUT_AT + thinned * 45.0:
 			b["routed"] = true
 			b["order"] = "fall_back"
 			newly.append(b)
@@ -920,13 +972,44 @@ func _check_end() -> void:
 		var sa := strength_of("a") * morale_of("a")
 		var sd := strength_of("d") * morale_of("d")
 		# like the automatic battle: the attacker needs a clear edge to take the field
-		_finish("a" if sa > sd * 1.25 else "d")
+		_finish("a" if sa > sd * 1.1 else "d")
 
 
 func _finish(w: String) -> void:
 	winner = w
 	phase = "done"
+	_pursuit(w)
 	_log(round_no, "%s 군이 전장을 차지했습니다." % _name(w), w)
+
+
+## The winner rides down the beaten army, as in the automatic battle. An army
+## that withdrew in good order loses less.
+func _pursuit(w: String) -> void:
+	var l := _other(w)
+	var losers := side_blocks(l, true).filter(func(b): return float(b["str"]) > 0.0 and not bool(b.get("captured", false)))
+	if losers.is_empty():
+		return
+	var push := 0.0
+	for b in active(w):
+		push += float(b["pursuit"])
+	var chase := clampf(3.0 + push / maxf(losers.size(), 1.0) * 3.0, 2.0, 30.0)
+	var g: Dictionary = gen[l]
+	if not g.is_empty() and sim.officers.has_trait(g, "cautious"):
+		chase *= 0.5
+	var gw: Dictionary = gen[w]
+	if not gw.is_empty() and sim.officers.has_trait(gw, "aggressive"):
+		chase *= 1.3
+	if retreated == l:
+		chase *= 0.4
+	var total := 0.0
+	for b in losers:
+		var d := minf(chase * (1.5 if bool(b["routed"]) else 1.0), float(b["str"]))
+		b["str"] = float(b["str"]) - d
+		total += d
+	losses[l] = float(losses[l]) + total
+	round_losses.append({"a": total if l == "a" else 0.0, "d": total if l == "d" else 0.0,
+		"note": "%s 군이 물러나는 적을 뒤쫓았습니다" % _name(w), "name": "추격"})
+	_log(round_no, "%s 군이 달아나는 적을 뒤쫓아 %d명 남짓을 더 쓰러뜨렸습니다." % [_name(w), int(round(total))], w)
 
 
 ## The player gives up the field: the army withdraws in order.
@@ -996,7 +1079,7 @@ func apply() -> bool:
 	var phases := []
 	for i in round_losses.size():
 		var rl: Dictionary = round_losses[i]
-		phases.append({"name": "%d라운드" % (i + 1), "a": float(rl["a"]) / maxf(side_blocks("a", true).size(), 1.0),
+		phases.append({"name": String(rl.get("name", "%d라운드" % (i + 1))), "a": float(rl["a"]) / maxf(side_blocks("a", true).size(), 1.0),
 			"d": float(rl["d"]) / maxf(side_blocks("d", true).size(), 1.0), "note": rl["note"]})
 	var rep := {
 		"id": sim.next_battle_id, "turn": sim.turn, "year": sim.years_label(), "pid": pid,
