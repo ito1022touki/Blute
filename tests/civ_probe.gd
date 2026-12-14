@@ -34,4 +34,16 @@ func _init() -> void:
 		if t % 5 == 4 or t == 0:
 			print("t%d %.2fs units %d stacked %d at-war %d alive %d stats %s" % [t + 1, dt, sim.units.size(), stacked, wars, sim.alive_nations().size(), str(sim.civ.stats)])
 	print("slowest turn %.2fs" % slow)
+	var seen2 := {}
+	for u in sim.units:
+		if sim.civ.is_naval(u): continue
+		var p := int(u["p"])
+		if seen2.has(p):
+			var n := sim.nation(int(u["n"]))
+			var other: Dictionary = seen2[p]
+			var free := 0
+			for q in sim.provinces_of(n.id):
+				if sim.civ.land_unit_at(q).is_empty(): free += 1
+			print("stack p%d %s ctrl=%s other=%s own=%d free=%d units=%d mv=%.1f st=%s" % [p, n.tag, sim.nation(sim.controller[p]).tag if sim.nation(sim.controller[p]) else "-", sim.nation(int(other["n"])).tag, sim.provinces_of(n.id).size(), free, sim.military.land_units_of(n.id).size(), float(u.get("mv", 0)), String(u.get("st", ""))])
+		seen2[p] = u
 	quit()

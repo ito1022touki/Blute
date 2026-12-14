@@ -774,6 +774,22 @@ func _save_screenshot(path: String) -> void:
 				_shot_hover = int(hv) if hv.is_valid_int() else (sim.player_nation().capital if sim.player_nation() else 0)
 			if opts.has("civstage"):
 				_shot_hover = _civ_stage(String(opts["civstage"]))
+				if opts.has("civpromo"):
+					var pu := unit_layer.selected_unit()
+					if not pu.is_empty():
+						pu["lvl"] = 2
+						pu["xp"] = 50
+						pu["perks"] = ["shieldwall"]
+						pu["promo"] = 1
+				if opts.has("civhit") and _shot_hover > 0:
+					var hu := unit_layer.selected_unit()
+					if not hu.is_empty():
+						unit_layer.pull_hits()
+						unit_layer._fx.clear()
+						sim.civ.attack(hu, _shot_hover)
+						unit_layer.fx_freeze = float(String(opts["civhit"]))
+						unit_layer.refresh_reach()
+						_shot_hover = -1
 				if opts.get("civselect", "") == "1":
 					var su := unit_layer.selected_unit()
 					if not su.is_empty():

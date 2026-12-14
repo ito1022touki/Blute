@@ -18,7 +18,19 @@ const HEAL_FRIEND := 10.0
 const HEAL_ENEMY := 5.0
 const CITY_HEAL := 20.0
 const XP_LEVELS := [15, 45, 90]
-const PROMO_STR := 5
+const CITY_STRIKE_MAX := 30.0
+const PROMO_STR := 3
+## what a unit may learn each time it rises a rank (one pick a rank)
+const PERKS := {
+	"shock": {"name": "돌격 훈련", "desc": "근접 공격할 때 힘 +7", "icon": "sword"},
+	"shieldwall": {"name": "방패벽", "desc": "공격받을 때 힘 +7", "icon": "walls"},
+	"marksman": {"name": "명사수", "desc": "원거리 공격 힘 +7", "icon": "bow"},
+	"rough": {"name": "험지 전투", "desc": "언덕, 산, 숲, 늪에서 싸울 때 힘 +6", "icon": "land"},
+	"breaker": {"name": "성벽 부수기", "desc": "도시를 칠 때 힘 +10", "icon": "assault"},
+	"pursuit": {"name": "강행군", "desc": "이동력 +1", "icon": "horse"},
+	"medic": {"name": "군의관", "desc": "턴마다 체력 10 더 회복", "icon": "herb"},
+}
+const ROUGH := ["hills", "mountains", "forest", "marsh"]
 const FLANK_EACH := 2
 const FLANK_MAX := 8
 const HORSE := ["heavy_cav", "light_cav", "horse_archer", "chariot"]
@@ -27,6 +39,8 @@ const HORSE := ["heavy_cav", "light_cav", "horse_archer", "chariot"]
 var city_hp := {}
 ## province id -> turn the city was last struck (it heals when left alone)
 var city_hit := {}
+## recent blows, for the map to show (not saved): from, to, damage each way
+var hits := []
 ## counters for probes and tests
 var stats := {}
 
@@ -66,7 +80,72 @@ func is_naval(u: Dictionary) -> bool:
 
 
 func max_mp(u: Dictionary) -> float:
-	return maxf(1.0, ceilf(float(def_of(u)["moves"]) / 2.0))
+	return maxf(1.0, ceilf(float(def_of(u)["moves"]) / 2.0)) + (1.0 if has_perk(u, "pursuit") else 0.0)
+
+
+func has_perk(u: Dictionary, id: String) -> bool:
+	return (u.get("perks", []) as Array).has(id)
+
+
+## Ranks waiting for a pick.
+func promo_left(u: Dictionary) -> int:
+	return int(u.get("promo", 0))
+
+
+## What this unit could learn now, best fits first.
+func perk_options(u: Dictionary) -> Array:
+	var c := cls(u)
+	var out := []
+	var order := []
+	if is_naval(u):
+		order = ["shock", "shieldwall", "pursuit", "medic"]
+	elif c == "siege":
+		order = ["breaker", "shieldwall", "medic", "pursuit"]
+	elif is_ranged(u):
+		order = ["marksman", "rough", "shieldwall", "medic", "pursuit"]
+	elif c in HORSE:
+		order = ["shock", "pursuit", "breaker", "medic", "shieldwall"]
+	elif c == "spear":
+		order = ["shieldwall", "rough", "shock", "breaker", "medic"]
+	else:
+		order = ["shock", "breaker", "rough", "shieldwall", "medic", "pursuit"]
+	for id in order:
+		if not has_perk(u, id):
+			out.append(id)
+	return out
+
+
+func take_perk(u: Dictionary, id: String) -> bool:
+	if promo_left(u) <= 0 or not perk_options(u).has(id):
+		return false
+	var list: Array = u.get("perks", [])
+	list.append(id)
+	u["perks"] = list
+	u["promo"] = promo_left(u) - 1
+	if id == "pursuit" and float(u.get("mv", 0.0)) > 0.0:
+		u["mv"] = float(u["mv"]) + 1.0
+	mil().mark_dirty()
+	return true
+
+
+## Perks that bear on one fight. role: "att" or "def".
+func _perk_mods(u: Dictionary, role: String, vs_city: bool, fight_pid: int, mods: Array) -> int:
+	var got := []
+	if role == "att" and not is_ranged(u) and has_perk(u, "shock"):
+		got.append(["shock", 7])
+	if role == "def" and has_perk(u, "shieldwall"):
+		got.append(["shieldwall", 7])
+	if role == "att" and is_ranged(u) and has_perk(u, "marksman"):
+		got.append(["marksman", 7])
+	if role == "att" and vs_city and has_perk(u, "breaker"):
+		got.append(["breaker", 10])
+	if has_perk(u, "rough") and mil().terrain_key(fight_pid) in ROUGH:
+		got.append(["rough", 6])
+	var t := 0
+	for g in got:
+		mods.append([String(PERKS[g[0]]["name"]), int(g[1])])
+		t += int(g[1])
+	return t
 
 
 func melee_str(u: Dictionary) -> int:
@@ -102,9 +181,14 @@ func _gain_xp(u: Dictionary, amount: int) -> void:
 	while level(u) < XP_LEVELS.size() and int(u["xp"]) >= int(XP_LEVELS[level(u)]):
 		u["lvl"] = level(u) + 1
 		u["hp"] = minf(100.0, float(u["hp"]) + 30.0)
+		u["promo"] = promo_left(u) + 1
 		if int(u["n"]) == sim.player:
-			sim.notify("%s 부대가 %d단계로 승급했습니다 (힘 +%d)" % [def_of(u)["name"], level(u), PROMO_STR * level(u)],
+			sim.notify("%s 부대가 %d단계로 승급했습니다. 부대를 골라 새 기술을 익히세요" % [def_of(u)["name"], level(u)],
 				"war", [sim.player], int(u["p"]))
+		else:
+			var opts := perk_options(u)
+			if not opts.is_empty():
+				take_perk(u, String(opts[0]))
 
 
 # ================================================================== cities
@@ -273,7 +357,7 @@ func reachable(u: Dictionary) -> Dictionary:
 				# embark: a whole turn, only from a fresh start
 				if cur != start or mp < full or not blk.is_empty():
 					continue
-				if m._sea_crossing_blocked(u, cur, q):
+				if _sea_closed(nid, cur, q):
 					continue
 				lm = 0.0
 			elif mp >= cost:
@@ -294,6 +378,18 @@ func reachable(u: Dictionary) -> Dictionary:
 
 
 ## Provinces this unit could attack standing at `from`.
+## Enemy ships off either shore close the crossing unless a ship of ours waits
+## at the shore to see the army over. (A pure check: nothing is fought here.)
+func _sea_closed(nid: int, from: int, to: int) -> bool:
+	var m := mil()
+	if m.enemy_fleets_near(nid, from).is_empty() and m.enemy_fleets_near(nid, to).is_empty():
+		return false
+	for v in m.ships_at(from):
+		if int(v["n"]) == nid:
+			return false
+	return true
+
+
 func _strike_targets(u: Dictionary, from: int) -> Array:
 	var nid := int(u["n"])
 	var out := []
@@ -561,6 +657,7 @@ func preview(u: Dictionary, pid: int) -> Dictionary:
 		a_str = ranged_str(u, true) if ranged else melee_str(u)
 		a_mods.append(["%s 공격" % ("원거리" if ranged else "근접"), a_str])
 		a_str += _common(u, a_mods)
+		a_str += _perk_mods(u, "att", true, pid, a_mods)
 		if cls(u) == "siege":
 			pass
 		elif not ranged:
@@ -573,10 +670,12 @@ func preview(u: Dictionary, pid: int) -> Dictionary:
 		a_mods.append(["%s 공격" % ("원거리" if ranged else "근접"), a_str])
 		a_str += _common(u, a_mods)
 		a_str += _matchups(u, foe, pid, a_mods)
+		a_str += _perk_mods(u, "att", false, pid, a_mods)
 		d_str = defense_str(foe)
 		d_mods.append(["방어", d_str])
 		d_str += _common(foe, d_mods)
 		d_str += _matchups(foe, u, pid, d_mods)
+		d_str += _perk_mods(foe, "def", false, pid, d_mods)
 		var tdef := float(sim.economy.province_terrain(pid).get("defense", 1.0))
 		var tb := int(round((tdef - 1.0) * 10.0))
 		if tb != 0 and not is_naval(foe):
@@ -720,6 +819,7 @@ func attack(u: Dictionary, pid: int, r: Dictionary = {}) -> Dictionary:
 				_enter(u, pid)
 	m._remove_dead()
 	m.mark_dirty()
+	_log_hit(from, pid, to_def, to_att, killed, att_died, String(p["kind"]), int(u["n"]), int(p.get("foe_nation", 0)))
 	sim.units_changed.emit()
 	p["to_def"] = to_def
 	p["to_att"] = to_att
@@ -727,6 +827,18 @@ func attack(u: Dictionary, pid: int, r: Dictionary = {}) -> Dictionary:
 	p["att_died"] = att_died
 	p["done"] = true
 	return p
+
+
+func _log_hit(from: int, to: int, dd: float, da: float, killed: bool, died: bool, kind: String, an: int, dn: int) -> void:
+	hits.append({"from": from, "to": to, "dd": dd, "da": da, "killed": killed, "died": died, "kind": kind, "an": an, "dn": dn})
+	if hits.size() > 400:
+		var drop := hits.size() - 300
+		hits = hits.slice(drop)
+		hit_base += drop
+
+
+## index of hits[0] among every blow ever logged, so the map can tell new ones
+var hit_base := 0
 
 
 func _hurt(u: Dictionary, dmg: float) -> void:
@@ -806,6 +918,8 @@ func end_phase() -> void:
 				amt = HEAL_FRIEND
 			if is_city(pid) and c == nid:
 				amt += 5.0
+			if has_perk(u, "medic"):
+				amt += 10.0
 			u["hp"] = minf(100.0, float(u["hp"]) + amt)
 		if acted:
 			u["dug"] = 0
@@ -881,9 +995,10 @@ func _city_strikes() -> void:
 			var cs := int(city_strength(q)[0])
 			var dmods := []
 			var ds := defense_str(target) + _common(target, dmods)
-			var dmg := _dmg(cs - ds) * sim.rng.randf_range(0.85, 1.15) * 0.8
+			var dmg := minf(CITY_STRIKE_MAX, _dmg(cs - 8 - ds) * sim.rng.randf_range(0.85, 1.15) * 0.7)
 			_hurt(target, dmg)
 			target["hit"] = true
+			_log_hit(q, int(target["p"]), dmg, 0.0, float(target["hp"]) <= 0.0, false, "city_strike", c, int(target["n"]))
 			if int(target["n"]) == sim.player and float(target["hp"]) <= 0.0:
 				sim.notify("%s의 화살에 우리 %s 부대가 쓰러졌습니다" % [sim.place_name(q), def_of(target)["name"]], "battle", [sim.player], q)
 	m._remove_dead()
@@ -895,29 +1010,46 @@ func spill(u: Dictionary) -> void:
 	var pid := int(u["p"])
 	if _blocker(u, pid).is_empty():
 		return
-	var nid := int(u["n"])
+	var q := room(int(u["n"]), pid, is_naval(u), u)
+	if q > 0:
+		u["p"] = q
+		mil().mark_dirty()
+
+
+## The nearest province of our own, reached over our own land (or coast, for a
+## ship), with no unit of that kind in it; 0 when every one is taken.
+func room(nid: int, pid: int, naval: bool, me: Dictionary = {}) -> int:
 	var seen := {pid: true}
 	var queue := [pid]
-	var steps := {pid: 0}
 	while not queue.is_empty():
 		var p: int = queue.pop_front()
-		if int(steps[p]) >= 5:
-			continue
-		var nb: Array = mil().step_targets(nid, p, true) if is_naval(u) else sim.neighbors_of(p)
+		var nb: Array = mil().step_targets(nid, p, true) if naval else sim.neighbors_of(p)
 		for q in nb:
 			if seen.has(q):
 				continue
 			seen[q] = true
 			if sim.controller[q] != nid:
 				continue
-			if is_naval(u) and not sim.map.get_province(q).get("coastal", false):
+			if naval and not sim.map.get_province(q).get("coastal", false):
 				continue
-			if _blocker(u, q).is_empty():
-				u["p"] = q
-				mil().mark_dirty()
-				return
-			steps[q] = int(steps[p]) + 1
+			var there := ship_at(q, me) if naval else land_unit_at(q, me)
+			if there.is_empty():
+				return q
 			queue.append(q)
+	return 0
+
+
+## Free places of our own for new land units, less those already promised to
+## recruits in training.
+func free_places(nid: int) -> int:
+	var free := 0
+	for q in sim.provinces_of(nid):
+		if sim.controller[q] == nid and land_unit_at(q).is_empty():
+			free += 1
+	for r in sim.recruit_queue:
+		if int(r["n"]) == nid and int(r["t"]) >= 0 and not sim.rules.units[int(r["t"])].get("naval", false):
+			free -= 1
+	return free
 
 
 # ================================================================== computer players
@@ -1191,6 +1323,8 @@ func to_dict() -> Dictionary:
 
 
 func load_dict(d: Dictionary) -> void:
+	hit_base += hits.size()
+	hits.clear()
 	city_hp.clear()
 	city_hit.clear()
 	for k in d.get("hp", {}):
@@ -1200,5 +1334,7 @@ func load_dict(d: Dictionary) -> void:
 
 
 func reset() -> void:
+	hit_base += hits.size()
+	hits.clear()
 	city_hp.clear()
 	city_hit.clear()

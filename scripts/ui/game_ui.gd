@@ -2188,6 +2188,39 @@ func _civ_unit_card(u: Dictionary, me: NationRegistry.Nation) -> Control:
 		tips.append("주둔 중: 명령을 내릴 때까지 다음 부대 순서에서 빠집니다")
 	box.tooltip_text = "\n".join(tips)
 	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	var perks: Array = u.get("perks", [])
+	if not perks.is_empty():
+		var names := []
+		var descs := []
+		for id in perks:
+			names.append(String(CivCombat.PERKS[id]["name"]))
+			descs.append("%s: %s" % [CivCombat.PERKS[id]["name"], CivCombat.PERKS[id]["desc"]])
+		var pl := UiTheme.label("익힌 기술: " + ", ".join(names), "Caption")
+		pl.add_theme_color_override("font_color", UiTheme.GILT)
+		pl.tooltip_text = "\n".join(descs)
+		pl.mouse_filter = Control.MOUSE_FILTER_PASS
+		box.add_child(pl)
+	if mine and civ.promo_left(u) > 0:
+		var head := UiTheme.label("승급: 새 기술 하나를 고르세요", "Caption", true)
+		head.add_theme_color_override("font_color", UiTheme.GOOD)
+		box.add_child(head)
+		var pf := HFlowContainer.new()
+		pf.add_theme_constant_override("h_separation", 4)
+		pf.add_theme_constant_override("v_separation", 4)
+		for id in (civ.perk_options(u) as Array).slice(0, 4):
+			var pk: Dictionary = CivCombat.PERKS[id]
+			var pb := UiTheme.icon_button(String(pk["icon"]), String(pk["name"]), 18)
+			pb.focus_mode = Control.FOCUS_NONE
+			pb.tooltip_text = String(pk["desc"])
+			var pid_s := String(id)
+			pb.pressed.connect(func():
+				if civ.take_perk(u, pid_s):
+					Sfx.play("fame")
+					toast("%s: %s" % [pk["name"], pk["desc"]])
+					sim.units_changed.emit()
+				refresh())
+			pf.add_child(pb)
+		box.add_child(pf)
 	if mine:
 		var row := _hbox(4)
 		var fb := UiTheme.icon_button("walls", "주둔 (F)", 18, "GhostButton")
@@ -2291,7 +2324,7 @@ func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 	v.add_child(UiTheme.label("군대", "Lead"))
 	v.add_child(_chip("army", "육군 %d, 배 %d" % [land.size(), ships], "", UiTheme.IVORY))
 	v.add_child(_chip("food", "군량 %.1f (턴마다 곡식)" % food, "병사와 말이 먹는 곡식입니다. 곡식이 모자라면 모든 군대가 굶어 약해집니다.", Color("e6c15a")))
-	if own and n.id == sim.player:
+	if own and n.id == sim.player and not sim.civ.on():
 		var tg := CheckButton.new()
 		tg.text = "전투를 직접 지휘할지 묻기"
 		tg.button_pressed = battle_mode == "ask"

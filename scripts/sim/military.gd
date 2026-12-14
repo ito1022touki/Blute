@@ -140,6 +140,8 @@ func spawn_units(n: NationRegistry.Nation, count: int) -> void:
 	if types.is_empty():
 		return
 	var pid := n.capital if sim.nations.owner_of[n.capital] == n.id else sim.provinces_of(n.id)[0]
+	if sim.civ.on():
+		count = mini(count, maxi(0, sim.civ.free_places(n.id)))
 	for i in count:
 		# strongest available, alternating with the best defender
 		var best: int = types[0]
@@ -157,6 +159,8 @@ func spawn_units(n: NationRegistry.Nation, count: int) -> void:
 func spawn_starting_armies() -> void:
 	for n in sim.alive_nations():
 		var count := clampi(1 + n.province_count / 8, 1, 12)
+		if sim.civ.on():
+			count = mini(count, maxi(1, sim.provinces_of(n.id).size() - 1))
 		var types := best_unit_types(n)
 		for i in count:
 			var t: int = types[i % mini(types.size(), 2)]
@@ -263,6 +267,8 @@ func can_hire_merc(n: NationRegistry.Nation) -> String:
 		return "고용할 병사가 없습니다"
 	if sim.nations.owner_of[n.capital] != n.id or sim.controller[n.capital] != n.id:
 		return "수도를 되찾아야 용병이 옵니다"
+	if sim.civ.on() and sim.civ.free_places(n.id) <= 0:
+		return "용병을 둘 빈 땅이 없습니다 (한 땅에 한 부대)"
 	if mercs_of(n.id) >= merc_cap(n):
 		return "용병은 %d부대까지 씁니다 (땅 10곳마다 1부대 더)" % merc_cap(n)
 	if n.gold < merc_cost(n):
@@ -302,6 +308,8 @@ func can_recruit(n: NationRegistry.Nation, pid: int, t: int) -> String:
 			return "내 땅에서만 모집할 수 있습니다"
 		if d.get("naval", false) and not sim.map.get_province(pid).get("coastal", false):
 			return "배는 해안에서만 만듭니다"
+		if sim.civ.on() and not d.get("naval", false) and sim.civ.free_places(n.id) <= 0:
+			return "부대를 둘 빈 땅이 없습니다 (한 땅에 한 부대)"
 	var c := recruit_cost(n, t)
 	if n.gold < c["gold"] or n.production < c["production"] or n.manpower < c["manpower"]:
 		return "금 %d, 생산 %d, 인력 %d가 필요합니다" % [int(c["gold"]), int(c["production"]), int(c["manpower"])]

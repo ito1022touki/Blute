@@ -116,6 +116,16 @@ static func collect(sim: Simulation) -> Array:
 			elif (u["path"] as Array).is_empty():
 				idle += 1
 				idle_pid = int(u["p"])
+		var promo := 0
+		var promo_pid := -1
+		if sim.civ.on():
+			for u in sim.military.units_of(me.id):
+				if sim.civ.promo_left(u) > 0:
+					promo += 1
+					promo_pid = int(u["p"])
+		if promo > 0:
+			out.append(_a("promo", "star", WARN, "승급할 부대 %d" % promo,
+				"싸워서 경험을 쌓은 부대가 새 기술을 익힐 수 있습니다.\n부대를 고르면 오른쪽 지역 카드에 고를 기술이 나옵니다.", "", promo_pid))
 		if idle > 0 and sim.civ.on():
 			out.append(_a("idle", "helmet", WARN, "움직일 수 있는 부대 %d" % idle,
 				"이번 턴 아직 움직이지 않은 부대가 %d개 있습니다.\nN 키로 차례대로 고르고, F 키로 그 자리를 지키게 할 수 있습니다." % idle, "", idle_pid))

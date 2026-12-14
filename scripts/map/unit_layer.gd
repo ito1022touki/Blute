@@ -11,6 +11,12 @@ var font: Font
 ## Unit-per-province war: what the selected unit can reach and strike this turn.
 var reach := {}
 var hover_pid := 0
+## blows being shown: streak from attacker to target, then the damage rising
+var _fx := []
+var _hits_seen := 0
+var _fx_next := 0.0
+var fx_freeze := -1.0           ## screenshots: show every blow at this age (seconds)
+const FX_LIFE := 1.9
 
 
 func setup(s: Simulation, data: MapData) -> void:
@@ -136,6 +142,11 @@ func _banner(at: Vector2, s: float, col: Color, count: int, hp: float, selected:
 
 
 func _process(_d: float) -> void:
+	if not _fx.is_empty():
+		var now := Time.get_ticks_msec() / 1000.0
+		if fx_freeze < 0.0:
+			_fx = _fx.filter(func(f): return now - float(f["t0"]) < FX_LIFE)
+		queue_redraw()
 	# keep banner size steady while zooming
 	var z := get_viewport().get_canvas_transform().get_scale().x
 	if absf(z - float(get_meta("z", 0.0))) > 0.001:
@@ -155,9 +166,35 @@ func selected_unit() -> Dictionary:
 
 
 func _on_units_changed() -> void:
+	pull_hits()
 	if sim.civ.on():
 		refresh_reach()
 	else:
+		queue_redraw()
+
+
+## New blows the player can see start their little show; the computer's blows of
+## one turn follow each other a moment apart, at most a few seconds in all.
+func pull_hits() -> void:
+	if sim == null or not sim.civ.on():
+		return
+	var total := sim.civ.hit_base + sim.civ.hits.size()
+	if _hits_seen < sim.civ.hit_base or _hits_seen > total:
+		_hits_seen = sim.civ.hit_base
+	var now := Time.get_ticks_msec() / 1000.0
+	for i in range(_hits_seen - sim.civ.hit_base, sim.civ.hits.size()):
+		var h: Dictionary = sim.civ.hits[i]
+		if fog_nation != 0 and not (is_seen(int(h["to"])) or is_seen(int(h["from"]))):
+			continue
+		if _fx.size() >= 40:
+			break
+		var f := h.duplicate()
+		var t0 := clampf(_fx_next, now, now + 3.0)
+		f["t0"] = t0
+		_fx_next = t0 + 0.14
+		_fx.append(f)
+	_hits_seen = total
+	if not _fx.is_empty():
 		queue_redraw()
 
 
@@ -256,6 +293,70 @@ func _draw_civ() -> void:
 				var at3 := c3 + Vector2(dx, 0)
 				if view.has_point(at3):
 					_attack_mark(at3, zoom, int(q) == hover_pid)
+	_draw_fx(zoom, view)
+
+
+## One blow: a streak (a volley arcs, a charge runs straight), a flash where it
+## lands, then the damage rising and fading. Our losses red, the foe's gold.
+func _draw_fx(zoom: float, view: Rect2) -> void:
+	if _fx.is_empty():
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	var me := sim.player
+	for f in _fx:
+		var age := fx_freeze if fx_freeze >= 0.0 else now - float(f["t0"])
+		if age < 0.0 or age > FX_LIFE:
+			continue
+		var a: Vector2 = map_data.get_province(int(f["from"]))["center"]
+		var b: Vector2 = map_data.get_province(int(f["to"]))["center"]
+		if not view.grow(200.0 / zoom).has_point(b):
+			continue
+		var kind := String(f["kind"])
+		var volley := kind == "ranged" or kind == "city_strike"
+		var travel := 0.45
+		var p := clampf(age / travel, 0.0, 1.0)
+		var px := 1.0 / zoom
+		if p < 1.0 or age < travel + 0.15:
+			var hot := Color(1.0, 0.86, 0.45)
+			if volley:
+				# a few arrows on an arc
+				for j in 3:
+					var pj := clampf(p - j * 0.08, 0.0, 1.0)
+					var mid := a.lerp(b, pj)
+					mid.y -= sin(pj * PI) * a.distance_to(b) * 0.28
+					var back := a.lerp(b, maxf(pj - 0.06, 0.0))
+					back.y -= sin(maxf(pj - 0.06, 0.0) * PI) * a.distance_to(b) * 0.28
+					draw_line(back, mid, Color(hot, 0.9 * (1.0 - p * 0.4)), 2.2 * px, true)
+			else:
+				var tip := a.lerp(b, p)
+				draw_line(a.lerp(b, maxf(p - 0.35, 0.0)), tip, Color(UiTheme.BAD.lightened(0.2), 0.85), 4.0 * px, true)
+		if age >= travel:
+			var t := age - travel
+			# the flash where it lands
+			if t < 0.35:
+				var r := (10.0 + 26.0 * t / 0.35) * px
+				draw_circle(b, r, Color(1.0, 0.9, 0.6, 0.55 * (1.0 - t / 0.35)))
+				draw_arc(b, r * 1.2, 0, TAU, 24, Color(1.0, 0.75, 0.3, 0.8 * (1.0 - t / 0.35)), 2.0 * px, true)
+			var fade := clampf(1.0 - (t - 0.8) / 0.65, 0.0, 1.0)
+			var rise := 34.0 * minf(t / 1.2, 1.0)
+			var ours_hit := int(f["dn"]) == me
+			_float_text(b, rise, "-%d" % int(round(float(f["dd"]))), UiTheme.BAD if ours_hit else Color("ffd36b"), fade, zoom, 26)
+			if bool(f["killed"]):
+				_float_text(b, rise + 26.0, "격파", UiTheme.BAD if ours_hit else Color("ffd36b"), fade, zoom, 20)
+			if float(f["da"]) >= 0.5:
+				var ours_att := int(f["an"]) == me
+				_float_text(a, rise * 0.8, "-%d" % int(round(float(f["da"]))), UiTheme.BAD if ours_att else Color("ffd36b"), fade, zoom, 20)
+
+
+func _float_text(at: Vector2, rise: float, txt: String, col: Color, alpha: float, zoom: float, size: int) -> void:
+	if alpha <= 0.0:
+		return
+	draw_set_transform(at, 0.0, Vector2.ONE / zoom)
+	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var pos := Vector2(-tw * 0.5, -28.0 - rise)
+	draw_string_outline(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 6, Color(0.05, 0.03, 0.02, 0.9 * alpha))
+	draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(col, alpha))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _city_bar(at: Vector2, frac: float, zoom: float) -> void:
@@ -340,6 +441,14 @@ func _token(at: Vector2, u: Dictionary, n: NationRegistry.Nation, zoom: float) -
 	for i in lvl:
 		var sp := bp + Vector2(bw + (3.2 + i * 4.4) / zoom, bh * 0.5)
 		draw_circle(sp, 1.8 / zoom, UiTheme.GILT)
+	if int(u["n"]) == fog_nation and sim.civ.promo_left(u) > 0:
+		# a rank to spend: a green chevron above the figure
+		var top := foot - Vector2(0, h * 0.98 + 6.0 / zoom)
+		var cw := 7.0 / zoom
+		var chev := PackedVector2Array([top + Vector2(-cw, cw * 0.6), top + Vector2(0, -cw * 0.4), top + Vector2(cw, cw * 0.6),
+			top + Vector2(cw, cw * 1.3), top + Vector2(0, cw * 0.3), top + Vector2(-cw, cw * 1.3)])
+		draw_colored_polygon(chev, UiTheme.GOOD)
+		draw_polyline(chev + PackedVector2Array([chev[0]]), Color(0.05, 0.04, 0.02), 1.2 / zoom, true)
 	if int(u.get("dug", 0)) > 0 and not sim.civ.is_naval(u):
 		# fortified: a small palisade mark at the left of the bar
 		var fp := bp + Vector2(-4.0 / zoom, bh * 0.5)

@@ -800,6 +800,13 @@ func _int_keys_units(list: Array) -> Array:
 		u["st"] = String(u.get("st", ""))
 		u["xp"] = int(u.get("xp", 0))
 		u["lvl"] = int(u.get("lvl", 0))
+		if u.has("promo"):
+			u["promo"] = int(u["promo"])
+		if u.has("perks"):
+			var pk: Array = []
+			for x in u["perks"]:
+				pk.append(String(x))
+			u["perks"] = pk
 		var path: Array = []
 		for x in u.get("path", []):
 			path.append(int(x))

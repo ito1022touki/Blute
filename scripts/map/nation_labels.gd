@@ -317,7 +317,12 @@ func _place(l: Dictionary, zoom: float) -> void:
 			var cp: Vector2 = map_data.get_province(up)["center"]
 			if absf(cp.x - base.x) > reach_r or absf(cp.y - base.y) > reach_r:
 				continue
-			boxes.append(Rect2(cp + Vector2(-13.0, -23.0) / z, Vector2(32.0, 34.0) / z))
+			if sim.civ.on():
+				# a figure on its round base, as big as the unit layer draws it
+				var fpx := clampf(24.0 * z, 30.0, 60.0)
+				boxes.append(Rect2(cp + Vector2(-0.6 * fpx, -1.25 * fpx) / z, Vector2(1.2 * fpx, 1.6 * fpx) / z))
+			else:
+				boxes.append(Rect2(cp + Vector2(-13.0, -23.0) / z, Vector2(32.0, 34.0) / z))
 	var near := []                ## letters of names placed before this one, close enough to matter
 	for t in _taken:
 		var tp: Vector2 = t[0]
