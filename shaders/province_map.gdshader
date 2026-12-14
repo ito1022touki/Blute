@@ -20,6 +20,11 @@ uniform int hovered_id = 0;
 uniform bool show_nation_borders = true;
 
 uniform vec4 sea_color : source_color = vec4(0.11, 0.19, 0.22, 1.0);
+uniform vec4 parchment : source_color = vec4(0.80, 0.72, 0.55, 1.0);
+// how far (screen px) the inner colour wash along nation borders reaches
+uniform float border_wash_px = 7.0;
+// coastal ripple lines drawn into the sea, at these distances (screen px)
+uniform vec3 ripple_px = vec3(5.0, 10.0, 17.0);
 uniform vec4 shallow_color : source_color = vec4(0.24, 0.34, 0.33, 1.0);
 uniform vec4 varnish : source_color = vec4(0.62, 0.50, 0.30, 1.0);
 uniform vec4 coast_color : source_color = vec4(0.16, 0.14, 0.11, 1.0);
@@ -129,12 +134,56 @@ void fragment() {
 	vec3 col;
 	float st = strokes(p);
 	if (id == 0) {
-		col = coast ? shallow_color.rgb : sea_color.rgb;
-		col = mix(col, col * (0.75 + 0.5 * st), paint);
+		// distance to the nearest land, in rings of screen pixels
+		float near = 99.0;
+		for (int r = 0; r < 3; r++) {
+			float rad = ripple_px[r];
+			for (int i = 0; i < 8; i++) {
+				if (near > 90.0 && id_at(p + dirs[i] * rad * tpp) != 0) {
+					near = rad;
+				}
+			}
+		}
+		float shallow = near < 90.0 ? 1.0 - near / (ripple_px.z * 1.4) : 0.0;
+		col = mix(sea_color.rgb, shallow_color.rgb, shallow * 0.8);
+		if (coast) {
+			col = shallow_color.rgb * 1.1;
+		}
+		col = mix(col, col * (0.78 + 0.44 * st), paint);
+		// engraved ripple lines that follow the coast, like an old chart
+		float ring_at = 0.0;
+		for (int r = 0; r < 3; r++) {
+			float rad = ripple_px[r];
+			float inside = 0.0;
+			float outside = 0.0;
+			for (int i = 0; i < 8; i += 2) {
+				inside += id_at(p + dirs[i] * (rad - 0.7) * tpp) != 0 ? 1.0 : 0.0;
+				outside += id_at(p + dirs[i] * (rad + 0.7) * tpp) != 0 ? 1.0 : 0.0;
+			}
+			if (inside == 0.0 && outside > 0.0) {
+				ring_at = 1.0 - float(r) * 0.28;
+			}
+		}
+		col = mix(col, coast_color.rgb * 1.6, ring_at * 0.45 * paint);
 	} else {
 		col = lookup(color_lookup, id).rgb;
+		// pigment, not screen colour: pull toward the parchment ground
+		float luma = dot(col, vec3(0.299, 0.587, 0.114));
+		col = mix(col, vec3(luma), 0.22 * paint);
+		col = mix(col, col * parchment.rgb * 1.35, 0.30 * paint);
+		// a darker wash of the nation's own colour inside its border
+		if (show_nation_borders) {
+			float wash = 0.0;
+			for (int i = 0; i < 8; i++) {
+				int nw = id_at(p + dirs[i] * border_wash_px * tpp);
+				if (nw != 0 && nw != id && owner_of(nw) != own) {
+					wash = 1.0;
+				}
+			}
+			col = mix(col, col * 0.62, wash * 0.55);
+		}
 		// glaze: a varnish tint and uneven paint thickness
-		col = mix(col, col * varnish.rgb * 1.55, 0.35 * paint);
+		col = mix(col, col * varnish.rgb * 1.55, 0.25 * paint);
 		col *= mix(1.0, 0.86 + 0.24 * st, paint);
 		vec4 ctrl = lookup(ctrl_lookup, id);
 		if (ctrl.a > 0.5) {

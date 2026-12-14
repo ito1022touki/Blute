@@ -20,7 +20,7 @@ func _draw() -> void:
 	if sim == null or sim.era_rule("war_mode") != "units":
 		return
 	var zoom := get_viewport().get_canvas_transform().get_scale().x
-	var s := clampf(14.0 / zoom, 3.0, 28.0)          # banner size in map texels
+	var s := clampf(17.0 / zoom, 3.5, 34.0)          # banner size in map texels
 	var stacks := {}                                   # "pid:n" -> [units]
 	for u in sim.units:
 		var k := "%d:%d" % [int(u["p"]), int(u["n"])]
@@ -65,18 +65,37 @@ func _draw() -> void:
 
 
 func _banner(at: Vector2, s: float, col: Color, count: int, hp: float, selected: bool) -> void:
-	var r := Rect2(at - Vector2(s * 0.55, s * 0.9), Vector2(s * 1.1, s * 1.1))
-	draw_rect(r.grow(s * 0.12), UiTheme.GILT if selected else Color(0.08, 0.05, 0.03))
-	draw_rect(r, col.darkened(0.15))
-	# health along the bottom edge
-	draw_rect(Rect2(r.position + Vector2(0, r.size.y - s * 0.14), Vector2(r.size.x * hp / 100.0, s * 0.14)),
-		UiTheme.VERDIGRIS if hp > 50.0 else UiTheme.LAKE)
-	# pole
-	draw_line(at + Vector2(-s * 0.55, s * 0.2), at + Vector2(-s * 0.55, s * 0.6), Color(0.08, 0.05, 0.03), s * 0.12)
-	var fs := int(maxf(s * 0.8, 6.0))
+	# A standard: dark pole, swallowtail flag in the nation colour with a gilt
+	# hem, and a round medallion at the foot carrying the number of units.
+	var ink := Color(0.07, 0.045, 0.03)
+	var top := at + Vector2(-s * 0.35, -s * 1.25)
+	var foot := at + Vector2(-s * 0.35, s * 0.15)
+	if selected:
+		draw_circle(foot, s * 0.75, Color(UiTheme.GILT, 0.35))
+	draw_line(top, foot, ink, s * 0.14)
+	var w := s * 1.15
+	var h := s * 0.72
+	var flag := PackedVector2Array([top + Vector2(s * 0.05, 0), top + Vector2(w, 0),
+		top + Vector2(w * 0.78, h * 0.5), top + Vector2(w, h), top + Vector2(s * 0.05, h)])
+	var shadow := PackedVector2Array()
+	for p in flag:
+		shadow.append(p + Vector2(s * 0.08, s * 0.08))
+	draw_colored_polygon(shadow, Color(0, 0, 0, 0.35))
+	draw_colored_polygon(flag, col.darkened(0.1))
+	var hem := flag.duplicate()
+	hem.append(flag[0])
+	draw_polyline(hem, UiTheme.GILT if selected else UiTheme.GILT.darkened(0.3), maxf(s * 0.07, 0.4))
+	# health as a band across the flag
+	var band := Rect2(top + Vector2(s * 0.1, h * 0.78), Vector2((w * 0.72) * clampf(hp / 100.0, 0.0, 1.0), h * 0.12))
+	draw_rect(band, UiTheme.IVORY if hp > 50.0 else UiTheme.LAKE.lightened(0.3))
+	# medallion
+	draw_circle(foot, s * 0.48, ink)
+	draw_circle(foot, s * 0.40, UiTheme.GILT if selected else UiTheme.GILT.darkened(0.15))
+	draw_circle(foot, s * 0.32, UiTheme.WALNUT)
+	var fs := int(maxf(s * 0.5, 5.0))
 	var txt := str(count)
-	var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_CENTER, -1, fs).x
-	draw_string(font, Vector2(at.x - w * 0.5, r.position.y + r.size.y * 0.72), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiTheme.IVORY)
+	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_string(font, foot + Vector2(-tw * 0.5, fs * 0.36), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiTheme.IVORY)
 
 
 func _process(_d: float) -> void:

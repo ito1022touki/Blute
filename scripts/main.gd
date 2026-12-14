@@ -16,6 +16,7 @@ const AUTOPLAY_DELAY := 0.6
 
 @onready var map_view: MapView = $MapView
 @onready var unit_layer: UnitLayer = $UnitLayer
+@onready var labels: NationLabels = $NationLabels
 @onready var camera: MapCamera = $MapCamera
 @onready var ui: GameUI = $GameUI
 
@@ -50,6 +51,7 @@ func _ready() -> void:
 	map_view.setup(map_data, sim.nations)
 	unit_layer.setup(sim, map_data)
 	unit_layer.visible = false
+	labels.setup(sim, map_data)
 	camera.setup(Vector2(map_data.width, map_data.height))
 	ui.bind(sim)
 	ui.mode_requested.connect(_set_mode)
@@ -125,7 +127,7 @@ func _switch_player(nid: int) -> void:
 	ui.focus_nation = nid
 	map_view.focus_nation = nid
 	unit_layer.selected_ids.clear()
-	map_view.refresh_all()
+	_refresh_map()
 	ui.refresh()
 
 
@@ -155,7 +157,7 @@ func _end_turn() -> void:
 
 
 func _after_world_change() -> void:
-	map_view.refresh_all()
+	_refresh_map()
 	unit_layer.queue_redraw()
 	ui.refresh()
 
@@ -197,6 +199,13 @@ func _quick_load() -> void:
 func _set_mode(mode: int) -> void:
 	map_view.set_mode(mode)
 	ui.set_mode(mode)
+	labels.visible = mode in [MapView.Mode.POLITICAL, MapView.Mode.DIPLOMACY, MapView.Mode.IDEOLOGY]
+
+
+## Colours and the engraved names both follow who owns what.
+func _refresh_map() -> void:
+	map_view.refresh_all()
+	labels.rebuild()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -227,6 +236,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					_quick_save()
 			KEY_F9:
 				_quick_load()
+			KEY_TAB:
+				if in_game:
+					ui.toggle_ledger()
 			KEY_F3:
 				_start_benchmark()
 
@@ -257,7 +269,7 @@ func _click(pid: int) -> void:
 		if me == null:
 			map_view.focus_nation = owner
 			if map_view.mode == MapView.Mode.DIPLOMACY:
-				map_view.refresh_all()
+				_refresh_map()
 	ui.refresh()
 
 

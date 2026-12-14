@@ -284,6 +284,9 @@ def main() -> None:
     os.makedirs(os.path.join(ROOT, "data", "scenarios"), exist_ok=True)
     anc = build_ancient(provinces, m, hist, ancient)
     mod = build_modern(provinces, m, admin0)
+    from recolor import recolor
+    recolor(anc["nations"], provinces, curated=True)
+    recolor(mod["nations"], provinces, curated=False)
     links = sea_links(provinces, m)
     for name, obj in (("ancient", anc), ("modern", mod)):
         with open(os.path.join(ROOT, "data", "scenarios", f"{name}.json"), "w", encoding="utf-8") as fh:
