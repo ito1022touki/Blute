@@ -114,7 +114,10 @@ func hover_province(pid: int, delta: float, at_screen := Vector2(-1, -1)) -> voi
 		_hover_tip.add_theme_stylebox_override("panel", UiFrames.panel(false, false, 0.94))
 		_hover_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(_hover_tip)
-	var key := "%d:%d:%d" % [pid, sim.turn, sim.units.size()]
+	var hp_sum := 0
+	for hu in sim.military.units_at(pid):
+		hp_sum += int(hu["hp"]) + 1000 * int(hu.get("lvl", 0))
+	var key := "%d:%d:%d:%d" % [pid, sim.turn, sim.units.size(), hp_sum]
 	if not _hover_tip.visible or String(_hover_tip.get_meta("key", "")) != key:
 		_clear(_hover_tip)
 		_hover_tip.set_meta("key", key)
@@ -142,6 +145,19 @@ func hover_province(pid: int, delta: float, at_screen := Vector2(-1, -1)) -> voi
 			oc.add_theme_color_override("font_color", UiTheme.BAD)
 			v.add_child(oc)
 		# who stands here: in a war the first thing worth knowing about a place
+		if sim.civ.on():
+			var meh := sim.player_nation()
+			if meh == null or sim.military.sees(meh.id, pid):
+				for u in sim.military.units_at(pid):
+					var card := _civ_unit_card(u, null)
+					card.custom_minimum_size = Vector2(250, 0)
+					card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					v.add_child(HSeparator.new())
+					v.add_child(card)
+			_hover_tip.reset_size()
+			_hover_tip.visible = true
+			_place_hover(at_screen)
+			return
 		var here := {}
 		for u in sim.units:
 			if int(u["p"]) == pid:
@@ -164,6 +180,10 @@ func hover_province(pid: int, delta: float, at_screen := Vector2(-1, -1)) -> voi
 			v.add_child(row)
 		_hover_tip.reset_size()
 	_hover_tip.visible = true
+	_place_hover(at_screen)
+
+
+func _place_hover(at_screen: Vector2) -> void:
 	var vp := root.get_viewport_rect().size
 	var at := (at_screen if at_screen.x >= 0 else root.get_local_mouse_position()) + Vector2(18, 20)
 	var sz := _hover_tip.get_combined_minimum_size()
@@ -2158,8 +2178,11 @@ func _civ_unit_card(u: Dictionary, me: NationRegistry.Nation) -> Control:
 	nm.add_child(ar)
 	var lvl := civ.level(u)
 	var title: String = ("용병 " if u.get("merc", false) else "") + String(d["name"])
-	var tl := UiTheme.label("%s %s%s" % [un.name if un else "?", title, ("  " + "★".repeat(lvl)) if lvl > 0 else ""], "Caption", true)
+	var tl := UiTheme.label("%s %s%s" % [un.name if un else "?", title, ("  " + "★".repeat(lvl)) if lvl > 0 else ""], "Caption")
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tl.clip_text = true
+	tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	tl.custom_minimum_size.x = 120
 	nm.add_child(tl)
 	col.add_child(nm)
 	var hb := HpBar.new()
