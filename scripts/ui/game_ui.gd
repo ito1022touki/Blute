@@ -422,7 +422,79 @@ func show_pick() -> void:
 	_pick_card = _vbox(8)
 	card.add_child(_pick_card)
 	_mode_bar(_pick)
+	_pick_pins = Control.new()
+	_pick_pins.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pick_pins.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pick.add_child(_pick_pins)
+	_pick.move_child(_pick_pins, 0)
+	_pick_pins.draw.connect(func():
+		for st in _pick_pins.get_meta("stems", []):
+			_pick_pins.draw_line(st[0], st[1], Color(UiTheme.GILT, 0.85), 2.0, true)
+			_pick_pins.draw_circle(st[1], 4.0, UiTheme.GILT))
+	for st in PICK_STARTS:
+		var sn := sim.nation_by_tag(String(st[0]))
+		if sn == null or not sn.is_alive() or sn.capital <= 0:
+			continue
+		var pin := Button.new()
+		pin.text = sn.name
+		pin.icon = UiIcons.arms(sn.tag, sn.color, 18)
+		pin.focus_mode = Control.FOCUS_NONE
+		pin.add_theme_font_override("font", UiTheme.bold)
+		pin.add_theme_font_size_override("font_size", 14)
+		pin.add_theme_color_override("font_color", UiTheme.IVORY)
+		pin.add_theme_color_override("font_hover_color", UiTheme.GILT)
+		for st_name in ["normal", "hover", "pressed"]:
+			var sb := UiFrames.panel(false, false, 0.9 if st_name == "normal" else 1.0)
+			pin.add_theme_stylebox_override(st_name, sb)
+		pin.tooltip_text = String(st[1])
+		pin.set_meta("pid", sn.capital)
+		var cap := sn.capital
+		pin.pressed.connect(func(): province_requested.emit(cap))
+		_pick_pins.add_child(pin)
 	refresh_pick()
+
+
+## Plates over the capitals of the suggested starts while choosing, so Egypt and
+## Macedon can be found by name even where the map has no room to write it.
+var _pick_pins: Control
+
+
+func _process(_delta: float) -> void:
+	if _pick_pins == null or not is_instance_valid(_pick_pins) or _map_data == null:
+		return
+	_pick_pins.visible = not has_dialog()
+	var xf := root.get_viewport().get_canvas_transform()
+	var vp := root.get_viewport_rect().size
+	var pins := _pick_pins.get_children()
+	var at := {}
+	for pin in pins:
+		at[pin] = xf * Vector2(_map_data.get_province(int(pin.get_meta("pid")))["center"])
+	# lowest capital first, each plate above its city; a plate that would sit on
+	# another climbs over it, and a thin stem keeps it tied to its capital
+	pins.sort_custom(func(a, b): return at[a].y > at[b].y)
+	var taken: Array = []
+	var stems: Array = []
+	for pin in pins:
+		var c: Vector2 = at[pin]
+		var sz: Vector2 = (pin as Control).get_combined_minimum_size()
+		var r := Rect2(c - Vector2(sz.x * 0.5, sz.y + 30.0), sz)
+		for _i in 6:
+			var hit := false
+			for t in taken:
+				if r.grow(3).intersects(t):
+					r.position.y = (t as Rect2).position.y - sz.y - 6.0
+					hit = true
+			if not hit:
+				break
+		taken.append(r)
+		(pin as Control).size = sz
+		(pin as Control).position = r.position
+		var on := Rect2(Vector2.ZERO, vp).grow(-20).has_point(c)
+		(pin as Control).visible = on
+		if on:
+			stems.append([Vector2(r.get_center().x, r.end.y), c])
+	_pick_pins.set_meta("stems", stems)
+	_pick_pins.queue_redraw()
 
 
 ## Starts offered to someone who has never played: tag, what the game is like there.
