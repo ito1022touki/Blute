@@ -1526,7 +1526,7 @@ func _army_block(pid: int, me: NationRegistry.Nation) -> void:
 		var types := {}
 		var hp := 0.0
 		for u in list:
-			var tn: String = sim.military.unit_def(u)["name"]
+			var tn: String = ("용병 " if u.get("merc", false) else "") + String(sim.military.unit_def(u)["name"])
 			types[tn] = int(types.get(tn, 0)) + 1
 			hp += float(u["hp"])
 		var parts := []
@@ -1755,6 +1755,20 @@ func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 				toast("%s 장군을 들였습니다 (%s)" % [g["name"], sim.officers.trait_names(g)])
 			refresh())
 		v.add_child(hb)
+		var mt := sim.military.merc_type(n)
+		if mt >= 0:
+			var mname: String = sim.rules.units[mt]["name"]
+			var mwhy := sim.military.can_hire_merc(n)
+			var mb := UiTheme.icon_button("gold", "용병 고용: %s (금 %d)" % [mname, int(sim.military.merc_cost(n))], 18)
+			mb.disabled = mwhy != ""
+			_cost_tint(mb, mwhy)
+			mb.tooltip_text = "용병 고용\n인력 없이 금으로 사는 병사입니다. 수도에서 바로 나옵니다.\n지금 %d / %d부대\n!유지비 두 배, 금이 바닥나면 가장 먼저 떠납니다%s" % [sim.military.mercs_of(n.id), sim.military.merc_cap(n), ("\n\n" + mwhy) if mwhy != "" else ""]
+			mb.pressed.connect(func():
+				if not sim.military.hire_merc(n).is_empty():
+					Sfx.play("recruit")
+					toast("용병 %s 부대가 수도에 도착했습니다" % mname)
+				refresh())
+			v.add_child(mb)
 	# battles
 	var mine := []
 	for i in range(sim.battles.size() - 1, -1, -1):

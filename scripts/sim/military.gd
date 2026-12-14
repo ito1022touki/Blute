@@ -104,7 +104,7 @@ func upkeep(n: NationRegistry.Nation) -> float:
 	var total := 0.0
 	for u in sim.units:
 		if int(u["n"]) == n.id:
-			total += float(unit_def(u)["upkeep"])
+			total += float(unit_def(u)["upkeep"]) * (MERC_UPKEEP if u.get("merc", false) else 1.0)
 	return total * mult
 
 
@@ -169,6 +169,12 @@ func desertion(n: NationRegistry.Nation) -> void:
 	if sim.era_rule("war_mode") == "fronts":
 		n.divisions *= 0.96
 		return
+	# Hired swords go first: one band walks off when the pay stops.
+	for u in sim.units:
+		if int(u["n"]) == n.id and u.get("merc", false):
+			u["hp"] = 0.0
+			sim.notify("%s 급료를 못 받은 용병이 떠났습니다" % Simulation.jo(n.name, "는"), "war", [n.id])
+			break
 	for u in sim.units:
 		if int(u["n"]) == n.id:
 			u["hp"] = float(u["hp"]) - 8.0
@@ -191,7 +197,7 @@ func disband(u: Dictionary) -> bool:
 	if i < 0:
 		return false
 	var n := sim.nation(int(u["n"]))
-	if n != null:
+	if n != null and not u.get("merc", false):
 		n.manpower += float(unit_def(u).get("manpower", 1.0)) * float(u["hp"]) / 100.0 * 0.5
 	sim.units.remove_at(i)
 	_at_dirty = true
@@ -205,6 +211,70 @@ func remove_units_of(nid: int) -> void:
 			keep.append(u)
 	sim.units = keep
 	_at_dirty = true
+
+
+# ------------------------------------------------------------------ mercenaries
+## Gold buys soldiers when the young men run out: no manpower, ready at once,
+## but three times the price, double the upkeep, and the first to leave unpaid.
+const MERC_PRICE := 3.0
+const MERC_UPKEEP := 2.0
+
+func merc_cap(n: NationRegistry.Nation) -> int:
+	return clampi(1 + n.province_count / 10, 1, 6)
+
+
+func mercs_of(nid: int) -> int:
+	var c := 0
+	for u in sim.units:
+		if int(u["n"]) == nid and u.get("merc", false):
+			c += 1
+	return c
+
+
+## The strongest foot or horse a nation could hire: the market sells what it knows.
+func merc_type(n: NationRegistry.Nation) -> int:
+	var best := -1
+	var bs := -1.0
+	for t in best_unit_types(n):
+		var d: Dictionary = sim.rules.units[t]
+		if d.has("cultures") or d.has("tags"):
+			continue
+		var sc := float(d["attack"]) + float(d["defense"])
+		if sc > bs:
+			bs = sc
+			best = t
+	return best
+
+
+func merc_cost(n: NationRegistry.Nation) -> float:
+	var t := merc_type(n)
+	if t < 0:
+		return 0.0
+	return roundf(float(sim.rules.units[t]["cost_gold"]) * MERC_PRICE + float(n.province_count))
+
+
+func can_hire_merc(n: NationRegistry.Nation) -> String:
+	if sim.era_rule("war_mode") != "units":
+		return "이 시대에는 용병을 쓰지 않습니다"
+	if merc_type(n) < 0:
+		return "고용할 병사가 없습니다"
+	if sim.nations.owner_of[n.capital] != n.id or sim.controller[n.capital] != n.id:
+		return "수도를 되찾아야 용병이 옵니다"
+	if mercs_of(n.id) >= merc_cap(n):
+		return "용병은 %d부대까지 씁니다 (땅 10곳마다 1부대 더)" % merc_cap(n)
+	if n.gold < merc_cost(n):
+		return "금 %d가 필요합니다" % int(merc_cost(n))
+	return ""
+
+
+func hire_merc(n: NationRegistry.Nation) -> Dictionary:
+	if can_hire_merc(n) != "":
+		return {}
+	n.gold -= merc_cost(n)
+	var u := _new_unit(n.id, merc_type(n), n.capital)
+	u["merc"] = true
+	sim.units_changed.emit()
+	return u
 
 
 # ------------------------------------------------------------------ recruiting

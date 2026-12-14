@@ -105,14 +105,31 @@ func _upkeep_guard(n: NationRegistry.Nation) -> void:
 	if net >= 0.0 or (at_war and n.gold > -40.0) or (not at_war and n.gold + net * 8.0 > 0.0):
 		return
 	var mine := Array(sim.military.units_of(n.id))
-	mine.sort_custom(func(a, b): return float(sim.military.unit_def(a)["upkeep"]) > float(sim.military.unit_def(b)["upkeep"]))
+	mine.sort_custom(func(a, b): return _upkeep_of(a) > _upkeep_of(b))
 	var mult := 1.0 + sim.stat(n, "upkeep")
 	for u in mine:
 		if net >= 0.3:
 			break
 		if sim.military.disband(u):
-			net += float(sim.military.unit_def(u)["upkeep"]) * mult
+			net += _upkeep_of(u) * mult
 	n.last["net"] = net
+
+
+func _upkeep_of(u: Dictionary) -> float:
+	return float(sim.military.unit_def(u)["upkeep"]) * (sim.military.MERC_UPKEEP if u.get("merc", false) else 1.0)
+
+
+## At war with a full chest and no young men left: buy swords.
+func _hire(n: NationRegistry.Nation, net: float) -> void:
+	if not sim.diplomacy.is_at_war(n.id) or (n.manpower >= 6.0 and n.gold < 400.0):
+		return
+	var cost := sim.military.merc_cost(n)
+	if cost <= 0.0 or n.gold < cost * 1.2 + 30.0 or sim.rng.randf() > 0.5:
+		return
+	var t := sim.military.merc_type(n)
+	if net - float(sim.rules.units[t]["upkeep"]) * sim.military.MERC_UPKEEP < 0.5:
+		return
+	sim.military.hire_merc(n)
 
 
 # ------------------------------------------------------------------ politics
@@ -438,6 +455,8 @@ func _recruit(n: NationRegistry.Nation) -> void:
 				net -= float(sim.rules.units[int(r["t"])]["upkeep"]) * mult
 	if _rich(n):
 		target *= 1.3
+	if have < target:
+		_hire(n, net)
 	if have >= target or net < 1.0:
 		return
 	var types := sim.military.best_unit_types(n)
