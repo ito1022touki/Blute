@@ -1,20 +1,23 @@
 class_name TacticalView
 extends Control
-## A field battle seen from above, like a staff officer's map on the campaign
-## table: painted ground, hachured hills, lacquered wooden counters, and ink
-## arrows for every order. The player's army stands at the bottom.
+## A field battle seen from above, painted like the campaign map it comes from:
+## the ground takes the map's own colours around the province, and each unit is
+## a little formation of painted soldiers in its nation's colours, with a small
+## name plate. Ink arrows show every order. The player's army stands at the bottom.
 ##
-## The one loud thing is the field itself (the hachures and the ink); the side
-## panel and buttons stay in the game's quiet walnut-and-gilt.
+## The one loud thing is the field and its soldiers; the side panel and buttons
+## stay in the game's quiet walnut-and-gilt.
 
 signal finished(tb: TacticalBattle)
 
 const PANEL_W := 404.0
 const HEAD_H := 70.0
 const FOOT_H := 66.0
-const BAND_H := 78.0          ## reserve strip at the top (enemy) and bottom (us)
-const BW := 112.0             ## counter size
-const BH := 60.0
+const BAND_H := 84.0          ## reserve strip at the top (enemy) and bottom (us)
+const BW := 116.0             ## a unit's footprint: soldiers above, name plate below
+const BH := 72.0
+const FIG_H := 50.0           ## height of the soldiers' part
+const FEAT := {"": 0, "hill": 1, "forest": 2, "marsh": 3, "river": 4, "town": 5}
 const ROUND_T := 1.5          ## seconds the picture of a round takes
 const INK := Color("23170c")
 const PAPER := Color("efe2c2")
@@ -32,8 +35,11 @@ var me := "a"
 var foe := "d"
 var sel := -1
 
+var field_rect: ColorRect
 var ground: Control
 var overlay: Control
+var map_center := Vector2(-1, -1)   ## the province on the campaign map, in map pixels
+var fx := {}                  ## block id -> {"charge", "clash", "rout"} for the round's picture
 var panel_box: VBoxContainer
 var log_rt: RichTextLabel
 var head_box: HBoxContainer
@@ -62,6 +68,13 @@ func open(battle: TacticalBattle, s: Simulation) -> void:
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(back)
+	field_rect = ColorRect.new()
+	field_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/battle_field.gdshader")
+	field_rect.material = mat
+	add_child(field_rect)
+	_setup_field(mat)
 	ground = Control.new()
 	ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ground.draw.connect(_draw_ground)
@@ -91,7 +104,7 @@ func _col(s: int) -> Rect2:
 
 
 func _gap_px() -> float:
-	return _field().size.y * 0.085
+	return _field().size.y * 0.075
 
 
 ## Y of a side's front row in a sector (top-left corner of the counters).
@@ -104,13 +117,35 @@ func _front_y(side: String, s: int) -> float:
 
 func _row_y(side: String, s: int, row: int) -> float:
 	var y := _front_y(side, s)
-	var step := BH + 10.0
+	var step := BH + 8.0
 	if row == 1:
 		return y + step if side == me else y - step
 	return y
 
 
+func _setup_field(mat: ShaderMaterial) -> void:
+	var fe := Vector3i(int(FEAT.get(String(tb.field[0]), 0)), int(FEAT.get(String(tb.field[1]), 0)), int(FEAT.get(String(tb.field[2]), 0)))
+	mat.set_shader_parameter("feat", fe)
+	mat.set_shader_parameter("ford", tb.ford)
+	mat.set_shader_parameter("def_top", me == "a")
+	mat.set_shader_parameter("seed", float(tb.pid % 97) * 0.37)
+	mat.set_shader_parameter("land", GROUND.get(tb.terr, GROUND["plains"]))
+	if map_center.x >= 0.0 and ResourceLoader.exists(MapView.TERRAIN_PATH):
+		var tex: Texture2D = load(MapView.TERRAIN_PATH)
+		var msz := Vector2(tex.get_size())
+		mat.set_shader_parameter("terrain_tex", tex)
+		mat.set_shader_parameter("has_terrain", true)
+		mat.set_shader_parameter("map_uv", map_center / msz)
+		mat.set_shader_parameter("span", Vector2(46.0, 30.0) / msz)
+
+
 func _layout() -> void:
+	var fr := _field()
+	field_rect.position = fr.position
+	field_rect.size = fr.size
+	var mat := field_rect.material as ShaderMaterial
+	mat.set_shader_parameter("field_px", fr.size)
+	mat.set_shader_parameter("band", BAND_H / maxf(fr.size.y, 1.0))
 	ground.position = Vector2.ZERO
 	ground.size = size
 	overlay.position = Vector2.ZERO
@@ -157,15 +192,16 @@ func _positions() -> Dictionary:
 					var x := c.position.x + 4.0 if left else c.end.x - BW - 4.0
 					out[int(list[i]["id"])] = Vector2(x, oy + (BH * 0.45 if side == me else -BH * 0.45) + i * 6.0)
 				continue
-			var per := maxi(1, int((c.size.x - 12.0) / (BW + 8.0)))
+			var gapx := 12.0
+			var per := maxi(1, int((c.size.x - 24.0 + gapx) / (BW + gapx)))
 			for i in list.size():
 				var line := i / per
 				var k := i % per
 				var n_here := mini(per, list.size() - line * per)
-				var x0 := c.position.x + (c.size.x - (n_here * (BW + 8.0) - 8.0)) * 0.5
+				var x0 := c.position.x + (c.size.x - (n_here * (BW + gapx) - gapx)) * 0.5
 				var y := _row_y(side, s, r)
-				var dy := float(line) * (BH * 0.35)
-				out[int(list[i]["id"])] = Vector2(x0 + k * (BW + 8.0), y + (dy if side == me else -dy))
+				var dy := float(line) * (BH * 0.45)
+				out[int(list[i]["id"])] = Vector2(x0 + k * (BW + gapx) + float(line) * BW * 0.3, y + (dy if side == me else -dy))
 	return out
 
 
@@ -187,7 +223,22 @@ func _pos_of(bid: int) -> Vector2:
 	var from: Vector2 = prev_pos.get(bid, to)
 	var t := clampf(anim / 0.55, 0.0, 1.0)
 	t = t * t * (3.0 - 2.0 * t)
-	return from.lerp(to, t)
+	var p := from.lerp(to, t)
+	if anim >= 1.0 or not fx.has(bid):
+		return p
+	var e: Dictionary = fx[bid]
+	var b := tb.block_by_id(bid)
+	var toward := -1.0 if String(b.get("side", me)) == me else 1.0
+	# a charge lunges at the enemy and settles back
+	if bool(e.get("charge", false)):
+		var k := clampf((anim - 0.15) / 0.55, 0.0, 1.0)
+		p.y += toward * sin(k * PI) * 18.0
+	# a clash shoves both lines to and fro
+	if bool(e.get("clash", false)) and anim > 0.42 and anim < 0.9:
+		var k2 := (anim - 0.42) / 0.48
+		p.x += sin(_clock * 55.0 + float(bid)) * 2.4 * (1.0 - k2)
+		p.y += toward * sin(k2 * PI) * 6.0
+	return p
 
 
 func _block_at(p: Vector2) -> Dictionary:
@@ -208,170 +259,74 @@ func _draw_ground() -> void:
 	if tb == null:
 		return
 	var f := _field()
-	var base: Color = GROUND.get(tb.terr, GROUND["plains"])
-	ground.draw_rect(f, base)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(tb.rng.seed) ^ 0x5eed
-	# brushwork: short dabs of lighter and darker paint
-	for i in 900:
-		var p := f.position + Vector2(rng.randf() * f.size.x, rng.randf() * f.size.y)
-		var c := base.lightened(rng.randf_range(0.0, 0.18)) if rng.randf() < 0.5 else base.darkened(rng.randf_range(0.0, 0.16))
-		c.a = rng.randf_range(0.3, 0.6)
-		var w := rng.randf_range(12.0, 44.0)
-		ground.draw_set_transform(p, rng.randf_range(-0.5, 0.5), Vector2.ONE)
-		ground.draw_rect(Rect2(-w * 0.5, -2.0, w, rng.randf_range(2.5, 5.0)), c)
-	ground.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# reserve strips: a little darker, like the edge of the table
-	var shade := Color(0, 0, 0, 0.16)
-	ground.draw_rect(Rect2(f.position, Vector2(f.size.x, BAND_H)), shade)
-	ground.draw_rect(Rect2(Vector2(f.position.x, f.end.y - BAND_H), Vector2(f.size.x, BAND_H)), shade)
 	var lf: Font = UiTheme.regular if UiTheme.regular else get_theme_default_font()
 	for pr in [[f.position.y + 18.0, "적 예비대"], [f.end.y - BAND_H + 18.0, "우리 예비대"]]:
-		ground.draw_string(lf, Vector2(f.position.x + 12.0, pr[0]), pr[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(PAPER, 0.75))
-	# features, sector by sector
-	var river_cols := []
+		ground.draw_string_outline(lf, Vector2(f.position.x + 12.0, pr[0]), pr[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(INK, 0.6))
+		ground.draw_string(lf, Vector2(f.position.x + 12.0, pr[0]), pr[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(PAPER, 0.85))
 	for s in 3:
-		match String(tb.field[s]):
-			"hill":
-				_draw_hill(s, rng)
-			"forest":
-				_draw_forest(s, rng)
-			"marsh":
-				_draw_marsh(s, rng)
-			"town":
-				_draw_town(s)
-			"river":
-				river_cols.append(s)
-	if not river_cols.is_empty():
-		_draw_river(river_cols)
-	# sector dividers: thin ink rules, dashed
-	for s in [1, 2]:
-		var x := _col(s).position.x
-		var y := f.position.y + BAND_H
-		while y < f.end.y - BAND_H:
-			ground.draw_line(Vector2(x, y), Vector2(x, minf(y + 10.0, f.end.y - BAND_H)), Color(INK, 0.35), 1.5)
-			y += 18.0
-	# sector names with their ground
+		if String(tb.field[s]) == "town":
+			_draw_town(s)
+	# sector names, and what the ground there does, green when it helps us
 	var font: Font = UiTheme.bold if UiTheme.bold else get_theme_default_font()
 	for s in 3:
 		var c := _col(s)
-		var txt: String = TacticalBattle.SECTOR_NAME[s]
-		if String(tb.field[s]) != "":
-			txt += ": " + tb.feature_name(String(tb.field[s]))
 		var at := Vector2(c.position.x + 12.0, c.position.y + 22.0)
-		ground.draw_string_outline(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(PAPER, 0.85))
-		ground.draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, INK)
-	# frame of the map, with the paint darkening toward its edge
-	for k in 10:
-		ground.draw_rect(f.grow(-float(k) * 3.0), Color(0, 0, 0, 0.05), false, 3.0)
+		ground.draw_string_outline(font, at, TacticalBattle.SECTOR_NAME[s], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(PAPER, 0.85))
+		ground.draw_string(font, at, TacticalBattle.SECTOR_NAME[s], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, INK)
+		var eff := _ground_effect(s)
+		if eff.is_empty():
+			continue
+		var tw := font.get_string_size(TacticalBattle.SECTOR_NAME[s], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		_chip(ground, Vector2(at.x + tw + 10.0, at.y - 15.0), String(eff[0]), eff[1])
+	# frame of the field
 	ground.draw_rect(f, INK, false, 3.0)
 	ground.draw_rect(f.grow(-5.0), Color(INK, 0.4), false, 1.0)
 
 
-## A hill in the hachure style of old staff maps: ring contours with short strokes
-## running downhill. It stands on the defender's side.
-func _draw_hill(s: int, rng: RandomNumberGenerator) -> void:
-	var c := _col(s)
-	var on_top := me == "a"    # the defender holds it; we are at the bottom
-	var cy := c.position.y + c.size.y * (0.24 if on_top else 0.76)
-	var center := Vector2(c.position.x + c.size.x * 0.5, cy)
-	var rx := c.size.x * 0.40
-	var ry := c.size.y * 0.20
-	ground.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	for k in range(4, 0, -1):
-		var f := float(k) / 4.0
-		var col := Color(GROUND.get(tb.terr, GROUND["plains"])).lightened(0.05 + 0.06 * (4 - k))
-		_ellipse_fill(center, rx * f, ry * f, col)
-	for k in range(4, 0, -1):
-		var f := float(k) / 4.0
-		_ellipse_line(center, rx * f, ry * f, Color(INK, 0.55), 1.2)
-		# hachures from this contour outward
-		var n := int(30 * f) + 10
-		for i in n:
-			var a := TAU * float(i) / float(n) + rng.randf() * 0.05
-			var p := center + Vector2(cos(a) * rx * f, sin(a) * ry * f)
-			var dir := Vector2(cos(a) * rx, sin(a) * ry).normalized()
-			ground.draw_line(p, p + dir * (9.0 + 4.0 * f), Color(INK, 0.6), 1.3)
-	_ellipse_fill(center, 4.0, 4.0, INK)
+## What the ground of a sector does, and for whom: [text, colour], or [].
+func _ground_effect(s: int) -> Array:
+	var we_defend := me == "d"
+	var good := UiTheme.GOOD
+	var bad := UiTheme.BAD
+	var amber := Color("e6b450")
+	match String(tb.field[s]):
+		"hill":
+			return ["%s 언덕: 방어 +18%%, 사격 +20%%" % ("▲" if we_defend else "▼"), good if we_defend else bad]
+		"river":
+			if s == tb.ford:
+				return ["%s 여울: 건너는 쪽 -7%%" % ("▼" if we_defend else "▲"), bad if we_defend else good]
+			return ["%s 강: 건너는 쪽 -20%%, 느림" % ("▲" if we_defend else "▼"), good if we_defend else bad]
+		"town":
+			return ["%s 마을 어귀: 방어 +20%%" % ("▲" if we_defend else "▼"), good if we_defend else bad]
+		"forest":
+			return ["숲: 화살, 말 -40%", amber]
+		"marsh":
+			return ["늪: 모두 -15%, 말 -40%", amber]
+	return []
 
 
-func _ellipse_fill(c: Vector2, rx: float, ry: float, col: Color) -> void:
-	var pts := PackedVector2Array()
-	for i in 48:
-		var a := TAU * float(i) / 48.0
-		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
-	ground.draw_colored_polygon(pts, col)
-
-
-func _ellipse_line(c: Vector2, rx: float, ry: float, col: Color, w: float) -> void:
-	var pts := PackedVector2Array()
-	for i in 49:
-		var a := TAU * float(i) / 48.0
-		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
-	ground.draw_polyline(pts, col, w, true)
-
-
-func _draw_forest(s: int, rng: RandomNumberGenerator) -> void:
-	var c := _col(s)
-	for i in 70:
-		var p := c.position + Vector2(rng.randf_range(16.0, c.size.x - 16.0), rng.randf_range(20.0, c.size.y - 20.0))
-		if absf(p.y - (c.position.y + c.size.y * 0.5)) < 26.0:
-			continue
-		var r := rng.randf_range(7.0, 13.0)
-		ground.draw_circle(p + Vector2(2, 3), r, Color(0, 0, 0, 0.18))
-		ground.draw_circle(p, r, Color("3f5a2f").lightened(rng.randf() * 0.12))
-		ground.draw_arc(p, r, 0.0, TAU, 16, Color(INK, 0.6), 1.2)
-		ground.draw_circle(p + Vector2(-r * 0.3, -r * 0.3), r * 0.35, Color("6e8a4a", 0.7))
-
-
-func _draw_marsh(s: int, rng: RandomNumberGenerator) -> void:
-	var c := _col(s)
-	for i in 14:
-		var p := c.position + Vector2(rng.randf_range(20.0, c.size.x - 20.0), rng.randf_range(20.0, c.size.y - 20.0))
-		_ellipse_fill(p, rng.randf_range(18.0, 40.0), rng.randf_range(6.0, 12.0), Color("7f9a94", 0.55))
-	for i in 60:
-		var p := c.position + Vector2(rng.randf_range(10.0, c.size.x - 10.0), rng.randf_range(10.0, c.size.y - 10.0))
-		for k in 3:
-			var dx := float(k - 1) * 3.0
-			ground.draw_line(p + Vector2(dx, 0), p + Vector2(dx * 1.8, -8.0 - k % 2 * 3.0), Color(INK, 0.55), 1.1)
-
-
-func _draw_river(cols: Array) -> void:
-	# one band across the sectors it runs through, between the two lines
-	var x0 := _col(int(cols.min())).position.x
-	var x1 := _col(int(cols.max())).end.x
-	var mid := _col(1).position.y + _col(1).size.y * 0.5
-	var top := PackedVector2Array()
-	var bot := PackedVector2Array()
-	var x := x0
-	while x <= x1 + 0.1:
-		var w := sin(x * 0.018) * 10.0 + sin(x * 0.047) * 4.0
-		top.append(Vector2(x, mid - 16.0 + w))
-		bot.append(Vector2(x, mid + 16.0 + w))
-		x += 8.0
-	var poly := top.duplicate()
-	var rb := bot.duplicate()
-	rb.reverse()
-	poly.append_array(rb)
-	ground.draw_colored_polygon(poly, Color("4f7f98"))
-	ground.draw_polyline(top, Color(INK, 0.7), 2.0, true)
-	ground.draw_polyline(bot, Color(INK, 0.7), 2.0, true)
-	# current lines
-	for i in range(0, top.size() - 3, 4):
-		var a := top[i].lerp(bot[i], 0.5)
-		ground.draw_line(a, a + Vector2(14.0, 0.0), Color("d6e6ee", 0.55), 1.2)
+func _chip(cv: CanvasItem, at: Vector2, text: String, col: Color) -> void:
+	var rf: Font = UiTheme.regular if UiTheme.regular else get_theme_default_font()
+	var w := rf.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 14.0
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(INK, 0.82)
+	sb.set_corner_radius_all(9)
+	sb.border_color = Color(col, 0.7)
+	sb.set_border_width_all(1)
+	cv.draw_style_box(sb, Rect2(at, Vector2(w, 19.0)))
+	cv.draw_string(rf, at + Vector2(7.0, 14.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)
 
 
 func _draw_town(s: int) -> void:
 	var c := _col(s)
 	var on_top := me == "a"
-	var y := c.position.y + (12.0 if on_top else c.size.y - 92.0)
-	var tex := MapSprites.town(4)
+	var y := c.position.y + (-6.0 if on_top else c.size.y - 70.0)
+	var tex := MapSprites.town(3)
 	if tex == null:
 		return
 	for i in 3:
-		var x := c.position.x + c.size.x * (0.2 + 0.3 * i) - 36.0
-		ground.draw_texture_rect(tex, Rect2(x, y, 72.0, 72.0), false)
+		var x := c.position.x + c.size.x * (0.22 + 0.28 * i) - 34.0
+		ground.draw_texture_rect(tex, Rect2(x, y + (8.0 if i == 1 else 0.0), 68.0, 68.0), false)
 
 
 # ------------------------------------------------------------------ counters, arrows, numbers
@@ -451,64 +406,201 @@ func _draw_block(b: Dictionary, font: Font, reg: Font) -> void:
 	var p := _pos_of(bid)
 	var side := String(b["side"])
 	var n := sim.nation(tb.a_nid if side == "a" else tb.d_nid)
-	var lac: Color = n.color if n else Color("777777")
+	var tint: Color = n.color if n else Color("777777")
 	var alpha := 1.0
-	if bool(b["routed"]):
-		alpha = 0.5
 	if bool(b["gone"]):
-		alpha = 0.5 * (1.0 - anim)
+		alpha = 1.0 - anim
 	var r := Rect2(p, Vector2(BW, BH))
-	var tilt := 0.0
+	# how far a broken unit has scattered
+	var scatter := 0.0
 	if bool(b["routed"]):
-		tilt = 0.12 if bid % 2 == 0 else -0.12
-	overlay.draw_set_transform(r.get_center(), tilt, Vector2.ONE)
-	var lr := Rect2(-r.size * 0.5, r.size)
-	# shadow, wood edge, lacquer face
+		scatter = anim if bool(fx.get(bid, {}).get("rout", false)) and anim < 1.0 else 1.0
+	# dust behind a charge
+	if bool(fx.get(bid, {}).get("charge", false)) and anim < 0.9:
+		var back_y := r.end.y - 18.0 if side == me else r.position.y + 10.0
+		for i in 6:
+			var dp := Vector2(r.position.x + 12.0 + i * 18.0, back_y + sin(float(i) * 2.1) * 4.0)
+			overlay.draw_circle(dp, 7.0 + anim * 8.0, Color(0.78, 0.68, 0.48, 0.32 * (1.0 - anim)))
+	# the ground they stand on, a little trodden
+	var foot := Rect2(p + Vector2(2.0, 8.0), Vector2(BW - 4.0, FIG_H - 6.0))
+	if scatter < 1.0:
+		var sbg := StyleBoxFlat.new()
+		sbg.bg_color = Color(0, 0, 0, 0.16 * alpha * (1.0 - scatter))
+		sbg.set_corner_radius_all(14)
+		overlay.draw_style_box(sbg, foot)
+	# the soldiers
+	var kind := BattleSprites.kind_of(String(b["type"]))
+	var lay: Array = BattleSprites.layers(kind)
+	var fs := BattleSprites.draw_size(kind)
+	var pts := _figures(b, kind, foot)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = bid * 7919
+	var away := 1.0 if side == me else -1.0
+	var fig_a := alpha * (1.0 - scatter * 0.55)
+	for q in pts:
+		var fp: Vector2 = q
+		if scatter > 0.0:
+			var dir := Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.3, 1.0) * away)
+			fp += dir * scatter * 26.0
+		var at := Rect2(fp - Vector2(fs.x * 0.5, fs.y), fs)
+		if lay[0]:
+			overlay.draw_texture_rect(lay[0], at, false, Color(1, 1, 1, fig_a))
+		if lay[1]:
+			overlay.draw_texture_rect(lay[1], at, false, Color(tint.r, tint.g, tint.b, fig_a))
+	if String(b["formation"]) == "testudo" and scatter == 0.0:
+		var roof := Rect2(foot.position + Vector2(foot.size.x * 0.12, 8.0), Vector2(foot.size.x * 0.76, foot.size.y - 14.0))
+		overlay.draw_rect(roof, Color(tint.darkened(0.15), 0.9 * alpha))
+		var x := roof.position.x + 9.0
+		while x < roof.end.x:
+			overlay.draw_line(Vector2(x, roof.position.y), Vector2(x, roof.end.y), Color(INK, 0.6 * alpha), 1.0)
+			x += 9.0
+		overlay.draw_rect(roof, Color(INK, alpha), false, 1.2)
+	# standard at the back corner: the nation's colour, gilt for the general
+	if scatter < 1.0:
+		var pole := Vector2(r.end.x - 8.0, p.y + 4.0)
+		overlay.draw_line(pole, pole + Vector2(0, FIG_H - 6.0), Color(INK, alpha), 1.6)
+		var flag := PackedVector2Array([pole, pole + Vector2(-16.0, 3.0), pole + Vector2(-13.0, 7.0), pole + Vector2(-16.0, 11.0), pole + Vector2(0, 12.0)])
+		overlay.draw_colored_polygon(flag, Color(tint, alpha))
+		overlay.draw_polyline(flag + PackedVector2Array([pole]), Color(INK, alpha), 1.0)
+		if bool(b["gen"]):
+			overlay.draw_circle(pole + Vector2(0, -2.0), 3.6, Color(UiTheme.GILT, alpha))
+			overlay.draw_arc(pole + Vector2(0, -2.0), 3.6, 0.0, TAU, 12, Color(INK, alpha), 1.0)
+	# name plate
+	var plate := Rect2(p.x, p.y + FIG_H, BW, BH - FIG_H)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(lac.darkened(0.25), alpha)
-	sb.set_corner_radius_all(5)
-	sb.border_color = Color(INK, alpha)
-	sb.set_border_width_all(2)
-	sb.shadow_color = Color(0, 0, 0, 0.35 * alpha)
-	sb.shadow_size = 4
-	sb.shadow_offset = Vector2(2, 3)
+	sb.bg_color = Color(INK, 0.86 * alpha)
+	sb.set_corner_radius_all(4)
+	sb.border_color = Color(tint, alpha)
+	sb.border_width_left = 5
 	if bid == sel:
 		sb.border_color = UiTheme.GILT
-		sb.set_border_width_all(4)
-	overlay.draw_style_box(sb, lr)
-	# a pale inner edge marks our own counters
-	if side == me:
-		overlay.draw_rect(lr.grow(-4.0), Color(PAPER, 0.35 * alpha), false, 1.0)
+		sb.set_border_width_all(2)
+		sb.border_width_left = 5
+	overlay.draw_style_box(sb, plate)
 	var ink := Color(UiTheme.IVORY, alpha)
-	var icon_kind: String = UNIT_ICON.get(String(b["type"]), "army")
-	var tex := UiIcons.tex(icon_kind, 26, UiTheme.IVORY)
-	if tex:
-		overlay.draw_texture_rect(tex, Rect2(lr.position + Vector2(6, 5), Vector2(26, 26)), false, Color(1, 1, 1, alpha))
 	var nm := String(b["name"])
-	overlay.draw_string(font, lr.position + Vector2(36, 18), nm, HORIZONTAL_ALIGNMENT_LEFT, BW - 40, 13, ink)
+	overlay.draw_string(font, plate.position + Vector2(9, 13), nm, HORIZONTAL_ALIGNMENT_LEFT, BW - 50, 12, ink)
 	var sub := String(FORM_GLYPH.get(String(b["formation"]), ""))
+	var sub_col := Color(PAPER, 0.7 * alpha)
 	if bool(b["routed"]):
 		sub = "무너짐"
-	overlay.draw_string(reg, lr.position + Vector2(36, 33), sub, HORIZONTAL_ALIGNMENT_LEFT, BW - 40, 12, Color(PAPER, 0.8 * alpha))
-	# strength and morale bars
-	var bx := lr.position.x + 6.0
-	var bwid := BW - 12.0
-	var sy := lr.position.y + BH - 18.0
-	overlay.draw_rect(Rect2(bx, sy, bwid, 5), Color(0, 0, 0, 0.45 * alpha))
-	overlay.draw_rect(Rect2(bx, sy, bwid * clampf(float(b["str"]) / 100.0, 0.0, 1.0), 5), Color(UiTheme.IVORY, alpha))
+		sub_col = Color(UiTheme.BAD, alpha)
+	overlay.draw_string(reg, plate.position + Vector2(BW - 46, 13), sub, HORIZONTAL_ALIGNMENT_RIGHT, 40, 11, sub_col)
+	# where the ground helps or hurts this unit
+	var mark := _ground_mark(b)
+	if not mark.is_empty():
+		var mw := font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		overlay.draw_string(font, plate.position + Vector2(13.0 + mw, 13), String(mark[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(mark[1], alpha))
+	var bx := plate.position.x + 9.0
+	var bwid := BW - 16.0
+	var sy := plate.end.y - 6.0
+	overlay.draw_rect(Rect2(bx, sy - 3.0, bwid, 2.5), Color(1, 1, 1, 0.12 * alpha))
+	overlay.draw_rect(Rect2(bx, sy - 3.0, bwid * clampf(float(b["str"]) / 100.0, 0.0, 1.0), 2.5), Color(UiTheme.IVORY, alpha))
 	var mor := clampf(float(b["morale"]) / 100.0, 0.0, 1.2)
 	var mcol := Color("e6c15a") if mor >= 0.4 else UiTheme.BAD
-	overlay.draw_rect(Rect2(bx, sy + 8.0, bwid, 5), Color(0, 0, 0, 0.45 * alpha))
-	overlay.draw_rect(Rect2(bx, sy + 8.0, bwid * minf(mor, 1.0), 5), Color(mcol, alpha))
-	# the general's star
-	if bool(b["gen"]):
-		var star := UiIcons.tex("general", 22, UiTheme.GILT)
-		if star:
-			overlay.draw_texture_rect(star, Rect2(lr.position + Vector2(BW - 26, 4), Vector2(22, 22)), false, Color(1, 1, 1, alpha))
-	overlay.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	overlay.draw_rect(Rect2(bx, sy + 0.5, bwid, 2.5), Color(1, 1, 1, 0.12 * alpha))
+	overlay.draw_rect(Rect2(bx, sy + 0.5, bwid * minf(mor, 1.0), 2.5), Color(mcol, alpha))
+	if bid == sel:
+		_sel_ring(r.grow(4.0))
 	# the order, in ink
 	if not bool(b["routed"]) and not bool(b["gone"]):
 		_draw_order(b, r)
+
+
+## Where each soldier of a block stands (feet), by its formation and strength.
+func _figures(b: Dictionary, kind: String, area: Rect2) -> Array:
+	var full := int(BattleSprites.FULL.get(kind, 12))
+	var n := maxi(1, int(round(float(full) * clampf(float(b["str"]) / 100.0, 0.0, 1.0))))
+	var form := String(b["formation"])
+	var side := String(b["side"])
+	var front_low := side == foe     # the enemy faces down, we face up
+	var out := []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(b["id"]) * 104729
+	var big := kind in ["horse", "light_horse", "horse_bow", "chariot", "elephant", "siege"]
+	var ranks := 2
+	var width := 1.0
+	match form:
+		"deep":
+			ranks = 3 if big else 4
+			width = 0.62
+		"testudo":
+			ranks = 3
+			width = 0.74
+		"wedge":
+			ranks = 3 if big else 4
+	if kind in ["elephant", "siege"]:
+		ranks = 1
+	if kind == "chariot":
+		ranks = 2
+	var top := area.position.y + BattleSprites.draw_size(kind).y * 0.75
+	var bottom := area.end.y
+	if form == "skirmish":
+		for i in n:
+			out.append(Vector2(area.position.x + rng.randf_range(0.1, 0.9) * area.size.x, rng.randf_range(top, bottom)))
+	elif form == "wedge":
+		# rows widen away from the enemy
+		var rows := []
+		var left := n
+		var k := 1
+		while left > 0:
+			var m := mini(left, k)
+			rows.append(m)
+			left -= m
+			k += 2 if not big else 1
+		for ri in rows.size():
+			var m: int = rows[ri]
+			var t := float(ri) / maxf(float(rows.size() - 1), 1.0)
+			var y := lerpf(bottom, top, t) if front_low else lerpf(top, bottom, t)
+			var span := area.size.x * (0.25 + 0.7 * t)
+			for j in m:
+				var x := area.get_center().x + (float(j) - float(m - 1) * 0.5) * (span / maxf(float(m), 1.0))
+				out.append(Vector2(x, y))
+	else:
+		var per := int(ceil(float(n) / float(ranks)))
+		var w := area.size.x * width
+		var x0 := area.get_center().x - w * 0.5
+		for i in n:
+			var rk := i / per
+			var j := i % per
+			var t := float(rk) / maxf(float(ranks - 1), 1.0)
+			var y := lerpf(top, bottom, t)
+			var dx := w / float(per)
+			out.append(Vector2(x0 + dx * (float(j) + 0.5 + (0.5 if rk % 2 == 1 else 0.0) * 0.5), y + rng.randf_range(-1.0, 1.0)))
+	out.sort_custom(func(u, v): return u.y < v.y)
+	return out
+
+
+## [glyph, colour] when the ground in a block's sector helps or hurts it.
+func _ground_mark(b: Dictionary) -> Array:
+	var s := int(b["sector"])
+	if s > 2:
+		return []
+	var mine := String(b["side"]) == me
+	var helps := false
+	var hurts := false
+	match String(tb.field[s]):
+		"hill", "town":
+			helps = String(b["side"]) == "d"
+		"river":
+			hurts = String(b["side"]) == "a" and s != tb.ford
+		"forest":
+			hurts = tb.is_horse(b) or String(b["cls"]) in ["missile", "elephant"]
+		"marsh":
+			hurts = true
+	if not helps and not hurts:
+		return []
+	var good_for_us := (helps and mine) or (hurts and not mine)
+	return ["▲" if helps else "▼", UiTheme.GOOD if good_for_us else UiTheme.BAD]
+
+
+func _sel_ring(r: Rect2) -> void:
+	var col := UiTheme.GILT
+	var k := 12.0
+	for c in [[r.position, Vector2(1, 0), Vector2(0, 1)], [Vector2(r.end.x, r.position.y), Vector2(-1, 0), Vector2(0, 1)],
+			[Vector2(r.position.x, r.end.y), Vector2(1, 0), Vector2(0, -1)], [r.end, Vector2(-1, 0), Vector2(0, -1)]]:
+		overlay.draw_line(c[0], c[0] + c[1] * k, col, 2.5)
+		overlay.draw_line(c[0], c[0] + c[2] * k, col, 2.5)
 
 
 func _draw_order(b: Dictionary, r: Rect2) -> void:
@@ -850,6 +942,17 @@ func _play_round() -> void:
 	shots.clear()
 	bursts.clear()
 	floats.clear()
+	fx.clear()
+	for e in tb.events:
+		match String(e["kind"]):
+			"charge":
+				_fx(int(e["block"]), "charge")
+			"rout":
+				_fx(int(e["block"]), "rout")
+			"clash":
+				for sd in ["a", "d"]:
+					for b in tb.in_sector(sd, int(e["sector"])):
+						_fx(int(b["id"]), "clash")
 	for e in tb.events:
 		match String(e["kind"]):
 			"volley":
@@ -870,6 +973,12 @@ func _play_round() -> void:
 			floats.append([p, "-%d" % int(round(lost)), col])
 	anim = 0.0
 	_refresh()
+
+
+func _fx(bid: int, what: String) -> void:
+	if not fx.has(bid):
+		fx[bid] = {}
+	fx[bid][what] = true
 
 
 func _auto_finish() -> void:

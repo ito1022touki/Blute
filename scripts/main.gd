@@ -485,6 +485,11 @@ func _save_screenshot(path: String) -> void:
 				elif not sim.military.pending.is_empty():
 					ui._command_battle(sim.military.pending[0])
 					var view: TacticalView = ui._dialog_layer.get_child(ui._dialog_layer.get_child_count() - 1)
+					if opts.has("field"):
+						# screenshot only: try other ground, e.g. --field=hill,forest,town
+						view.tb.field = Array(String(opts["field"]).split(","))
+						view.tb.ford = -1
+						view._setup_field(view.field_rect.material)
 					for r in int(opts.get("rounds", "0")):
 						view._play_round()
 						view.anim = float(opts.get("anim", "1.0"))

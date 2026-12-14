@@ -1592,6 +1592,11 @@ func _command_battle(pb: Dictionary) -> void:
 		return
 	var view := TacticalView.new()
 	view.theme = root.theme
+	var c = _map_data.get_province(int(pb["pid"])).get("center", null)
+	if c is Vector2:
+		view.map_center = c
+	elif c is Array and c.size() == 2:
+		view.map_center = Vector2(float(c[0]), float(c[1]))
 	_dialog_layer.add_child(view)
 	view.open(tb, sim)
 	view.finished.connect(func(done: TacticalBattle):
