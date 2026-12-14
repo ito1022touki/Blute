@@ -234,7 +234,7 @@ func show_menu(has_quicksave: bool) -> void:
 	_menu_entry(v, "고대에서 시작", "기원전 200년, 65개 나라. 군대를 직접 움직이고 땅을 개척합니다.",
 		func(): start_requested.emit("res://data/scenarios/ancient.json"), "PrimaryButton")
 	# the modern start stays in the code but is off the menu: this build is about antiquity
-	var lb := _menu_entry(v, "저장한 게임 이어 하기", "빠른 저장(F5)으로 남긴 게임을 엽니다.", func(): load_requested.emit())
+	var lb := _menu_entry(v, "저장한 게임 이어 하기", "가장 최근 저장을 엽니다. 3턴마다 저절로 저장됩니다.", func(): load_requested.emit())
 	lb.disabled = not has_quicksave
 	if not has_quicksave:
 		lb.tooltip_text = "아직 저장한 게임이 없습니다"
@@ -2467,6 +2467,19 @@ func _diplo_target(v: VBoxContainer, me: NationRegistry.Nation, t: NationRegistr
 		v.add_child(_ibtn("break", "동맹 끊기 (관계 -25)", "", func():
 			sim.diplomacy.break_alliance(me.id, t.id)
 			refresh()))
+	if sim.diplomacy.is_small(t) and t.id in sim.neighbor_nations(me.id):
+		var ur := sim.diplomacy.union_refusal(me.id, t.id)
+		var odds: Array = sim.diplomacy.union_odds(me.id, t.id)
+		var ub := _ibtn("alliance", "연합해 한 나라 되기 (금 %d, 성사 %d%%)" % [int(sim.diplomacy.union_cost(me, t)), int(float(odds[0]) * 100.0)], ur, func():
+			if sim.diplomacy.propose_union(me.id, t.id):
+				Sfx.play("fame")
+				toast("%s 하나가 되었습니다" % Simulation.jo(t.name, "와"))
+			else:
+				toast("%s 거절했습니다. 관계 -10" % Simulation.jo(t.name, "가"))
+			refresh())
+		if ur == "":
+			ub.tooltip_text = "전쟁 없이 땅을 넓히는 길입니다. 저쪽 땅, 장정, 금이 모두 우리 것이 됩니다.\n성사 이유: %s\n거절당하면 관계 -10, 3턴 뒤 다시 청할 수 있습니다." % ", ".join(odds[1])
+		v.add_child(ub)
 	if sim.diplomacy.is_small(me):
 		var pr := sim.diplomacy.protection_refusal(me.id, t.id)
 		var pb := _ibtn("walls", "보호 요청 (10턴 동안 세금 15% 바침)", pr, func():
@@ -3214,7 +3227,7 @@ func start_guide() -> void:
 
 func _show_game_menu() -> void:
 	dialog("메뉴", "스페이스: 턴 넘기기\n1~6: 지도 바꾸기\n왼쪽 클릭: 지역과 내 부대 고르기\n오른쪽 클릭: 고른 부대 보내기\nTab: 장부 접고 펴기\nM: 소리 끄고 켜기\nF5 저장, F9 불러오기", [["계속하기", func(): pass], ["길잡이 다시 보기", func(): start_guide()], ["빠른 저장 (F5)", func(): save_requested.emit()],
-		["불러오기 (F9)", func(): load_requested.emit()], ["처음 화면으로", func(): menu_requested.emit()]], -1.0, UiTheme.GILT, _sound_panel())
+		["가장 최근 저장 불러오기 (F9)", func(): load_requested.emit()], ["처음 화면으로", func(): menu_requested.emit()]], -1.0, UiTheme.GILT, _sound_panel())
 
 
 const SCROLL_INK := Color("2b1d10")

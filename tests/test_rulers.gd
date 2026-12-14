@@ -28,13 +28,17 @@ func _init() -> void:
 	check(String(me.ruler.get("name", "")) != first or int(me.ruler.get("age", 0)) == age0 + 10,
 		"the ruler ages ten years a turn, or was replaced")
 	# force the throne to change hands
-	sim.pending_events.clear()
-	me.ruler["age"] = 79
-	sim.end_turn()
+	# (an elected magistrate can also step down at term's end, which is no death scene, so try a few times)
 	var found := {}
-	for pe in sim.pending_events:
-		if pe["id"] == "new_ruler":
-			found = pe
+	for attempt in 6:
+		sim.pending_events.clear()
+		me.ruler["age"] = 79
+		sim.end_turn()
+		for pe in sim.pending_events:
+			if pe["id"] == "new_ruler":
+				found = pe
+		if not found.is_empty():
+			break
 	check(not found.is_empty(), "the player's succession comes as a decision")
 	var vars: Dictionary = found.get("vars", {})
 	check(String(vars.get("ruler", "")) != "", "the decision names the new ruler (%s)" % vars.get("ruler", ""))

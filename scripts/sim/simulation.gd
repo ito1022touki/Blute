@@ -622,11 +622,20 @@ func to_dict() -> Dictionary:
 func save_to(path: String) -> Error:
 	military.resolve_all_pending()
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-	var f := FileAccess.open(path, FileAccess.WRITE)
+	# write beside the old save first, so a crash mid-write never eats the last good one
+	var tmp := path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return FileAccess.get_open_error()
 	f.store_string(JSON.stringify(to_dict(), "", false, true))
-	return OK
+	f.close()
+	if FileAccess.get_file_as_string(tmp).length() < 100:
+		return ERR_FILE_CANT_WRITE
+	if FileAccess.file_exists(path):
+		if FileAccess.file_exists(path + ".bak"):
+			DirAccess.remove_absolute(path + ".bak")
+		DirAccess.rename_absolute(path, path + ".bak")
+	return DirAccess.rename_absolute(tmp, path)
 
 
 func load_from(path: String) -> Error:
@@ -635,6 +644,14 @@ func load_from(path: String) -> Error:
 		return ERR_PARSE_ERROR
 	if int(d.get("version", 0)) > SAVE_VERSION:
 		push_error("save is from a newer version")
+		return ERR_INVALID_DATA
+	# check everything is there before touching the running world
+	for k in ["scenario", "era", "turn", "year", "player", "rng_seed", "rng_state", "nations", "pop", "pop_cap", "controller", "buildings"]:
+		if not d.has(k):
+			push_error("save is missing %s" % k)
+			return ERR_INVALID_DATA
+	if (d["controller"] as Array).size() != controller.size() and not controller.is_empty():
+		push_error("save is for another map")
 		return ERR_INVALID_DATA
 	scenario_id = d["scenario"]
 	era = d["era"]

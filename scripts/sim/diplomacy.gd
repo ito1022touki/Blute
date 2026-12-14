@@ -622,6 +622,107 @@ func send_mercenaries(a: int, b: int) -> float:
 	return pay
 
 
+## Union by treaty: two small neighbours that trust each other, under a common
+## threat or bought with gold, become one realm, as the Greek leagues did. It is
+## the one way a small realm can grow without a war.
+func union_cost(na: NationRegistry.Nation, nb: NationRegistry.Nation) -> float:
+	return 25.0 + nb.province_count * 20.0 + sim.total_pop(nb.id) * 0.01
+
+
+## How likely the other side signs, 0..1, and the reasons, for the tooltip.
+func union_odds(a: int, b: int) -> Array:
+	var na := sim.nation(a)
+	var nb := sim.nation(b)
+	var why := []
+	var p := (relation(a, b) - 40.0) / 100.0
+	why.append("관계 %+d" % int(relation(a, b)))
+	var threat := _common_threat(a, b)
+	if threat != 0:
+		p += 0.3
+		why.append("%s 두려움" % sim.nation(threat).name)
+	if sim.military.strength(na) > sim.military.strength(nb) * 1.5:
+		p += 0.1
+		why.append("우리 군이 더 강함")
+	if nb.culture == na.culture:
+		p += 0.15
+		why.append("같은 문화")
+	if nb.stability < 35.0:
+		p += 0.1
+		why.append("저쪽이 흔들림")
+	return [clampf(p, 0.0, 0.95), why]
+
+
+func _common_threat(a: int, b: int) -> int:
+	var na := sim.nation(a)
+	var nb := sim.nation(b)
+	var both := maxf(sim.military.strength(na) + sim.military.strength(nb), 1.0)
+	for o in sim.neighbor_nations(b):
+		if o == a:
+			continue
+		var on := sim.nation(o)
+		if on != null and sim.military.strength(on) > both * 2.0 and (relation(a, o) < 0.0 or relation(b, o) < 0.0):
+			return o
+	return 0
+
+
+func union_refusal(a: int, b: int, ai := false) -> String:
+	var na := sim.nation(a)
+	var nb := sim.nation(b)
+	if nb == null or not nb.is_alive() or a == b:
+		return "합칠 상대가 없습니다"
+	if not is_small(nb):
+		return "땅이 %d곳 이하인 작은 나라와만 합칠 수 있습니다" % SMALL_MAX
+	if na.province_count > 12:
+		return "우리가 너무 커서 저쪽이 삼켜질까 두려워합니다"
+	if not b in sim.neighbor_nations(a):
+		return "국경이 맞닿아야 합니다"
+	if is_at_war(a) or is_at_war(b):
+		return "어느 쪽이든 전쟁 중이면 맺을 수 없습니다"
+	if nb.id == sim.player:
+		return "플레이어 나라는 합칠 수 없습니다"
+	for m in na.modifiers:
+		if m.get("id") == "union_cd":
+			return "지난 연합 제안 뒤로 %d턴을 기다려야 합니다" % int(m.get("turns", 0))
+	if relation(a, b) < 40.0:
+		return "관계가 40 이상이어야 합니다 (지금 %d)" % int(relation(a, b))
+	if not ai and na.gold < union_cost(na, nb):
+		return "금이 %d 필요합니다" % int(union_cost(na, nb))
+	return ""
+
+
+## Returns true when they signed. Either way the gold for the envoys is spent only on success;
+## a refusal costs relation and a wait.
+func propose_union(a: int, b: int) -> bool:
+	var na := sim.nation(a)
+	var nb := sim.nation(b)
+	var odds: float = union_odds(a, b)[0]
+	sim.add_modifier(na, {"id": "union_cd", "name": "연합 제안을 기다림", "turns": 3, "stats": {}})
+	if sim.rng.randf() >= odds:
+		change_relation(a, b, -10.0)
+		sim.notify("%s %s의 연합 제안을 거절했습니다" % [Simulation.jo(nb.name, "가"), na.name], "diplomacy", [a, b])
+		return false
+	na.gold -= minf(union_cost(na, nb), maxf(na.gold, 0.0))
+	var pids := PackedInt32Array(sim.provinces_of(b))
+	sim.military.remove_units_of(b)
+	for k in sim.alliances.keys():
+		if k.begins_with("%d:" % b) or k.ends_with(":%d" % b):
+			sim.alliances.erase(k)
+	var keep := []
+	for tr in sim.tributes:
+		if int(tr["from"]) != b and int(tr["to"]) != b:
+			keep.append(tr)
+	sim.tributes = keep
+	na.manpower += nb.manpower
+	na.gold += maxf(nb.gold, 0.0)
+	sim.nations.transfer(pids, a)
+	nb.history.append({"turn": sim.turn, "year": sim.years_label(), "text": "%s와 하나가 됨" % na.name})
+	na.history.append({"turn": sim.turn, "year": sim.years_label(), "text": "%s 연합해 받아들임" % Simulation.jo(nb.name, "와")})
+	sim.legacy.on_union(a)
+	sim.add_modifier(na, {"id": "union_settling", "name": "연합 뒤 자리 잡는 중", "turns": 4, "stats": {"stability": -1.0}})
+	sim.notify("%s %s 하나의 나라가 되었습니다. 지역 %d곳이 늘었습니다" % [Simulation.jo(na.name, "와"), Simulation.jo(nb.name, "가"), pids.size()], "world", [a, b], nb.capital, "union")
+	return true
+
+
 # ------------------------------------------------------------------ turn
 
 func tribute_paid(nid: int) -> float:

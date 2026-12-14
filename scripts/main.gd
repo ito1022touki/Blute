@@ -11,6 +11,8 @@ extends Node2D
 const PROVINCES_JSON := "res://data/map/provinces.json"
 const PROVINCE_IDS := "res://data/map/province_ids.png"
 const QUICKSAVE := "user://saves/quick.json"
+const AUTOSAVE := "user://saves/auto.json"
+const AUTOSAVE_EVERY := 3      ## turns
 const BENCH_SECONDS := 20.0
 const AUTOPLAY_DELAY := 0.6
 
@@ -74,7 +76,7 @@ func _ready() -> void:
 	ui.world_changed.connect(_after_world_change)
 	sim.civil_war_started.connect(_on_civil_war)
 	_set_mode(MapView.Mode.POLITICAL)
-	ui.show_menu(FileAccess.file_exists(QUICKSAVE))
+	ui.show_menu(_latest_save() != "")
 	_menu_view()
 	Sfx.music("peace")
 	print("Blüte: %d provinces, map %dx%d, loaded in %d ms" % [
@@ -140,7 +142,7 @@ func _to_menu() -> void:
 	picking = false
 	ui.autoplay = false
 	unit_layer.selected_ids.clear()
-	ui.show_menu(FileAccess.file_exists(QUICKSAVE))
+	ui.show_menu(_latest_save() != "")
 	_menu_view()
 
 
@@ -166,6 +168,9 @@ func _end_turn() -> void:
 	sim.end_turn()
 	_busy = false
 	Sfx.play("turn")
+	if sim.turn % AUTOSAVE_EVERY == 0:
+		DirAccess.make_dir_recursive_absolute("user://saves")
+		sim.save_to(AUTOSAVE)
 	for uid in unit_layer.selected_ids.keys():
 		if sim.military.find_unit(uid).is_empty():
 			unit_layer.selected_ids.erase(uid)
@@ -248,11 +253,30 @@ func _quick_save() -> void:
 		ui.toast("저장하지 못했습니다")
 
 
+## The newest of the quick save and the autosave, or "" when there is none.
+func _latest_save() -> String:
+	var best := ""
+	var when := -1
+	for p in [QUICKSAVE, AUTOSAVE]:
+		if FileAccess.file_exists(p):
+			var t := FileAccess.get_modified_time(p)
+			if t > when:
+				when = t
+				best = p
+	return best
+
+
 func _quick_load() -> void:
-	if not FileAccess.file_exists(QUICKSAVE):
+	var path := _latest_save()
+	if path == "":
 		ui.toast("저장한 게임이 없습니다")
 		return
-	if sim.load_from(QUICKSAVE) != OK:
+	var err := sim.load_from(path)
+	if err != OK and FileAccess.file_exists(path + ".bak"):
+		err = sim.load_from(path + ".bak")
+		if err == OK:
+			ui.toast("마지막 저장 파일이 망가져 그 전 저장으로 열었습니다")
+	if err != OK:
 		ui.toast("저장 파일을 읽지 못했습니다")
 		return
 	picking = false

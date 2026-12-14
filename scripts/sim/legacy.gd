@@ -24,6 +24,7 @@ const AMBITIONS := {
 	"treasury": {"name": "가득 찬 금고", "icon": "gold", "reward": 30.0},
 	"builder": {"name": "건설의 시대", "icon": "production", "reward": 40.0},
 	"homeland": {"name": "옛 땅을 되찾자", "icon": "walls", "reward": 50.0},
+	"league": {"name": "연맹을 이루자", "icon": "alliance", "reward": 70.0},
 }
 
 ## How the score is split, in the order the goals tab shows it.
@@ -142,6 +143,12 @@ func on_battle(winner: int, loser: int) -> void:
 			a["have"] = int(a.get("have", 0)) + 1
 
 
+func on_union(nid: int) -> void:
+	for a in _entry(nid)["active"]:
+		if a["id"] == "league":
+			a["have"] = 1
+
+
 func on_peace(taker: int, losers: Array) -> void:
 	if taker == 0:
 		return
@@ -223,6 +230,11 @@ func _pick(n: NationRegistry.Nation, have: Dictionary) -> Dictionary:
 	if rival != 0:
 		options.append(["rival", 2.0])
 	options.append(["expand", 2.0])
+	if sim.diplomacy.is_small(n):
+		for o in sim.neighbor_nations(n.id):
+			if sim.diplomacy.is_small(sim.nation(o)):
+				options.append(["league", 2.5])
+				break
 	options.append(["great_city", 1.0 if n.province_count >= 4 else 0.4])
 	options.append(["golden_age", 1.2])
 	options.append(["warlord", 1.0])
@@ -262,6 +274,8 @@ func _pick(n: NationRegistry.Nation, have: Dictionary) -> Dictionary:
 			a["target"] = _works(n.id) + 5
 		"homeland":
 			a["target"] = 0
+		"league":
+			a["target"] = 1
 	return a
 
 
@@ -282,6 +296,8 @@ func progress(n: NationRegistry.Nation, a: Dictionary) -> Array:
 			return [int(maxf(n.gold, 0.0)), int(a["target"])]
 		"builder":
 			return [_works(n.id), int(a["target"])]
+		"league":
+			return [int(a.get("have", 0)), 1]
 		"homeland":
 			var missing := _core_missing(n.id)
 			var cores := _core_total(n.id)
@@ -309,6 +325,8 @@ func describe(a: Dictionary) -> String:
 			return "건물을 %d채까지 늘리기" % int(a["target"])
 		"homeland":
 			return "남에게 넘어간 옛 땅을 모두 되찾기"
+		"league":
+			return "작은 이웃 나라와 전쟁 없이 합쳐 한 나라 되기 (외교에서 연합 제안)"
 	return ""
 
 

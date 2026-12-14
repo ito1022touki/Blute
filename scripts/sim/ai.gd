@@ -275,6 +275,20 @@ func _small_realm(n: NationRegistry.Nation) -> void:
 			if best != 0:
 				d.ask_protection(n.id, best)
 				return
+	if n.province_count <= 6 and sim.rng.randf() < 0.12:
+		for o in sim.neighbor_nations(n.id):
+			if o == sim.player or d.union_refusal(n.id, o, true) != "":
+				continue
+			if float(d.union_odds(n.id, o)[0]) >= 0.4:
+				d.propose_union(n.id, o)
+				return
+	# court a small neighbour facing the same danger, so a league can form later
+	if n.gold > 20.0 and sim.rng.randf() < 0.3:
+		for o in sim.neighbor_nations(n.id):
+			var on := sim.nation(o)
+			if o != sim.player and d.is_small(on) and d.relation(n.id, o) > 0.0 and d.relation(n.id, o) < 75.0 and (on.culture == n.culture or d._common_threat(n.id, o) != 0):
+				d.improve_relations(n.id, o)
+				break
 	if n.gold < 40.0 and sim.rng.randf() < 0.35:
 		for o in sim.neighbor_nations(n.id):
 			if o != sim.player and d.merc_refusal(n.id, o) == "":
