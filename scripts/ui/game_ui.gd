@@ -134,8 +134,31 @@ func _bar(value: float, text: String, col: Color) -> ProgressBar:
 	l.offset_left = 6
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.add_theme_color_override("font_color", UiTheme.IVORY)
+	# the text runs over both the fill and the empty track, so it carries a
+	# dark rim to read the same on either
+	l.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.02, 0.95))
+	l.add_theme_constant_override("outline_size", 4)
 	p.add_child(l)
 	return p
+
+
+## A line of small text whose signed figures read green or red, as in tooltips.
+func _rich_line(text: String, size := UiTheme.SIZE_SMALL) -> RichTextLabel:
+	var r := RichTextLabel.new()
+	r.bbcode_enabled = true
+	r.fit_content = true
+	r.scroll_active = false
+	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	r.mouse_filter = Control.MOUSE_FILTER_PASS
+	r.add_theme_color_override("default_color", UiTheme.IVORY_DIM)
+	if UiTheme.regular != null:
+		r.add_theme_font_override("normal_font", UiTheme.regular)
+	if UiTheme.bold != null:
+		r.add_theme_font_override("bold_font", UiTheme.bold)
+	r.add_theme_font_size_override("normal_font_size", size)
+	r.add_theme_font_size_override("bold_font_size", size)
+	r.text = RichTip.colorize(text, false)
+	return r
 
 
 func _btn(text: String, reason: String, cb: Callable, variation := "") -> Button:
@@ -2461,7 +2484,7 @@ func _tab_politics(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 			var mk := _stats_icon(m.get("stats", {}))
 			var mr := _hbox(6)
 			mr.add_child(UiTheme.icon_rect(mk, 18))
-			var ml := UiTheme.label("%s: %s%s" % [m.get("name", ""), UiText.stats(m.get("stats", {}), sim), "" if t == 0 else " (%d턴)" % t], "Caption", true)
+			var ml := _rich_line("%s: %s%s" % [m.get("name", ""), UiText.stats(m.get("stats", {}), sim), "" if t == 0 else " (%d턴)" % t])
 			ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			mr.add_child(ml)
 			v.add_child(mr)
@@ -2548,7 +2571,7 @@ func _tab_diplomacy(v: VBoxContainer, me: NationRegistry.Nation) -> void:
 			bh.add_child(UiTheme.icon_rect("war" if sim.diplomacy.at_war_with(me.id, o) else "alliance", 18))
 		var rl := UiTheme.label("%+d" % int(rel))
 		rl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rl.add_theme_color_override("font_color", UiTheme.GOOD if rel >= 20.0 else (UiTheme.BAD if rel <= -20.0 else UiTheme.IVORY_DIM))
+		rl.add_theme_color_override("font_color", UiTheme.GOOD if rel >= 5.0 else (UiTheme.BAD if rel <= -5.0 else UiTheme.IVORY_DIM))
 		bh.add_child(rl)
 		b.add_child(bh)
 		b.pressed.connect(func():
