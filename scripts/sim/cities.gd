@@ -240,6 +240,15 @@ func process_turn() -> void:
 			speed = 1.0
 		u += (target - u) * speed
 		sim.urban[pid] = clampf(u, 0.0, p * 0.95)
+	# cities grow into great cities (and fall back) as their people come and go
+	var was := {}
+	for c in list:
+		if bool(c.get("great", false)):
+			was[c["id"]] = true
+	_mark_great()
+	for c in list:
+		if bool(c["great"]) and not was.has(c["id"]) and sim.nations.owner_of[int(c["pid"])] == sim.player and sim.player != 0:
+			sim.notify("%s 큰 도시로 자랐습니다." % Simulation.jo(String(c["name"]), "가"), "city", [sim.player], int(c["pid"]))
 
 
 ## A province changed hands in war: losing a great city hurts.

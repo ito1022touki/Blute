@@ -413,6 +413,7 @@ func make_peace(w: Dictionary, proposer: int, terms: String) -> void:
 	sim.notify("%s %s 강화: %s" % [Simulation.jo(a.name, "와"), d.name, label], "peace", w["attackers"] + w["defenders"])
 	if taker != 0:
 		var loser_side: Array = w["defenders"] if side_of(w, taker) == "a" else w["attackers"]
+		sim.legacy.on_peace(taker, loser_side)
 		for l in loser_side:
 			var ln := sim.nation(l)
 			if ln != null:

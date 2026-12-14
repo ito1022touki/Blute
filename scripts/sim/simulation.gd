@@ -31,6 +31,7 @@ var politics: Politics
 var ai: AI
 var cities: Cities
 var officers: Generals
+var legacy: Legacy
 
 var scenario_id := ""
 var era := "ancient"
@@ -85,6 +86,7 @@ func _init() -> void:
 	ai = AI.new(self)
 	cities = Cities.new(self)
 	officers = Generals.new(self)
+	legacy = Legacy.new(self)
 
 
 ## Load rules and map once. Pass an already loaded MapData to share it with the view.
@@ -205,6 +207,7 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 		officers.init_all()
 	else:
 		military.spawn_starting_divisions()
+	legacy.reset()
 	map_changed.emit()
 	units_changed.emit()
 	return OK
@@ -233,6 +236,7 @@ func end_turn() -> void:
 	_stat_cache.clear()
 	turn += 1
 	year += float(rules.eras[era]["years_per_turn"])
+	legacy.process_turn()
 	_record_stats()
 	turn_finished.emit(turn)
 
@@ -572,7 +576,7 @@ func to_dict() -> Dictionary:
 		"wars": wars, "next_war_id": next_war_id, "truces": truces, "relations": relations,
 		"alliances": alliances, "log": log_lines, "pending_events": pending_events,
 		"generals": generals, "next_general_id": next_general_id, "battles": battles,
-		"next_battle_id": next_battle_id, "tributes": tributes,
+		"next_battle_id": next_battle_id, "tributes": tributes, "legacy": legacy.to_dict(),
 	}
 
 
@@ -658,6 +662,10 @@ func load_from(path: String) -> Error:
 		for k in ["id", "turn", "pid", "width"]:
 			b[k] = int(b[k])
 	next_battle_id = int(d.get("next_battle_id", 1))
+	if d.has("legacy"):
+		legacy.load_dict(d["legacy"])
+	else:
+		legacy.reset()
 	tributes = d.get("tributes", [])
 	for t in tributes:
 		for k in ["from", "to", "left"]:

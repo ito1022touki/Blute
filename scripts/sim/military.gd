@@ -810,6 +810,7 @@ func _battle_result(winner_side: NationRegistry.Nation, loser_side: NationRegist
 	l.discontent = minf(100.0, l.discontent + 3.0)
 	l.war_exhaustion = minf(100.0, l.war_exhaustion + 2.0)
 	sim.diplomacy.add_battle_score(w.id, l.id, 3.0)
+	sim.legacy.on_battle(w.id, l.id)
 
 
 func _retreat(v: Dictionary) -> void:
