@@ -461,6 +461,13 @@ func army_target(n: NationRegistry.Nation) -> float:
 		t = clampf(sqrt(pk) / 6.0, 2.0, 120.0)
 	if sim.diplomacy.is_at_war(n.id):
 		t *= 1.5
+	if sim.civ.on():
+		# one unit to a province: a realm cannot field more than its land holds
+		var held := 0
+		for pid in sim.provinces_of(n.id):
+			if sim.controller[pid] == n.id:
+				held += 1
+		t = minf(t, 1.0 + held * 0.6)
 	return t
 
 
@@ -637,6 +644,9 @@ func _distance_field(nid: int, targets: Array, max_steps := 30) -> Dictionary:
 
 
 func _move_units(n: NationRegistry.Nation) -> void:
+	if sim.civ.on():
+		sim.civ.ai_act(n)
+		return
 	_move_group(n, sim.military.land_units_of(n.id), "ai")
 	_move_fleet(n)
 
@@ -644,7 +654,7 @@ func _move_units(n: NationRegistry.Nation) -> void:
 ## The player's armies that were given standing orders (attack or defend) are
 ## moved by the same rules the computer uses.
 func auto_orders(n: NationRegistry.Nation) -> void:
-	if sim.era_rule("war_mode") != "units":
+	if sim.era_rule("war_mode") != "units" or sim.civ.on():
 		return
 	var att := []
 	var dfn := []

@@ -171,6 +171,150 @@ func hover_province(pid: int, delta: float, at_screen := Vector2(-1, -1)) -> voi
 	_hover_tip.position = at
 
 
+# ================================================================== attack preview
+
+var _cpv: PanelContainer
+
+
+class HpBar extends Control:
+	var now := 100.0
+	var after := 100.0
+	var full := 100.0
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(120, 9)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		draw_rect(Rect2(0, 0, w, h), Color(0.04, 0.03, 0.02))
+		var a := clampf(after / full, 0.0, 1.0)
+		var n := clampf(now / full, 0.0, 1.0)
+		var c := UiTheme.GOOD if a >= 0.66 else (Color("e0b14a") if a >= 0.33 else UiTheme.BAD)
+		draw_rect(Rect2(0, 0, w * n, h), Color(UiTheme.BAD, 0.45))
+		draw_rect(Rect2(0, 0, w * a, h), c)
+		draw_rect(Rect2(0, 0, w, h), UiTheme.GILT_DARK, false, 1.0)
+
+
+func hide_combat_preview() -> void:
+	if _cpv != null and is_instance_valid(_cpv):
+		_cpv.visible = false
+
+
+## What an attack will do, before it is made: both strengths, the expected
+## wounds on each side, the outcome in words, and every reason in green or red.
+func show_combat_preview(u: Dictionary, p: Dictionary, at_screen := Vector2(-1, -1)) -> void:
+	if _cpv == null or not is_instance_valid(_cpv):
+		_cpv = PanelContainer.new()
+		_cpv.add_theme_stylebox_override("panel", UiFrames.panel(false, false, 0.96))
+		_cpv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(_cpv)
+	var key := "%d:%d:%s:%d" % [int(u["id"]), int(p["pid"]), str(p["to_def"]), sim.turn]
+	if String(_cpv.get_meta("key", "")) != key:
+		_cpv.set_meta("key", key)
+		_clear(_cpv)
+		_cpv.add_child(_combat_card(u, p))
+		_cpv.reset_size()
+	_cpv.visible = true
+	var vp := root.get_viewport_rect().size
+	var at := (at_screen if at_screen.x >= 0 else root.get_local_mouse_position()) + Vector2(22, 18)
+	var sz := _cpv.get_combined_minimum_size()
+	at.x = minf(at.x, vp.x - sz.x - 6)
+	at.y = minf(at.y, vp.y - sz.y - 6)
+	_cpv.position = at
+
+
+func _combat_card(u: Dictionary, p: Dictionary) -> VBoxContainer:
+	var v := _vbox(6)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var me := sim.nation(int(u["n"]))
+	var foe := sim.nation(int(p.get("foe_nation", 0)))
+	var uname := String(sim.military.unit_def(u)["name"])
+	var kind := String(p["kind"])
+	var verb: String = {"ranged": "원거리 공격", "melee": "근접 공격", "city": "성 공격", "capture": "입성"}.get(kind, "공격")
+	var head := UiTheme.label("%s: %s → %s" % [verb, uname, p["name"]])
+	head.add_theme_font_override("font", UiTheme.bold)
+	head.add_theme_font_size_override("font_size", UiTheme.SIZE_LEAD)
+	head.add_theme_color_override("font_color", UiTheme.IVORY)
+	v.add_child(head)
+	if kind == "capture":
+		var c := UiTheme.label("성벽이 무너졌습니다. 들어가면 이 도시를 차지합니다.", "Caption", true)
+		c.custom_minimum_size.x = 300
+		v.add_child(c)
+		return v
+	# outcome in words
+	var oc := String(p["outcome"])
+	var words := {"kill": ["적 부대를 쓰러뜨립니다", UiTheme.GOOD], "breach": ["성벽이 무너집니다", UiTheme.GOOD],
+		"win": ["유리합니다", UiTheme.GOOD], "even": ["비슷하게 다칩니다", UiTheme.IVORY],
+		"lose": ["불리합니다", UiTheme.BAD], "die": ["우리 부대가 쓰러집니다", UiTheme.BAD]}
+	var wv: Array = words.get(oc, ["", UiTheme.IVORY])
+	var ol := UiTheme.label(("▲ " if wv[1] == UiTheme.GOOD else ("▼ " if wv[1] == UiTheme.BAD else "")) + String(wv[0]))
+	ol.add_theme_font_override("font", UiTheme.display)
+	ol.add_theme_font_size_override("font_size", UiTheme.SIZE_HEADING)
+	ol.add_theme_color_override("font_color", wv[1])
+	v.add_child(ol)
+	# two sides
+	var cols := _hbox(18)
+	var a_str := int(p["a_str"])
+	var d_str := int(p["d_str"])
+	var sides := [
+		[me.name if me else "", uname, a_str, d_str, float(p["att_hp"]), float(p["att_hp"]) - float(p["to_att"]), 100.0, p["a_mods"], kind == "ranged"],
+		[foe.name if foe else "", ("%s %s" % [foe.name, p["name"]]) if foe and not bool(p.get("city", false)) else String(p["name"]), d_str, a_str, float(p["hp"]), float(p["hp"]) - float(p["to_def"]), float(p["max"]), p["d_mods"], false],
+	]
+	for i in 2:
+		var sd: Array = sides[i]
+		var col := _vbox(3)
+		col.custom_minimum_size.x = 170
+		var who := UiTheme.label("%s %s" % [sd[0], sd[1]] if i == 0 else String(sd[1]), "Caption")
+		col.add_child(who)
+		var st := UiTheme.label("힘 %d" % int(sd[2]))
+		st.add_theme_font_override("font", UiTheme.display)
+		st.add_theme_font_size_override("font_size", UiTheme.SIZE_DISPLAY)
+		var stronger := int(sd[2]) > int(sd[3])
+		var weaker := int(sd[2]) < int(sd[3])
+		if i == 1:
+			# their strength: more is bad news for us
+			var t := stronger
+			stronger = weaker
+			weaker = t
+		st.add_theme_color_override("font_color", UiTheme.GOOD if stronger else (UiTheme.BAD if weaker else UiTheme.IVORY))
+		col.add_child(st)
+		var bar := HpBar.new()
+		bar.now = float(sd[4])
+		bar.after = maxf(0.0, float(sd[5]))
+		bar.full = float(sd[6])
+		col.add_child(bar)
+		var lost := float(sd[4]) - maxf(0.0, float(sd[5]))
+		var hl := UiTheme.label("체력 %d → %d" % [int(sd[4]), int(maxf(0.0, float(sd[5])))] if not bool(sd[8]) else "반격을 받지 않음", "Caption")
+		var bad_for_us := i == 0
+		if lost > 0.5:
+			hl.add_theme_color_override("font_color", UiTheme.BAD if bad_for_us else UiTheme.GOOD)
+		elif bool(sd[8]):
+			hl.add_theme_color_override("font_color", UiTheme.GOOD)
+		col.add_child(hl)
+		var mods: Array = sd[7]
+		for mi in mods.size():
+			var m: Array = mods[mi]
+			var val := int(m[1])
+			var first := mi == 0
+			var line := UiTheme.label(("%s %d" % [m[0], val]) if first else ("%s %s%d" % [m[0], "+" if val > 0 else "−", absi(val)]), "Caption")
+			if not first:
+				# for our side more is good; for theirs more is bad for us
+				var good := (val > 0) == (i == 0)
+				line.add_theme_color_override("font_color", UiTheme.GOOD if good else UiTheme.BAD)
+				line.text = ("▲ " if good else "▼ ") + line.text
+			else:
+				line.add_theme_color_override("font_color", UiTheme.IVORY_DIM)
+			col.add_child(line)
+		cols.add_child(col)
+	v.add_child(cols)
+	var hint := UiTheme.label("오른쪽 클릭으로 공격합니다. 숫자는 예상이며 조금씩 달라집니다.", "Caption")
+	hint.add_theme_color_override("font_color", UiTheme.IVORY_DIM)
+	v.add_child(hint)
+	return v
+
+
 func bind(s: Simulation) -> void:
 	sim = s
 	sim.notified.connect(_on_notified)

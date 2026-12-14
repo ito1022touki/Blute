@@ -120,10 +120,13 @@ func best_unit_types(n: NationRegistry.Nation) -> Array:
 
 func _new_unit(nid: int, t: int, pid: int) -> Dictionary:
 	var u := {"id": sim.next_unit_id, "n": nid, "t": t, "p": pid, "hp": 100.0, "mv": 0.0, "path": [],
-		"home": pid, "st": "", "dug": 0}
+		"home": pid, "st": "", "dug": 0, "xp": 0, "lvl": 0}
 	sim.next_unit_id += 1
 	sim.units.append(u)
 	_at_dirty = true
+	if sim.civ != null and sim.civ.on():
+		u["mv"] = sim.civ.max_mp(u)
+		sim.civ.spill(u)
 	return u
 
 
@@ -434,6 +437,9 @@ func order_move(uid: int, target: int) -> bool:
 func resolve_movement() -> void:
 	if sim.era_rule("war_mode") == "fronts":
 		resolve_fronts()
+		return
+	if sim.civ.on():
+		sim.civ.end_phase()
 		return
 	# refill moves
 	for u in sim.units:
@@ -1097,7 +1103,7 @@ func assault(nid: int, pid: int) -> bool:
 
 
 func resolve_sieges() -> void:
-	if sim.era_rule("war_mode") != "units":
+	if sim.era_rule("war_mode") != "units" or sim.civ.on():
 		return
 	var besieged := {}
 	for u in sim.units:

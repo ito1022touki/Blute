@@ -26,6 +26,9 @@ var map: MapData
 var nations := NationRegistry.new()
 var economy: Economy
 var military: Military
+var civ: CivCombat
+## true: the old stack battles (with the tactical battle screen) instead of unit-per-province combat
+var classic_combat := false
 var diplomacy: Diplomacy
 var politics: Politics
 var ai: AI
@@ -84,6 +87,7 @@ func _init() -> void:
 	nations.ownership_changed.connect(func(_ids): _prov_index_valid = false)
 	economy = Economy.new(self)
 	military = Military.new(self)
+	civ = CivCombat.new(self)
 	diplomacy = Diplomacy.new(self)
 	politics = Politics.new(self)
 	ai = AI.new(self)
@@ -131,6 +135,7 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 	turn = 0
 	year = float(data.get("start_year", -200))
 	units.clear()
+	civ.reset()
 	recruit_queue.clear()
 	wars.clear()
 	truces.clear()
@@ -227,6 +232,8 @@ func end_turn() -> void:
 	military.resolve_all_pending()
 	_stat_cache.clear()
 	var order := alive_nations()
+	if civ.on():
+		civ.begin_ai_phase()
 	# AI decisions first, then everybody's orders resolve together.
 	for n in order:
 		if n.id != player:
@@ -657,7 +664,7 @@ func to_dict() -> Dictionary:
 		"wars": wars, "next_war_id": next_war_id, "truces": truces, "relations": relations,
 		"alliances": alliances, "log": log_lines, "pending_events": pending_events, "events_seen": events_seen,
 		"generals": generals, "generals_recent": officers._recent, "next_general_id": next_general_id, "battles": battles,
-		"next_battle_id": next_battle_id, "tributes": tributes, "legacy": legacy.to_dict(),
+		"next_battle_id": next_battle_id, "tributes": tributes, "legacy": legacy.to_dict(), "civ": civ.to_dict(),
 	}
 
 
@@ -769,6 +776,7 @@ func load_from(path: String) -> Error:
 			b[k] = int(b[k])
 	next_battle_id = int(d.get("next_battle_id", 1))
 	rebuild_wonders()
+	civ.load_dict(d.get("civ", {}))
 	if d.has("legacy"):
 		legacy.load_dict(d["legacy"])
 	else:
@@ -790,6 +798,8 @@ func _int_keys_units(list: Array) -> Array:
 		u["home"] = int(u.get("home", u["p"]))
 		u["dug"] = int(u.get("dug", 0))
 		u["st"] = String(u.get("st", ""))
+		u["xp"] = int(u.get("xp", 0))
+		u["lvl"] = int(u.get("lvl", 0))
 		var path: Array = []
 		for x in u.get("path", []):
 			path.append(int(x))

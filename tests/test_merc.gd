@@ -25,7 +25,7 @@ func _init() -> void:
 	var u := sim.military.hire_merc(n)
 	ok(not u.is_empty(), "hired with no manpower")
 	ok(sim.military.units_of(n.id).size() == before + 1, "unit appears at once")
-	ok(int(u["p"]) == n.capital, "at the capital")
+	ok(int(u["p"]) == n.capital or sim.controller[int(u["p"])] == n.id, "at the capital, or the nearest free province of ours")
 	ok(absf(n.gold - (1000.0 - cost)) < 0.01, "gold paid")
 	var up1 := sim.military.upkeep(n)
 	ok(up1 - up0 > float(sim.rules.units[t]["upkeep"]) * 1.5, "double upkeep")

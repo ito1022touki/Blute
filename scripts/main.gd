@@ -257,6 +257,83 @@ func _end_turn() -> void:
 	ui.offer_next_battle()
 
 
+## For screenshots: our unit next to an enemy unit ("unit") or three of ours
+## around an enemy city with its walls half down ("city"); returns the target.
+func _civ_stage(kind: String) -> int:
+	var me := sim.player_nation()
+	if me == null or not sim.civ.on():
+		return 0
+	var foes := sim.diplomacy.at_war_with_list(me.id)
+	if foes.is_empty():
+		return 0
+	var foe := sim.nation(int(foes[0]))
+	var mine := sim.military.land_units_of(me.id)
+	if mine.is_empty():
+		return 0
+	# an enemy place next to our land
+	var target := 0
+	var from := 0
+	for pid in sim.provinces_of(foe.id):
+		if kind == "city" and not sim.civ.is_city(pid):
+			continue
+		for q in sim.neighbors_of(pid):
+			if sim.controller[q] == me.id:
+				target = pid
+				from = q
+				break
+		if target > 0:
+			break
+	if target == 0 and kind == "city":
+		# screenshot only: no enemy city on our border, so stand round the nearest one
+		for pid in sim.provinces_of(foe.id):
+			if sim.civ.is_city(pid):
+				target = pid
+				from = int(sim.neighbors_of(pid)[0])
+				break
+	if target == 0:
+		return 0
+	var ring := [from]
+	for q in sim.neighbors_of(target):
+		if q != from and sim.military.passable(me.id, q) and ring.size() < (3 if kind == "city" else 2):
+			ring.append(q)
+	for q in ring:
+		var other := sim.civ.land_unit_at(q)
+		if not other.is_empty() and int(other["n"]) != me.id:
+			other["hp"] = 0.0
+	sim.military._remove_dead()
+	var picks := []
+	for u in mine:
+		if not sim.civ.is_naval(u) and picks.size() < ring.size():
+			picks.append(u)
+	for i in picks.size():
+		picks[i]["p"] = ring[i]
+		picks[i]["mv"] = sim.civ.max_mp(picks[i])
+		picks[i]["path"] = []
+	var types := sim.military.best_unit_types(me)
+	if kind == "city":
+		sim.civ._set_city_hp(target, sim.civ.city_max_hp(target) * 0.45)
+		sim.civ.city_hit[target] = sim.turn
+		# a battering train helps the picture
+		for t in types:
+			if String(sim.rules.units[t]["id"]) == "siege" and picks.size() > 1:
+				picks[1]["t"] = t
+	else:
+		var fu := sim.military.land_units_of(foe.id)
+		var v: Dictionary = fu[0] if not fu.is_empty() else {}
+		if v.is_empty():
+			return 0
+		v["p"] = target
+		v["hp"] = 70.0
+	sim.military.mark_dirty()
+	unit_layer.selected_ids.clear()
+	unit_layer.selected_ids[int(picks[0]["id"])] = true
+	unit_layer.refresh_reach()
+	_center_on(target)
+	print("civstage target %d at %s" % [target, str(map_data.get_province(target)["center"])])
+	_after_world_change()
+	return target
+
+
 ## For screenshots: put the player's biggest army next to an enemy and have it attack.
 func _stage_battle() -> void:
 	var me := sim.player_nation()
@@ -408,6 +485,17 @@ func _unhandled_input(event: InputEvent) -> void:
 				unit_layer.selected_ids.clear()
 				unit_layer.queue_redraw()
 				_click(0)
+			KEY_N, KEY_PERIOD:
+				if in_game:
+					_select_next_unit()
+			KEY_F:
+				if in_game and sim.civ.on():
+					var fu := unit_layer.selected_unit()
+					if not fu.is_empty() and int(fu["n"]) == sim.player:
+						fu["skip"] = true
+						fu["path"] = []
+						ui.toast("이 부대는 이번 턴 자리를 지킵니다")
+						_select_next_unit()
 			KEY_F5:
 				if in_game:
 					_quick_save()
@@ -443,7 +531,15 @@ func _click(pid: int) -> void:
 	# so the next right click can send it there.
 	if me != null and pid > 0:
 		var mine := _my_units_at(pid)
-		if not mine.is_empty():
+		if not mine.is_empty() and sim.civ.on():
+			# one unit to a province (a ship may lie beside it): a second click picks the other
+			var pick: Dictionary = mine[0]
+			if mine.size() > 1 and unit_layer.selected_ids.has(int(mine[0]["id"])):
+				pick = mine[1]
+			unit_layer.selected_ids.clear()
+			unit_layer.selected_ids[int(pick["id"])] = true
+			unit_layer.refresh_reach()
+		elif not mine.is_empty():
 			unit_layer.selected_ids.clear()
 			for u in mine:
 				unit_layer.selected_ids[int(u["id"])] = true
@@ -478,6 +574,9 @@ func _select_units_at(pid: int) -> void:
 func _order_move(pid: int) -> void:
 	if not in_game or pid == 0 or unit_layer.selected_ids.is_empty():
 		return
+	if sim.civ.on():
+		_civ_order(pid)
+		return
 	var ok := 0
 	for uid in unit_layer.selected_ids:
 		if sim.military.order_move(uid, pid):
@@ -487,6 +586,52 @@ func _order_move(pid: int) -> void:
 		ui.toast("%s 향해 출발합니다 (부대 %d)" % [Simulation.jo(sim.place_name(pid), "로"), ok])
 	else:
 		ui.toast("그곳으로 가는 길이 없습니다")
+
+
+## Unit-per-province war: right click attacks what is there, or walks there.
+func _civ_order(pid: int) -> void:
+	var u := unit_layer.selected_unit()
+	if u.is_empty() or int(u["n"]) != sim.player:
+		return
+	var pv: Dictionary = sim.civ.preview(u, pid) if (unit_layer.reach.get("attack", {}) as Dictionary).has(pid) else {}
+	var why := sim.civ.command(u, pid)
+	if why != "":
+		ui.toast(why)
+	elif not pv.is_empty():
+		Sfx.play("arrows" if String(pv["kind"]) == "ranged" else ["clash1", "clash2", "clash3"][sim.turn % 3])
+	unit_layer.refresh_reach()
+	ui.hide_combat_preview()
+	if sim.military.find_unit(int(u["id"])).is_empty():
+		unit_layer.selected_ids.clear()
+		unit_layer.refresh_reach()
+	_after_world_change()
+	ui.refresh()
+	if sim.military.find_unit(int(u["id"])).is_empty() or float(u.get("mv", 0.0)) <= 0.0:
+		_select_next_unit(false)
+
+
+## Pick the next unit of ours that can still move (N key, or after one is spent).
+func _select_next_unit(wrap := true) -> void:
+	if not sim.civ.on() or sim.player == 0:
+		return
+	var cur := unit_layer.selected_unit()
+	var list := []
+	for u in sim.units:
+		if int(u["n"]) == sim.player and float(u.get("mv", 0.0)) > 0.0 and not bool(u.get("skip", false)) \
+				and (u["path"] as Array).is_empty() and String(u.get("st", "")) == "":
+			list.append(u)
+	if list.is_empty():
+		if wrap:
+			ui.toast("움직일 부대가 없습니다. 턴을 넘기세요 (Space)")
+		return
+	var i := list.find(cur)
+	var nxt: Dictionary = list[(i + 1) % list.size()]
+	unit_layer.selected_ids.clear()
+	unit_layer.selected_ids[int(nxt["id"])] = true
+	unit_layer.refresh_reach()
+	if wrap:
+		_center_on(int(nxt["p"]))
+	ui.refresh()
 
 
 func _center_on(pid: int) -> void:
@@ -528,10 +673,17 @@ func _process(delta: float) -> void:
 		elif _shot_hover > 0:
 			var sp: Vector2 = get_viewport().get_canvas_transform() * Vector2(map_data.get_province(_shot_hover)["center"])
 			map_view.set_hovered(_shot_hover)
-			ui.hover_province(_shot_hover, delta, sp)
+			if _civ_hover(_shot_hover, sp):
+				ui.hover_province(0, delta)
+			else:
+				ui.hover_province(_shot_hover, delta, sp)
 		else:
 			var over_ui := get_viewport().gui_get_hovered_control() != null
-			ui.hover_province(0 if over_ui else map_view.hovered_id, delta)
+			var hp_id: int = 0 if over_ui else map_view.hovered_id
+			if _civ_hover(hp_id):
+				ui.hover_province(0, delta)
+			else:
+				ui.hover_province(hp_id, delta)
 	if in_game and ui.autoplay and not ui.has_dialog():
 		_auto_timer += delta
 		var wait := AUTOPLAY_DELAY if sim.player == 0 else (1.0 if ui.auto_fast else 2.4)
@@ -540,6 +692,25 @@ func _process(delta: float) -> void:
 			_end_turn()
 	if _bench_active:
 		_step_benchmark(delta)
+
+
+## Over something the selected unit can strike: the attack preview instead of the place card.
+func _civ_hover(pid: int, at_screen := Vector2(-1, -1)) -> bool:
+	if not in_game or not sim.civ.on():
+		return false
+	if unit_layer.hover_pid != pid:
+		unit_layer.hover_pid = pid
+		unit_layer.queue_redraw()
+	var u := unit_layer.selected_unit()
+	if u.is_empty() or pid <= 0 or int(u["n"]) != sim.player or not (unit_layer.reach.get("attack", {}) as Dictionary).has(pid):
+		ui.hide_combat_preview()
+		return false
+	var p: Dictionary = sim.civ.preview(u, pid)
+	if p.is_empty():
+		ui.hide_combat_preview()
+		return false
+	ui.show_combat_preview(u, p, at_screen)
+	return true
 
 
 # ================================================================== screenshots
@@ -600,6 +771,8 @@ func _save_screenshot(path: String) -> void:
 			if opts.has("hover"):
 				var hv := String(opts["hover"])
 				_shot_hover = int(hv) if hv.is_valid_int() else (sim.player_nation().capital if sim.player_nation() else 0)
+			if opts.has("civstage"):
+				_shot_hover = _civ_stage(String(opts["civstage"]))
 			if opts.has("focus"):
 				var fn := sim.nation_by_tag(String(opts["focus"]))
 				if fn != null:

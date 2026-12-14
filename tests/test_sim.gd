@@ -113,6 +113,8 @@ func _init() -> void:
 	check(same, "same turn after load gives same result")
 	if not same:
 		_diff(_norm(sim.to_dict()), _norm(sim2.to_dict()), "")
+	if not same:
+		_diff(_norm(sim.to_dict()), _norm(sim2.to_dict()), "")
 
 	# era transition
 	sim.politics.transition_to_modern()

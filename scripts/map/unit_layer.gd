@@ -8,13 +8,16 @@ var map_data: MapData
 var selected_ids := {}       ## unit id -> true
 var fog_nation := 0          ## armies far from this nation's land and troops are hidden (0 = see all)
 var font: Font
+## Unit-per-province war: what the selected unit can reach and strike this turn.
+var reach := {}
+var hover_pid := 0
 
 
 func setup(s: Simulation, data: MapData) -> void:
 	sim = s
 	map_data = data
 	font = UiTheme.bold if UiTheme.bold != null else ThemeDB.fallback_font
-	sim.units_changed.connect(queue_redraw)
+	sim.units_changed.connect(_on_units_changed)
 
 
 const NEUTRAL_ZOOM := 1.4      ## below this zoom an exiled player sees only armies at war with it or friendly
@@ -22,6 +25,9 @@ const NEUTRAL_ZOOM := 1.4      ## below this zoom an exiled player sees only arm
 
 func _draw() -> void:
 	if sim == null or sim.era_rule("war_mode") != "units":
+		return
+	if sim.civ.on():
+		_draw_civ()
 		return
 	var zoom := get_viewport().get_canvas_transform().get_scale().x
 	var s := clampf(17.0 / zoom, 3.5, 34.0)          # banner size in map texels
@@ -135,3 +141,214 @@ func _process(_d: float) -> void:
 	if absf(z - float(get_meta("z", 0.0))) > 0.001:
 		set_meta("z", z)
 		queue_redraw()
+
+
+# ================================================================== one unit to a province
+
+## The unit the player has picked (the first selected id), or {}.
+func selected_unit() -> Dictionary:
+	for uid in selected_ids:
+		var u := sim.military.find_unit(int(uid))
+		if not u.is_empty():
+			return u
+	return {}
+
+
+func _on_units_changed() -> void:
+	if sim.civ.on():
+		refresh_reach()
+	else:
+		queue_redraw()
+
+
+func refresh_reach() -> void:
+	var u := selected_unit()
+	reach = {} if u.is_empty() or int(u["n"]) != fog_nation and fog_nation != 0 else sim.civ.reachable(u)
+	queue_redraw()
+
+
+const CHIP_ZOOM := 0.75          ## below this zoom a unit is a round chip in the nation colour
+const ART_SCALE := {"elephant": 1.25, "trireme": 1.3, "siege": 1.1, "chariot": 1.2, "cavalry": 1.15,
+	"light_cav": 1.1, "horse_archer": 1.1}
+
+
+func _view_rect() -> Rect2:
+	var inv := get_viewport().get_canvas_transform().affine_inverse()
+	var vs := get_viewport_rect().size
+	var a: Vector2 = inv * Vector2.ZERO
+	var b: Vector2 = inv * vs
+	return Rect2(a, b - a).grow(60.0)
+
+
+func _draw_civ() -> void:
+	var zoom := get_viewport().get_canvas_transform().get_scale().x
+	var view := _view_rect()
+	var seen := _visible_provinces()
+	var w := float(map_data.width)
+	var shifts := []
+	for dx in [-w, 0.0, w]:
+		shifts.append(dx)
+	# damaged city walls
+	for pid in sim.civ.city_hp:
+		if not seen.is_empty() and not seen.has(int(pid)):
+			continue
+		var c: Vector2 = map_data.get_province(int(pid))["center"]
+		var frac := clampf(float(sim.civ.city_hp[pid]) / sim.civ.city_max_hp(int(pid)), 0.0, 1.0)
+		for dx in shifts:
+			var at := c + Vector2(dx, 0)
+			if view.has_point(at):
+				_city_bar(at, frac, zoom)
+	# what the selected unit can do
+	var su := selected_unit()
+	if not su.is_empty() and not reach.is_empty():
+		var ends: Dictionary = reach.get("ends", {})
+		for q in ends:
+			if int(q) == int(su["p"]):
+				continue
+			var c2: Vector2 = map_data.get_province(int(q))["center"]
+			for dx in shifts:
+				var at2 := c2 + Vector2(dx, 0)
+				if view.has_point(at2):
+					_reach_mark(at2, zoom, float(ends[q]) > 0.0)
+		# the road to the hovered province
+		var pts := PackedVector2Array()
+		if hover_pid > 0 and ends.has(hover_pid):
+			pts.append(map_data.get_province(int(su["p"]))["center"])
+			for q in sim.civ.path_to(reach, hover_pid):
+				pts.append(map_data.get_province(int(q))["center"])
+		elif not (su["path"] as Array).is_empty():
+			pts.append(map_data.get_province(int(su["p"]))["center"])
+			for q in su["path"]:
+				pts.append(map_data.get_province(int(q))["center"])
+		if pts.size() > 1:
+			for dx in shifts:
+				var sh := PackedVector2Array()
+				for p in pts:
+					sh.append(p + Vector2(dx, 0))
+				draw_polyline(sh, Color(UiTheme.GILT, 0.9), maxf(2.2 / zoom, 0.5), true)
+	# the units, back to front so lower ones overlap upper ones
+	var list := []
+	for u in sim.units:
+		var pid := int(u["p"])
+		if not seen.is_empty() and not seen.has(pid) and not _friendly(int(u["n"])):
+			continue
+		list.append(u)
+	list.sort_custom(func(a, b): return float(map_data.get_province(int(a["p"]))["center"].y) < float(map_data.get_province(int(b["p"]))["center"].y))
+	for u in list:
+		var n := sim.nation(int(u["n"]))
+		if n == null:
+			continue
+		var c4: Vector2 = map_data.get_province(int(u["p"]))["center"]
+		if sim.civ.is_naval(u):
+			c4 += Vector2(0, 9.0 / zoom)
+		for dx in shifts:
+			var at4 := c4 + Vector2(dx, 0)
+			if not view.has_point(at4):
+				continue
+			if zoom < CHIP_ZOOM:
+				_chip(at4, u, n, zoom)
+			else:
+				_token(at4, u, n, zoom)
+	if not su.is_empty() and not reach.is_empty():
+		for q in reach.get("attack", {}):
+			var c3: Vector2 = map_data.get_province(int(q))["center"]
+			for dx in shifts:
+				var at3 := c3 + Vector2(dx, 0)
+				if view.has_point(at3):
+					_attack_mark(at3, zoom, int(q) == hover_pid)
+
+
+func _city_bar(at: Vector2, frac: float, zoom: float) -> void:
+	var bw := 34.0 / zoom
+	var bh := 5.0 / zoom
+	var r := Rect2(at + Vector2(-bw * 0.5, -30.0 / zoom), Vector2(bw, bh))
+	draw_rect(r.grow(1.2 / zoom), Color(0.05, 0.04, 0.03, 0.9))
+	draw_rect(Rect2(r.position, Vector2(bw * frac, bh)), UiTheme.BAD if frac < 0.5 else Color("e0b14a"))
+
+
+func _reach_mark(at: Vector2, zoom: float, more: bool) -> void:
+	var r := 6.5 / zoom
+	draw_circle(at, r, Color(0.06, 0.05, 0.03, 0.55))
+	draw_arc(at, r, 0, TAU, 20, UiTheme.GILT if more else UiTheme.GILT_DARK, 1.6 / zoom, true)
+
+
+func _attack_mark(at: Vector2, zoom: float, hot: bool) -> void:
+	var r := (15.0 if hot else 12.0) / zoom
+	draw_arc(at, r, 0, TAU, 28, UiTheme.BAD, (3.0 if hot else 2.0) / zoom, true)
+	var k := r * 0.45
+	draw_line(at + Vector2(-k, -k), at + Vector2(k, k), UiTheme.BAD, 2.0 / zoom, true)
+	draw_line(at + Vector2(-k, k), at + Vector2(k, -k), UiTheme.BAD, 2.0 / zoom, true)
+
+
+func _hp_color(hp: float) -> Color:
+	if hp >= 66.0:
+		return UiTheme.GOOD
+	if hp >= 33.0:
+		return Color("e0b14a")
+	return UiTheme.BAD
+
+
+func _chip(at: Vector2, u: Dictionary, n: NationRegistry.Nation, zoom: float) -> void:
+	var r := 8.5 / zoom
+	var sel := selected_ids.has(int(u["id"]))
+	draw_circle(at + Vector2(0.8, 1.2) / zoom, r, Color(0, 0, 0, 0.45))
+	draw_circle(at, r, UiTheme.GILT if sel else Color(0.07, 0.05, 0.03))
+	draw_circle(at, r * 0.84, n.color)
+	var tex := UnitArt.tex(String(sim.military.unit_def(u)["id"]))
+	if tex != null:
+		var k := r * 1.45 / maxf(tex.get_width(), tex.get_height())
+		var sz := Vector2(tex.get_width(), tex.get_height()) * k
+		draw_texture_rect(tex, Rect2(at - sz * 0.5, sz), false)
+	var hp := float(u["hp"])
+	if hp < 100.0:
+		draw_arc(at, r * 1.05, -PI * 0.5, -PI * 0.5 + TAU * hp / 100.0, 24, _hp_color(hp), 1.6 / zoom, true)
+
+
+func _token(at: Vector2, u: Dictionary, n: NationRegistry.Nation, zoom: float) -> void:
+	var sel := selected_ids.has(int(u["id"]))
+	var d: Dictionary = sim.military.unit_def(u)
+	var uid := String(d["id"])
+	# a token grows as the map comes closer: about 24 px tall far out, up to 60 px close in
+	var px := clampf(24.0 * zoom, 30.0, 60.0)
+	var base_r := px * 0.36 / zoom
+	# the round stand in the nation colour
+	var foot := at + Vector2(0, 4.0 / zoom)
+	_ellipse(foot + Vector2(1.0, 1.5) / zoom, base_r * 1.08, base_r * 0.5, Color(0, 0, 0, 0.45))
+	_ellipse(foot, base_r * 1.05, base_r * 0.48, UiTheme.GILT if sel else Color(0.07, 0.05, 0.03))
+	_ellipse(foot, base_r * 0.92, base_r * 0.40, n.color)
+	_ellipse(foot + Vector2(0, -base_r * 0.06), base_r * 0.70, base_r * 0.24, n.color.lightened(0.18))
+	# the figure stands on it
+	var tex := UnitArt.tex(uid)
+	var h := px / zoom * float(ART_SCALE.get(uid, 1.0))
+	if tex != null:
+		var k := h / float(tex.get_height())
+		var sz := Vector2(tex.get_width(), tex.get_height()) * k
+		var maxw := base_r * 3.2
+		if sz.x > maxw:
+			sz *= maxw / sz.x
+		var spent := float(u.get("mv", 0.0)) <= 0.0 and int(u["n"]) == fog_nation
+		draw_texture_rect(tex, Rect2(foot - Vector2(sz.x * 0.5, sz.y * 0.94), sz), false,
+			Color(0.78, 0.76, 0.72) if spent else Color.WHITE)
+	# the banner: health bar and rank
+	var bw := px * 0.75 / zoom
+	var bh := maxf(4.0, px * 0.11) / zoom
+	var bp := foot + Vector2(-bw * 0.5, base_r * 0.62)
+	draw_rect(Rect2(bp, Vector2(bw, bh)).grow(1.1 / zoom), Color(0.06, 0.045, 0.03, 0.92))
+	var hp := float(u["hp"])
+	draw_rect(Rect2(bp, Vector2(bw * clampf(hp / 100.0, 0.0, 1.0), bh)), _hp_color(hp))
+	var lvl := int(u.get("lvl", 0))
+	for i in lvl:
+		var sp := bp + Vector2(bw + (3.2 + i * 4.4) / zoom, bh * 0.5)
+		draw_circle(sp, 1.8 / zoom, UiTheme.GILT)
+	if int(u.get("dug", 0)) > 0 and not sim.civ.is_naval(u):
+		# fortified: a small palisade mark at the left of the bar
+		var fp := bp + Vector2(-4.0 / zoom, bh * 0.5)
+		draw_rect(Rect2(fp - Vector2(2.2, 2.2) / zoom, Vector2(4.4, 4.4) / zoom), UiTheme.IVORY_DIM)
+
+
+func _ellipse(c: Vector2, rx: float, ry: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 24:
+		var a := TAU * i / 24.0
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_colored_polygon(pts, col)
