@@ -751,6 +751,7 @@ var _console: VBoxContainer
 var _console_frame: Control
 var _console_tab: Control
 var _alert_row: HBoxContainer          ## standing alerts under the top bar
+var _war_strip: VBoxContainer          ## our wars as tug-of-war bars under the date
 var _notice_col: VBoxContainer         ## one-off notices, a column of tokens on the right edge
 var _notices: Array = []               ## [{line, count, turn, sev}]
 var _muted := {}                       ## alert or notice keys the player switched off
@@ -854,6 +855,10 @@ func show_hud() -> void:
 	_place(_alert_row, Control.PRESET_CENTER_TOP, -300, TOP_H - 2, 300, TOP_H + 42)
 	_alert_row.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_hud.add_child(_alert_row)
+	# our wars hang under the date, each a tug of war that moves as land and battles change hands
+	_war_strip = _vbox(4)
+	_place(_war_strip, Control.PRESET_TOP_LEFT, 8, TOP_H + 14, 392, TOP_H + 136)
+	_hud.add_child(_war_strip)
 	# one-off notices: a column of tokens on the right edge, newest at the bottom
 	_notice_col = _vbox(6)
 	_notice_col.alignment = BoxContainer.ALIGNMENT_END
@@ -1250,6 +1255,7 @@ func refresh() -> void:
 	_refresh_nation_panel()
 	_refresh_attention()
 	_refresh_alerts()
+	_refresh_wars()
 	_refresh_notices()
 	RichTip.apply_tree(_hud)
 	_show_big_next()
@@ -3181,6 +3187,66 @@ func _token(icon: String, sev: int, px: int, tip: String) -> Button:
 		b.add_theme_stylebox_override(st, sb)
 	b.tooltip_text = tip
 	return b
+
+
+func _refresh_wars() -> void:
+	if _war_strip == null or not is_instance_valid(_war_strip):
+		return
+	_clear(_war_strip)
+	var me := sim.player_nation()
+	if me == null or not me.is_alive():
+		return
+	var ws: Array = sim.diplomacy.wars_of(me.id)
+	for i in mini(ws.size(), 2):
+		var w: Dictionary = ws[i]
+		var foe := sim.nation(sim.diplomacy.enemy_leader(w, me.id))
+		if foe == null:
+			continue
+		var score := sim.diplomacy.warscore_for(w, me.id)
+		var goal: Dictionary = Diplomacy.GOALS.get(String(w.get("goal", "")), {})
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(0, 46)
+		_plate_button(b, 3.0)
+		var row := _hbox(8)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row.offset_left = 8
+		row.offset_right = -8
+		b.add_child(row)
+		var flag := TextureRect.new()
+		flag.texture = UiIcons.arms(foe.tag, foe.color, 26)
+		flag.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		flag.custom_minimum_size = Vector2(28, 0)
+		flag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(flag)
+		var col := _vbox(3)
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(col)
+		var name := UiTheme.label("%s의 전쟁" % Simulation.jo(foe.name, "와"), "Caption")
+		name.add_theme_color_override("font_color", UiTheme.IVORY)
+		name.add_theme_font_size_override("font_size", 14)
+		name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(name)
+		var bar := WarBar.new()
+		bar.value = score
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_child(bar)
+		var num := UiTheme.label("%s%d" % ["▲ +" if score > 0.5 else ("▼ " if score < -0.5 else ""), int(round(score))], "Caption")
+		num.add_theme_color_override("font_color", UiTheme.GOOD if score > 0.5 else (UiTheme.BAD if score < -0.5 else UiTheme.IVORY_DIM))
+		num.add_theme_font_override("font", UiTheme.bold)
+		num.add_theme_font_size_override("font_size", 16)
+		num.custom_minimum_size = Vector2(46, 0)
+		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		num.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(num)
+		var lead := "우리가 앞섭니다" if score > 0.5 else ("저쪽이 앞섭니다" if score < -0.5 else "팽팽합니다")
+		b.tooltip_text = "전쟁 점수 %+d: %s\n점령한 땅과 이긴 전투만큼 기웁니다 (−100 ~ +100).\n목표: %s, %s\n전쟁 피로 %d\n\n눌러서 외교에서 강화를 청합니다." % [
+			int(round(score)), lead, String(goal.get("name", "?")), String(goal.get("desc", "")), int(me.war_exhaustion)]
+		b.pressed.connect(func(): open_drawer("외교"))
+		_war_strip.add_child(b)
 
 
 func _refresh_alerts() -> void:
