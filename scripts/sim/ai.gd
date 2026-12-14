@@ -19,6 +19,7 @@ func plan(n: NationRegistry.Nation) -> void:
 	_peace(n)
 	_war(n)
 	_alliances(n)
+	_small_realm(n)
 	_settle(n)
 	_build(n)
 	_recruit(n)
@@ -245,6 +246,40 @@ func _alliances(n: NationRegistry.Nation) -> void:
 		if sim.diplomacy.alliance_refusal(n.id, o) == "" and sim.diplomacy.alliance_refusal(o, n.id) == "":
 			sim.diplomacy.make_alliance(n.id, o)
 			return
+
+
+## A small realm looks for a strong friend when a neighbour glowers, and sells
+## its young men when the treasury is thin and someone nearby is at war.
+func _small_realm(n: NationRegistry.Nation) -> void:
+	var d := sim.diplomacy
+	if not d.is_small(n):
+		return
+	var mine := maxf(sim.military.strength(n), 1.0)
+	if not d.is_protected(n.id):
+		var threat := 0
+		for o in sim.neighbor_nations(n.id):
+			var on := sim.nation(o)
+			if on != null and sim.military.strength(on) > mine * 2.5 and d.relation(n.id, o) < -15.0:
+				threat = o
+				break
+		if threat != 0:
+			var best := 0
+			var bs := 0.0
+			for o in sim.neighbor_nations(n.id):
+				if o == sim.player or o == threat or d.protection_refusal(n.id, o) != "":
+					continue
+				var s := sim.military.strength(sim.nation(o)) * (1.0 + d.relation(n.id, o) / 100.0)
+				if s > bs:
+					bs = s
+					best = o
+			if best != 0:
+				d.ask_protection(n.id, best)
+				return
+	if n.gold < 40.0 and sim.rng.randf() < 0.35:
+		for o in sim.neighbor_nations(n.id):
+			if o != sim.player and d.merc_refusal(n.id, o) == "":
+				d.send_mercenaries(n.id, o)
+				return
 
 
 # ------------------------------------------------------------------ economy

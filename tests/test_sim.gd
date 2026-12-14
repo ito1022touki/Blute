@@ -148,6 +148,41 @@ func _init() -> void:
 	sim4.economy.build(me, cap, "barracks")
 	sim4.end_turn()
 	check(sim4.has_building(cap, "barracks"), "barracks finished")
+
+	# small realms: harbour dues, protection, mercenaries
+	var sim5 := Simulation.new()
+	sim5.setup(sim.map)
+	sim5.new_game("res://data/scenarios/ancient.json", "RHO", 5)
+	var rho := sim5.player_nation()
+	var d5 := sim5.diplomacy
+	check(d5.is_small(rho), "Rhodes counts as a small realm")
+	check(d5.entrepot_fee(rho) > 0.0, "Rhodes earns harbour dues at peace (%.1f)" % d5.entrepot_fee(rho))
+	var inc5: Dictionary = sim5.economy.income(rho, true)
+	var has_fee := false
+	for part in inc5["parts"]["tax"]:
+		if String(part[0]).begins_with("중계 무역"):
+			has_fee = true
+	check(has_fee, "harbour dues show in the tax breakdown")
+	var guard := 0
+	for o in sim5.neighbor_nations(rho.id):
+		if d5.protection_refusal(rho.id, o) == "":
+			guard = o
+			break
+	check(guard != 0, "a strong neighbour can take Rhodes under protection")
+	if guard != 0:
+		d5.ask_protection(rho.id, guard)
+		check(d5.allied(rho.id, guard) and d5.is_protected(rho.id), "protection makes an alliance")
+		check(d5.protection_refusal(rho.id, guard) != "", "cannot ask twice")
+	var peaceful := 0
+	for o in sim5.neighbor_nations(rho.id):
+		if not d5.is_at_war(o):
+			peaceful = o
+			break
+	if peaceful != 0:
+		check(d5.merc_refusal(rho.id, peaceful) != "", "no mercenaries for a nation at peace")
+	var big := sim5.nation_by_tag("ROM") if sim5.has_method("nation_by_tag") else null
+	if big != null:
+		check(not d5.is_small(big), "Rome is not a small realm")
 	print("total %d ms" % (Time.get_ticks_msec() - t0))
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)

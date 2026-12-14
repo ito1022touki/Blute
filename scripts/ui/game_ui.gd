@@ -284,7 +284,6 @@ func _nation_summary(parent: Control, n: NationRegistry.Nation) -> void:
 	parent.add_child(h)
 	if n.name_en != "":
 		parent.add_child(UiTheme.label(n.name_en, "Caption"))
-	var r: Dictionary = sim.politics.risks(n)
 	var lines := [
 		"체제: %s" % sim.rules.ideology_name(n.gov),
 		"땅: 지역 %d개, 인구 %s" % [n.province_count, UiText.pop(sim.total_pop(n.id))],
@@ -294,16 +293,65 @@ func _nation_summary(parent: Control, n: NationRegistry.Nation) -> void:
 	]
 	for l in lines:
 		parent.add_child(UiTheme.label(l, "", true))
-	var worst := 0.0
-	for k in r:
-		worst = maxf(worst, float(r[k]))
-	var hint := "처음부터 위기가 가까운 나라입니다." if worst >= 45.0 else ("땅이 넓어 지키기 어렵습니다." if n.province_count > 80 else "")
-	if hint != "":
-		var w := UiTheme.label(hint, "", true)
-		w.add_theme_color_override("font_color", UiTheme.GILT)
-		parent.add_child(w)
 	if sim.rules.routes.has(n.tag):
 		parent.add_child(UiTheme.label("이 나라만의 노선: %s" % sim.rules.routes[n.tag]["name"], "", true))
+	var dif := _difficulty(n)
+	var dl := UiTheme.label("난이도: %s. %s" % [dif[0], dif[2]], "Lead", true)
+	dl.add_theme_color_override("font_color", dif[1])
+	parent.add_child(dl)
+	if sim.diplomacy.is_small(n):
+		parent.add_child(UiTheme.label("작은 나라는 무게로 이기지 못합니다. 항구라면 중계 무역으로 벌고, 강한 이웃에게 보호를 청하고, 전쟁 중인 나라에 용병을 팝니다 (외교 서랍).", "Caption", true))
+
+
+## [label, colour, the main reason] for the nation picker.
+func _difficulty(n: NationRegistry.Nation) -> Array:
+	var score := 0
+	var why := ""
+	if n.province_count <= Diplomacy.SMALL_MAX:
+		score += 3
+		why = "땅이 %d곳뿐이라 한 번 지면 끝납니다" % n.province_count
+	elif n.province_count <= 8:
+		score += 2
+		why = "작은 나라라 이웃의 눈치를 봐야 합니다"
+	elif n.province_count <= 20:
+		score += 1
+	elif n.province_count > 80:
+		score += 1
+		why = "땅이 넓어 지키기 어렵습니다"
+	var mine := maxf(sim.military.strength(n), 1.0)
+	var top := 0.0
+	var top_name := ""
+	for o in sim.neighbor_nations(n.id):
+		var on := sim.nation(o)
+		var s := sim.military.strength(on)
+		if s > top:
+			top = s
+			top_name = on.name
+	if top > mine * 4.0:
+		score += 2
+		if why == "":
+			why = "%s 우리보다 훨씬 강합니다" % Simulation.jo(top_name, "가")
+	elif top > mine * 2.0:
+		score += 1
+	var worst := 0.0
+	var r: Dictionary = sim.politics.risks(n)
+	for k in r:
+		worst = maxf(worst, float(r[k]))
+	if worst >= 45.0:
+		score += 1
+		if why == "":
+			why = "처음부터 위기가 가깝습니다"
+	if n.stability < 40.0:
+		score += 1
+	if why == "":
+		why = "큰 걱정 없이 시작합니다" if score <= 1 else "이웃과 내부를 함께 살펴야 합니다"
+	if score <= 1:
+		return ["쉬움", UiTheme.GOOD, why]
+	if score == 2:
+		return ["보통", UiTheme.IVORY, why]
+	if score == 3:
+		return ["어려움", UiTheme.GILT, why]
+	return ["아주 어려움", UiTheme.BAD, why]
 
 
 # ================================================================== in-game HUD
@@ -2161,6 +2209,23 @@ func _diplo_target(v: VBoxContainer, me: NationRegistry.Nation, t: NationRegistr
 		v.add_child(_ibtn("break", "동맹 끊기 (관계 -25)", "", func():
 			sim.diplomacy.break_alliance(me.id, t.id)
 			refresh()))
+	if sim.diplomacy.is_small(me):
+		var pr := sim.diplomacy.protection_refusal(me.id, t.id)
+		var pb := _ibtn("walls", "보호 요청 (10턴 동안 세금 15% 바침)", pr, func():
+			sim.diplomacy.ask_protection(me.id, t.id)
+			toast("%s의 보호를 받습니다" % t.name)
+			refresh())
+		if pr == "":
+			pb.tooltip_text = "동맹이 되어 우리가 공격받으면 함께 싸웁니다. 저쪽 전쟁에 끌려갈 수도 있습니다."
+		v.add_child(pb)
+		var mr := sim.diplomacy.merc_refusal(me.id, t.id)
+		var mb := _ibtn("army", "용병 보내기 (금 +%d, 장정 절반)" % int(sim.diplomacy.merc_pay(me)), mr, func():
+			var got := sim.diplomacy.send_mercenaries(me.id, t.id)
+			toast("용병을 보내고 금 %d를 받았습니다" % int(got))
+			refresh())
+		if mr == "":
+			mb.tooltip_text = "관계 +15. 저쪽의 적들과는 관계가 8씩 나빠집니다. 4턴 뒤 다시 보낼 수 있습니다."
+		v.add_child(mb)
 
 
 func _confirm_war(me: NationRegistry.Nation, t: NationRegistry.Nation) -> void:

@@ -199,6 +199,8 @@ func income(n: NationRegistry.Nation, detail := false) -> Dictionary:
 		stability_b += sim.building_stat(pid, "stability")
 	var sf := stab_factor(n)
 	var tax: float = acc["tax"] * sf
+	var fee := sim.diplomacy.entrepot_fee(n) if sim.diplomacy != null else 0.0
+	tax += fee
 	var count := maxf(provs.size(), 1)
 	var army_food := sim.military.food_upkeep(n) if sim.era_rule("war_mode") == "units" else 0.0
 	acc["need"] += army_food
@@ -220,6 +222,8 @@ func income(n: NationRegistry.Nation, detail := false) -> Dictionary:
 		var parts := {}
 		parts["tax"] = [["기본", acc["tax_base"]], ["농촌", acc["tax_rural"]], ["도시 (교역 ×%.2f)" % ti, acc["tax_town"]],
 			["건물, 기술, 이념", tax_bonus], ["안정도 ×%.2f" % sf, acc["tax"] * (sf - 1.0)]]
+		if fee > 0.0:
+			parts["tax"].append(["중계 무역 (작은 항구 나라)", fee])
 		parts["net"] = [["세금", tax], ["군대 유지비", -upkeep]]
 		var tr_out := sim.diplomacy.tribute_paid(n.id)
 		if tr_out > 0.0:

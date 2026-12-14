@@ -510,6 +510,118 @@ func _capitulate(n: NationRegistry.Nation) -> void:
 	sim.politics.go_into_exile(n)
 
 
+# ------------------------------------------------------------------ small realms
+## A realm of a few provinces cannot win by weight. It lives by its harbour, by
+## a strong friend, or by selling its young men to other people's wars.
+const SMALL_MAX := 3
+
+
+func is_small(n: NationRegistry.Nation) -> bool:
+	return n != null and n.is_alive() and n.province_count <= SMALL_MAX
+
+
+func is_protected(nid: int) -> bool:
+	var n := sim.nation(nid)
+	if n == null:
+		return false
+	for m in n.modifiers:
+		if m.get("id") == "protected":
+			return true
+	return false
+
+
+## Harbour dues of a small coastal realm at peace: more partners, more ships.
+func entrepot_fee(n: NationRegistry.Nation) -> float:
+	if not is_small(n) or is_at_war(n.id):
+		return 0.0
+	if not sim.map.get_province(n.capital).get("coastal", false):
+		return 0.0
+	var partners := sim.neighbor_nations(n.id).size()
+	return 3.0 + minf(partners, 8) * 0.75
+
+
+func protection_refusal(a: int, b: int) -> String:
+	var na := sim.nation(a)
+	var nb := sim.nation(b)
+	if not is_small(na):
+		return "땅이 %d곳 이하인 작은 나라만 청할 수 있습니다" % SMALL_MAX
+	if nb == null or not nb.is_alive() or a == b:
+		return "청할 상대가 없습니다"
+	if at_war_with(a, b):
+		return "전쟁 중입니다"
+	if is_protected(a):
+		return "이미 다른 나라의 보호를 받고 있습니다"
+	var wards := 0
+	for tr in sim.tributes:
+		if int(tr["to"]) == b and tr.get("kind", "") == "protect":
+			wards += 1
+	if wards >= 2:
+		return "저쪽은 이미 작은 나라 둘을 지키고 있습니다"
+	if sim.military.strength(nb) < maxf(sim.military.strength(na) * 3.0, 10.0):
+		return "저쪽이 우리를 지켜 줄 만큼 강하지 않습니다"
+	var r := relation(a, b)
+	if r < -10.0:
+		return "관계가 -10 이상이어야 합니다 (지금 %d)" % int(r)
+	return ""
+
+
+## The small realm becomes the strong one's protected friend: an alliance that
+## ignores the usual cap, and 15% of its taxes for 10 turns.
+func ask_protection(a: int, b: int) -> void:
+	var na := sim.nation(a)
+	var nb := sim.nation(b)
+	sim.alliances[sim.pair_key(a, b)] = true
+	change_relation(a, b, 20.0)
+	sim.tributes.append({"from": a, "to": b, "share": 0.15, "left": 10, "kind": "protect"})
+	sim.add_modifier(na, {"id": "protected", "name": "%s의 보호" % nb.name, "turns": 10, "stats": {}})
+	sim.notify("%s %s의 보호를 받기로 했습니다. 10턴 동안 세금의 15%%를 바칩니다" % [Simulation.jo(na.name, "가"), nb.name], "diplomacy", [a, b])
+
+
+func merc_refusal(a: int, b: int) -> String:
+	var na := sim.nation(a)
+	var nb := sim.nation(b)
+	if not is_small(na):
+		return "땅이 %d곳 이하인 작은 나라만 용병을 팝니다" % SMALL_MAX
+	if nb == null or not nb.is_alive() or a == b:
+		return "보낼 상대가 없습니다"
+	if not is_at_war(b):
+		return "저쪽이 전쟁 중이 아닙니다"
+	if at_war_with(a, b):
+		return "전쟁 중인 상대입니다"
+	if is_at_war(a):
+		return "우리가 전쟁 중이라 보낼 병사가 없습니다"
+	for m in na.modifiers:
+		if m.get("id") == "merc_cd":
+			return "지난번 용병이 아직 돌아오지 않았습니다 (%d턴)" % int(m.get("turns", 0))
+	if na.manpower < 6.0:
+		return "장정이 6 이상 있어야 합니다 (지금 %d)" % int(na.manpower)
+	if relation(a, b) < -10.0:
+		return "관계가 -10 이상이어야 합니다"
+	return ""
+
+
+func merc_pay(na: NationRegistry.Nation) -> float:
+	return 15.0 + na.manpower * 0.5 * 2.0
+
+
+## Half the able men go to fight in someone else's war for coin.
+func send_mercenaries(a: int, b: int) -> float:
+	var na := sim.nation(a)
+	var nb := sim.nation(b)
+	var men := na.manpower * 0.5
+	var pay := merc_pay(na)
+	na.manpower -= men
+	nb.manpower += men
+	na.gold += pay
+	nb.gold -= pay * 0.5
+	change_relation(a, b, 15.0)
+	for e in at_war_with_list(b):
+		change_relation(a, e, -8.0)
+	sim.add_modifier(na, {"id": "merc_cd", "name": "용병이 나가 있음", "turns": 4, "stats": {}})
+	sim.notify("%s %s에 용병 %d명분을 보내고 금 %d를 받았습니다" % [Simulation.jo(na.name, "가"), nb.name, int(men), int(pay)], "diplomacy", [a, b])
+	return pay
+
+
 # ------------------------------------------------------------------ turn
 
 func tribute_paid(nid: int) -> float:
