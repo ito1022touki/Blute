@@ -7,6 +7,7 @@ signal node_chosen(node_id: String)
 
 const BOX := Vector2(150, 44)
 const GAP := Vector2(14, 26)
+const MIN_W := 124.0      ## narrower than this and a name no longer fits
 
 var sim: Simulation
 var nation: NationRegistry.Nation
@@ -43,17 +44,26 @@ func _layout() -> void:
 			rows[d] = []
 		rows[d].append(node["id"])
 	var width := maxf(size.x, 320.0)
-	var max_row := 0
-	for d in rows:
-		max_row = maxi(max_row, d)
+	# a row of four in a narrow drawer cut names to three letters ("국경 봉"):
+	# such a row is laid out over two lines instead, each box wide enough to read
+	var fit := maxi(1, int((width + GAP.x) / (MIN_W + GAP.x)))
+	var y := 0.0
+	var ds := rows.keys()
+	ds.sort()
+	for d in ds:
 		var ids: Array = rows[d]
-		var per := ids.size()
-		var bw := minf(BOX.x, (width - GAP.x * (per - 1)) / per)
-		var total := bw * per + GAP.x * (per - 1)
-		var x0 := (width - total) * 0.5
-		for i in per:
-			_rects[ids[i]] = Rect2(Vector2(x0 + i * (bw + GAP.x), d * (BOX.y + GAP.y)), Vector2(bw, BOX.y))
-	custom_minimum_size = Vector2(0, (max_row + 1) * (BOX.y + GAP.y))
+		var start := 0
+		while start < ids.size():
+			var chunk: Array = ids.slice(start, start + fit)
+			start += fit
+			var per := chunk.size()
+			var bw := minf(BOX.x, (width - GAP.x * (per - 1)) / per)
+			var total := bw * per + GAP.x * (per - 1)
+			var x0 := (width - total) * 0.5
+			for i in per:
+				_rects[chunk[i]] = Rect2(Vector2(x0 + i * (bw + GAP.x), y), Vector2(bw, BOX.y))
+			y += BOX.y + (GAP.y if start >= ids.size() else GAP.y * 0.4)
+	custom_minimum_size = Vector2(0, y)
 
 
 ## The picture for a route step, from what it mostly does: its lasting
