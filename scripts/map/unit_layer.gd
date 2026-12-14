@@ -68,6 +68,9 @@ func _banner(at: Vector2, s: float, col: Color, count: int, hp: float, selected:
 	# A standard: dark pole, swallowtail flag in the nation colour with a gilt
 	# hem, and a round medallion at the foot carrying the number of units.
 	var ink := Color(0.07, 0.045, 0.03)
+	# a few soldiers stand with the standard, so an army reads as an army
+	var ss := s * 2.3
+	draw_texture_rect(MapSprites.soldiers(), Rect2(at + Vector2(-ss * 0.18, -ss * 0.80), Vector2(ss, ss)), false)
 	var top := at + Vector2(-s * 0.35, -s * 1.25)
 	var foot := at + Vector2(-s * 0.35, s * 0.15)
 	if selected:

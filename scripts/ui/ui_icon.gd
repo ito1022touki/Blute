@@ -77,3 +77,7 @@ func _draw() -> void:
 			draw_polyline(PackedVector2Array([o + Vector2(s * 0.64, s * 0.2), o + Vector2(s * 0.34, s * 0.5), o + Vector2(s * 0.64, s * 0.8)]), tint, lw * 1.4)
 		_:
 			draw_circle(c, s * 0.2, tint)
+
+
+func _make_custom_tooltip(for_text: String) -> Object:
+	return RichTip.make(for_text)

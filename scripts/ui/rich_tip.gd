@@ -18,7 +18,7 @@ static func apply_tree(node: Node) -> void:
 		apply_tree(c)
 
 
-static func colorize(text: String) -> String:
+static func colorize(text: String, title_line := true) -> String:
 	if _re == null:
 		_re = RegEx.new()
 		_re.compile("(?<![0-9A-Za-z가-힣.])([+\\-−▲▼][0-9][0-9.,]*%?)")
@@ -37,16 +37,26 @@ static func colorize(text: String) -> String:
 			res += l.substr(pos, m.get_start() - pos)
 			var s := m.get_string()
 			var neg := s.begins_with("-") or s.begins_with("−") or s.begins_with("▼")
-			res += "[b][color=#%s]%s[/color][/b]" % [bad if neg else good, s]
+			var digits := s.substr(1).replace(",", "").replace("%", "")
+			if digits.is_valid_float() and digits.to_float() == 0.0:
+				res += "[color=#9c9484]%s[/color]" % s      # nothing gained or lost: plain
+			else:
+				res += "[b][color=#%s]%s[/color][/b]" % [bad if neg else good, s]
 			pos = m.get_end()
 		res += l.substr(pos)
-		if i == 0:
+		if i == 0 and title_line:
 			res = "[b][color=#%s]%s[/color][/b]" % [UiTheme.GILT.lightened(0.25).to_html(false), res]
 		out.append(res)
 	return "\n".join(out)
 
 
 func _make_custom_tooltip(for_text: String) -> Object:
+	return make(for_text)
+
+
+## The coloured tooltip itself, for controls that have a script of their own
+## (they call this from their own _make_custom_tooltip).
+static func make(for_text: String) -> Control:
 	var r := RichTextLabel.new()
 	r.bbcode_enabled = true
 	r.fit_content = true

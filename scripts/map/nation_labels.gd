@@ -12,7 +12,7 @@ const BASE_PX := 96             ## glyphs are rasterised once at this size and s
 var sim: Simulation
 var map_data: MapData
 var font: Font
-var ink := Color(0.16, 0.10, 0.06, 0.78)
+var ink := Color(0.16, 0.10, 0.06, 0.62)
 var halo := Color(0.93, 0.86, 0.70, 0.35)
 var _labels: Array = []          ## {text, origin, angle, half_len, curve, size}
 

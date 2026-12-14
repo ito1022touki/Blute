@@ -227,7 +227,7 @@ func declare_war(a: int, b: int) -> bool:
 	for ally in allies_of(a):
 		if ally != b and not (ally in w["attackers"]) and not allied(ally, b) and sim.neighbor_nations(ally).has(b):
 			w["attackers"].append(ally)
-	sim.notify("%s %s에 선전포고했습니다" % [Simulation.jo(na.name, "가"), nb.name], "war", [a, b] + w["attackers"] + w["defenders"])
+	sim.notify("%s %s에 선전포고했습니다" % [Simulation.jo(na.name, "가"), nb.name], "war", [a, b] + w["attackers"] + w["defenders"], nb.capital, "war_declared")
 	if na.gov != "" and sim.rules.is_elective(na.gov):
 		na.war_exhaustion = minf(100.0, na.war_exhaustion + 5.0)
 	return true
@@ -469,7 +469,7 @@ func _capitulate(n: NationRegistry.Nation) -> void:
 	sim.military.remove_units_of(n.id)
 	for c in by_new:
 		sim.nations.transfer(by_new[c], c)
-	sim.notify("%s 무너졌습니다. 땅은 %s에게 넘어갔습니다" % [Simulation.jo(n.name, "가"), ", ".join(takers)], "world", [n.id] + by_new.keys())
+	sim.notify("%s 무너졌습니다. 땅은 %s에게 넘어갔습니다" % [Simulation.jo(n.name, "가"), ", ".join(takers)], "world", [n.id] + by_new.keys(), n.capital, "collapse")
 	for w in sim.wars.duplicate():
 		if n.id in w["attackers"] or n.id in w["defenders"]:
 			if leader(w, n.id) == n.id:

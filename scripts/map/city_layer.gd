@@ -1,7 +1,8 @@
 class_name CityLayer
 extends Node2D
-## Cities on the map, Civilization-style: a small banner in the owner's colour
-## with the town's size and name. Great cities show from afar; ordinary towns
+## Cities on the map as little painted models (houses, walls, towers, a
+## temple for a great city) with the name lettered beneath, and the owner's
+## pennant over capitals and great cities. Great cities show from afar; ordinary towns
 ## appear as you zoom in, so the world view stays clean.
 ##
 ## Banners are drawn at a fixed size on screen (the drawing is scaled by the
@@ -98,8 +99,9 @@ func _draw() -> void:
 		var fs := 13 if not great else 15
 		var f := bold if great else font
 		var tw := f.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var h := 20.0 if not great else 24.0
-		var w := tw + h + 12.0
+		var h := float(fs) + 4.0
+		var w := tw + 8.0
+		var isz := icon_px(sc, great)
 		var sp: Vector2 = c["pos"] * z + t.origin      # screen position of the town
 		var near := false
 		for d in dots:
@@ -108,10 +110,18 @@ func _draw() -> void:
 				break
 		if near and not great:
 			continue
-		# try the banner above the town, then below, then to the right
-		var offs := [Vector2(-w * 0.5, -h - 7.0), Vector2(-w * 0.5, 8.0), Vector2(9.0, -h * 0.5),
-				Vector2(-w - 9.0, -h * 0.5), Vector2(9.0, -h - 4.0), Vector2(-w - 9.0, -h - 4.0),
-				Vector2(9.0, 4.0), Vector2(-w - 9.0, 4.0)]
+		var icon_r := Rect2(sp + Vector2(-isz * 0.42, -isz * 0.62), Vector2(isz * 0.84, isz * 0.66))
+		var icon_clash := false
+		for r in drawn:
+			if r.intersects(icon_r):
+				icon_clash = true
+				break
+		if icon_clash and not great:
+			continue
+		# the name: under the town, then above it, then to either side
+		var offs := [Vector2(-w * 0.5, 5.0), Vector2(-w * 0.5, -isz * 0.62 - h - 1.0),
+				Vector2(isz * 0.45, -h * 0.5 - 4.0), Vector2(-w - isz * 0.45, -h * 0.5 - 4.0),
+				Vector2(isz * 0.45, 2.0), Vector2(-w - isz * 0.45, 2.0)]
 		var chosen = null
 		var best := INF
 		for o in offs:
@@ -143,6 +153,7 @@ func _draw() -> void:
 				chosen = o
 		if chosen == null:
 			continue
+		drawn.append(icon_r)
 		drawn.append(Rect2(sp + chosen, Vector2(w, h)).grow(3.0))
 		dots.append(sp)
 		placements.append([c, chosen, w, h, fs, f, sc, great])
@@ -152,43 +163,59 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+## How big a town is drawn on screen, by its size.
+static func icon_px(sc: int, great: bool) -> float:
+	if great:
+		return 58.0
+	return [34.0, 34.0, 38.0, 44.0, 50.0, 54.0][clampi(sc, 0, 5)]
+
+
+static func icon_tier(sc: int, great: bool) -> int:
+	if great:
+		return 3
+	if sc >= 5:
+		return 2
+	if sc >= 3:
+		return 1
+	return 0
+
+
 func _banner(pl: Array, z: float) -> void:
-		var c: Dictionary = pl[0]
-		var o: Vector2 = pl[1]
-		var w: float = pl[2]
-		var h: float = pl[3]
-		var fs: int = pl[4]
-		var f: Font = pl[5]
-		var sc: int = pl[6]
-		var great: bool = pl[7]
-		var pid: int = c["pid"]
-		var name: String = c["name"]
-		var owner := sim.nation(sim.nations.owner_of[pid])
-		var ctrl := sim.nation(sim.controller[pid])
-		draw_set_transform(c["pos"], 0.0, Vector2.ONE / z)
-		var col := owner.color if owner != null else Color(0.45, 0.42, 0.38)
-		var ground := col.darkened(0.55)
-		# the town itself: a dot, ringed in gilt for a great city
-		draw_circle(Vector2.ZERO, 3.5 + sc * 0.6, Color(0.08, 0.06, 0.05))
-		draw_circle(Vector2.ZERO, 2.2 + sc * 0.6, col.lightened(0.25))
-		if great:
-			draw_arc(Vector2.ZERO, 5.0 + sc * 0.6, 0, TAU, 20, UiTheme.GILT, 1.5, true)
-		# the banner
-		var r0 := Rect2(o, Vector2(w, h))
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(ground, 0.92)
-		sb.border_color = UiTheme.GILT if great else col.lightened(0.2)
-		sb.set_border_width_all(1)
-		sb.border_width_bottom = 2
-		sb.set_corner_radius_all(int(h * 0.5))
-		draw_style_box(sb, r0)
-		# size medallion
-		var mc := r0.position + Vector2(h * 0.5, h * 0.5)
-		draw_circle(mc, h * 0.5 - 2.0, col.lightened(0.1))
-		var st := str(sc)
-		var sw := bold.get_string_size(st, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2).x
-		draw_string(bold, mc + Vector2(-sw * 0.5, (fs - 2) * 0.36), st, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2, Color(0.08, 0.06, 0.05))
-		var tc := UiTheme.IVORY
-		if ctrl != null and owner != null and ctrl.id != owner.id:
-			tc = UiTheme.BAD.lightened(0.2)
-		draw_string(f, r0.position + Vector2(h + 4.0, h * 0.5 + fs * 0.36), name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tc)
+	var c: Dictionary = pl[0]
+	var o: Vector2 = pl[1]
+	var w: float = pl[2]
+	var h: float = pl[3]
+	var fs: int = pl[4]
+	var f: Font = pl[5]
+	var sc: int = pl[6]
+	var great: bool = pl[7]
+	var pid: int = c["pid"]
+	var name: String = c["name"]
+	var owner := sim.nation(sim.nations.owner_of[pid])
+	var ctrl := sim.nation(sim.controller[pid])
+	draw_set_transform(c["pos"], 0.0, Vector2.ONE / z)
+	var col := owner.color if owner != null else Color(0.45, 0.42, 0.38)
+	# the town as a little model standing on the map
+	var isz := icon_px(sc, great)
+	var tex := MapSprites.town(icon_tier(sc, great))
+	draw_texture_rect(tex, Rect2(Vector2(-isz * 0.5, -isz * 57.0 / 64.0), Vector2(isz, isz)), false)
+	# the owner's pennant over a capital or a great city
+	var is_cap := owner != null and owner.capital == pid
+	if great or is_cap:
+		var top := Vector2(-isz * 0.34, -isz * 0.86)
+		var foot := Vector2(-isz * 0.34, -isz * 0.18)
+		draw_line(top, foot, Color(0.12, 0.08, 0.05), 1.6, true)
+		var fw := isz * 0.30
+		var fh := isz * 0.20
+		var flag := PackedVector2Array([top, top + Vector2(fw, fh * 0.15), top + Vector2(fw * 0.82, fh * 0.55), top + Vector2(fw, fh), top + Vector2(0, fh)])
+		draw_colored_polygon(flag, col)
+		var hem := flag.duplicate()
+		hem.append(flag[0])
+		draw_polyline(hem, UiTheme.GILT.darkened(0.2), 1.0, true)
+	# the name, lettered on the map with a dark edge
+	var tc := UiTheme.IVORY
+	if ctrl != null and owner != null and ctrl.id != owner.id:
+		tc = UiTheme.BAD.lightened(0.15)
+	var at := o + Vector2(4.0, h * 0.5 + fs * 0.36)
+	draw_string_outline(f, at, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0.07, 0.05, 0.03, 0.9))
+	draw_string(f, at, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tc)

@@ -1,0 +1,189 @@
+class_name AlertRules
+extends RefCounted
+## Standing alerts, the row of small icons under the top bar: each stays while
+## its condition holds, coloured by how bad it is, with the reasons on hover
+## and a place or a panel to go to on click.
+##
+## An alert is a Dictionary:
+##   key    one per kind, for muting and for grouping
+##   icon   UiIcons kind
+##   sev    1 = worth a look, 2 = dangerous
+##   title  short Korean line
+##   tip    tooltip body; signed figures turn green or red
+##   page   ledger page to open, or ""
+##   pid    province to show, or -1
+
+const WARN := 1
+const DANGER := 2
+
+
+static func collect(sim: Simulation) -> Array:
+	var me := sim.player_nation()
+	if me == null or me.exiled:
+		return []
+	var out := []
+	var provs := sim.provinces_of(me.id)
+	var mine := {}
+	for pid in provs:
+		mine[pid] = true
+
+	# stability, with where it is heading and why
+	if me.stability < 40.0:
+		var sb: Array = sim.politics.stability_breakdown(me)
+		var tip := "안정 %d (향하는 값 %d)\n" % [int(me.stability), int(sb[0])]
+		tip += _parts(sb[1])
+		tip += "\n안정이 낮으면 반란, 쿠데타, 내전 위험이 커집니다."
+		out.append(_a("stability", "stability", DANGER if me.stability < 25.0 else WARN, "안정이 낮습니다", tip, "정치"))
+
+	# unrest in the army
+	if me.discontent >= 35.0:
+		out.append(_a("discontent", "discontent", DANGER if me.discontent >= 60.0 else WARN, "군의 불만이 큽니다",
+			"군 불만 %d%%\n50%%를 넘으면 안정이 깎이고 쿠데타 위험이 커집니다.\n군대에 급료를 주거나 전쟁을 끝내면 줄어듭니다." % int(me.discontent), "정치"))
+
+	# revolt, coup, civil war
+	var r: Dictionary = sim.politics.risks(me)
+	var names := {Politics.REVOLUTION: ["revolution", "혁명"], Politics.COUP: ["coup", "쿠데타"], Politics.CIVIL_WAR: ["civil_war", "내전"]}
+	for k in names:
+		var v := float(r[k])
+		if v >= 30.0:
+			var nm: Array = names[k]
+			var tip2 := "%s 위험 %d%%\n" % [nm[1], int(v)]
+			tip2 += "안정 %d\n군 불만 %d%%\n전쟁 피로 %d%%\n" % [int(me.stability), int(me.discontent), int(me.war_exhaustion)]
+			tip2 += "!%d%%를 넘으면 매 턴 터질 수 있습니다." % 55
+			out.append(_a(nm[0], nm[0], DANGER if v >= 55.0 else WARN, "%s 위험 %d%%" % [nm[1], int(v)], tip2, "정치"))
+
+	# food
+	var fr := float(me.last.get("food_ratio", 1.0))
+	if fr < 1.0:
+		out.append(_a("food", "food", DANGER if fr < 0.85 else WARN, "식량이 모자랍니다",
+			"식량 %d%%\n−%d%% 모자람\n굶주리면 인구가 줄고 안정이 떨어집니다.\n농지를 짓거나 곡창 지대를 넓히세요." % [int(fr * 100.0), int((1.0 - fr) * 100.0)], "나라"))
+
+	# money
+	var inc: Dictionary = sim.economy.income(me, true)
+	var net := float(inc.get("net", 0.0))
+	if me.gold < 0.0 or (net < 0.0 and me.gold + net * 3.0 < 0.0):
+		var tip3 := "국고 %+d, 턴마다 %+.1f\n" % [int(me.gold), net]
+		tip3 += _parts(inc.get("parts", {}).get("net", []))
+		if me.gold < 0.0:
+			tip3 += "\n!빚이 있으면 안정 −10, 군대가 급료를 못 받습니다."
+		out.append(_a("gold", "gold", DANGER if me.gold < 0.0 else WARN, "국고가 바닥납니다" if me.gold >= 0.0 else "국고가 비었습니다", tip3, "나라"))
+	if me.gold < 0.0 and not sim.military.units_of(me.id).is_empty():
+		out.append(_a("unpaid", "pay_army", DANGER, "군대가 급료를 못 받습니다",
+			"국고 %+d\n급료가 밀리면 군 불만이 오릅니다." % int(me.gold), "나라"))
+
+	# war: enemies near, sieges, idle armies
+	var foes := sim.diplomacy.at_war_with_list(me.id)
+	if not foes.is_empty():
+		var near_pid := -1
+		var siege_pid := -1
+		var cap_threat := false
+		for u in sim.units:
+			if not (int(u["n"]) in foes):
+				continue
+			var p := int(u["p"])
+			if mine.has(p):
+				siege_pid = p
+				if p == me.capital:
+					cap_threat = true
+			else:
+				for q in sim.neighbors_of(p):
+					if mine.has(int(q)):
+						near_pid = p
+						if int(q) == me.capital:
+							cap_threat = true
+						break
+		if cap_threat:
+			out.append(_a("capital", "siege", DANGER, "수도가 위협받습니다",
+				"!적군이 수도 %s 가까이 있습니다.\n수도를 잃으면 안정이 크게 떨어집니다." % sim.map.get_province(me.capital).get("name", ""), "", me.capital))
+		if siege_pid > 0:
+			var occ := 0
+			for pid in provs:
+				if sim.controller[pid] != me.id:
+					occ += 1
+			out.append(_a("siege", "walls", DANGER, "적이 우리 땅에 있습니다",
+				"%s에 적군\n점령당한 땅 %d곳" % [sim.map.get_province(siege_pid).get("name", ""), occ], "", siege_pid))
+		elif near_pid > 0:
+			out.append(_a("border", "army", WARN, "국경에 적군",
+				"%s에 적군이 모였습니다." % sim.map.get_province(near_pid).get("name", ""), "", near_pid))
+		var idle := 0
+		var idle_pid := -1
+		for u in sim.military.units_of(me.id):
+			if (u["path"] as Array).is_empty():
+				idle += 1
+				idle_pid = int(u["p"])
+		if idle > 0 and sim.era_rule("war_mode") == "units":
+			out.append(_a("idle", "helmet", WARN, "명령을 기다리는 부대 %d" % idle,
+				"전쟁 중인데 움직이지 않는 부대가 %d개 있습니다.\n부대를 골라 적 땅을 오른쪽 클릭하세요." % idle, "", idle_pid))
+	if me.war_exhaustion >= 40.0:
+		out.append(_a("exhaustion", "exhaustion", DANGER if me.war_exhaustion >= 70.0 else WARN, "전쟁 피로 %d%%" % int(me.war_exhaustion),
+			"전쟁 피로 %d%%\n안정 %+.1f\n강화를 맺으면 줄어듭니다." % [int(me.war_exhaustion), -me.war_exhaustion * 0.25], "외교"))
+
+	# idle hands: nothing being built, no research chosen
+	var building := false
+	for pid in provs:
+		if sim.build_item[pid] != -1:
+			building = true
+			break
+	if not building and not provs.is_empty():
+		out.append(_a("build", "settle", WARN, "아무것도 짓고 있지 않습니다",
+			"짓는 건물이 없습니다.\n수도를 눌러 건물을 고르세요.", "", me.capital))
+	if me.research_tech == "":
+		out.append(_a("research", "research", WARN, "연구할 기술을 고르세요", "연구가 멈췄습니다.\n기술을 하나 고르세요.", "기술"))
+	# the worst first
+	out.sort_custom(func(a, b): return int(a["sev"]) > int(b["sev"]))
+	return out
+
+
+## Happenings worth a big pause and the scroll: [title, body] or [].
+static func big_pause(line: Dictionary, player: int) -> bool:
+	var about: Array = line.get("about", [])
+	if player == 0 or not (player in about):
+		return false
+	var tag := String(line.get("tag", ""))
+	if tag == "war_declared" and not about.is_empty() and int(about[0]) == player:
+		return false          # our own declaration needs no alarm
+	return tag in ["coup", "revolution", "collapse", "war_declared"]
+
+
+## One-off notifications for the stack on the right: which log lines and how long.
+static func is_notice(line: Dictionary) -> bool:
+	return String(line.get("tag", "")) != "" or String(line.get("kind", "")) in ["war", "battle", "politics", "diplomacy", "peace", "tech"]
+
+
+static func notice_icon(line: Dictionary) -> String:
+	match String(line.get("tag", "")):
+		"capture", "retake": return "siege"
+		"war_declared": return "war"
+		"coup": return "coup"
+		"revolution": return "revolution"
+		"civil_war": return "civil_war"
+		"collapse": return "collapse"
+		"election": return "politics"
+		"battle": return "army"
+	match String(line.get("kind", "")):
+		"diplomacy": return "alliance"
+		"peace": return "peace"
+		"tech": return "research"
+		"build": return "settle"
+	return "chronicle"
+
+
+## How bad a notice is for the player: 2 red, 1 gold, 0 plain.
+static func notice_sev(line: Dictionary) -> int:
+	var t := String(line.get("tag", ""))
+	if t in ["coup", "revolution", "civil_war", "collapse", "war_declared", "capture"]:
+		return 2
+	if t in ["battle", "election", "retake"] or String(line.get("kind", "")) in ["war", "politics"]:
+		return 1
+	return 0
+
+
+static func _a(key: String, icon: String, sev: int, title: String, tip: String, page := "", pid := -1) -> Dictionary:
+	return {"key": key, "icon": icon, "sev": sev, "title": title, "tip": title + "\n" + tip, "page": page, "pid": pid}
+
+
+static func _parts(parts: Array) -> String:
+	var s := ""
+	for p in parts:
+		s += "%s %+.1f\n" % [p[0], float(p[1])]
+	return s

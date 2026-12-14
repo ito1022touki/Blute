@@ -214,7 +214,7 @@ func _election(n: NationRegistry.Nation) -> void:
 		if float(n.support[k]) > float(n.support[top]):
 			top = k
 	if top != n.gov and float(n.support[top]) > 45.0:
-		sim.notify("%s 선거: %s 세력이 집권했습니다" % [n.name, sim.rules.ideology_name(top)], "politics", [n.id])
+		sim.notify("%s 선거: %s 세력이 집권했습니다" % [n.name, sim.rules.ideology_name(top)], "politics", [n.id], n.capital, "election")
 		change_government(n, top, "election")
 	else:
 		n.stability = minf(100.0, n.stability + 3.0)
@@ -240,7 +240,7 @@ func _crises(n: NationRegistry.Nation) -> void:
 	match worst:
 		REVOLUTION:
 			var to := rival(n)
-			sim.notify("%s에서 혁명이 일어나 %s 들어섰습니다" % [n.name, Simulation.jo(sim.rules.ideology_name(to), "가")], "world", [n.id])
+			sim.notify("%s에서 혁명이 일어나 %s 들어섰습니다" % [n.name, Simulation.jo(sim.rules.ideology_name(to), "가")], "world", [n.id], n.capital, "revolution")
 			change_government(n, to, REVOLUTION)
 			n.stability = 35.0
 			n.discontent = maxf(0.0, n.discontent - 10.0)
@@ -252,7 +252,7 @@ func _crises(n: NationRegistry.Nation) -> void:
 
 func _coup(n: NationRegistry.Nation) -> void:
 	var to := "authoritarian" if sim.era == "modern" else "monarchy"
-	sim.notify("%s에서 군부가 쿠데타를 일으켰습니다" % n.name, "world", [n.id])
+	sim.notify("%s에서 군부가 쿠데타를 일으켰습니다" % n.name, "world", [n.id], n.capital, "coup")
 	change_government(n, to, COUP)
 	n.junta = true
 	n.discontent = 10.0
@@ -389,7 +389,7 @@ func start_civil_war(n: NationRegistry.Nation) -> int:
 	n.stability = maxf(0.0, n.stability - 10.0)
 	n.history.append({"turn": sim.turn, "year": sim.years_label(), "text": "내전: %s 분리" % nname})
 	sim.diplomacy.declare_war(new_id, n.id)
-	sim.notify("%s에서 내전이 일어났습니다. %s %d개 지역을 차지했습니다" % [n.name, Simulation.jo(nname, "가"), region.size()], "world", [n.id, new_id])
+	sim.notify("%s에서 내전이 일어났습니다. %s %d개 지역을 차지했습니다" % [n.name, Simulation.jo(nname, "가"), region.size()], "world", [n.id, new_id], region[0] if region.size() > 0 else n.capital, "civil_war")
 	sim.civil_war_started.emit(n.id, new_id)
 	sim.map_changed.emit()
 	return new_id

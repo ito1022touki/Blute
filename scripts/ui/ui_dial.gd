@@ -59,3 +59,7 @@ func _draw() -> void:
 	var ls := UiTheme.SIZE_SMALL
 	var lw := lf.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
 	draw_string(lf, Vector2(c.x - lw * 0.5, size.y - 4.0), label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, UiTheme.IVORY_DIM)
+
+
+func _make_custom_tooltip(for_text: String) -> Object:
+	return RichTip.make(for_text)

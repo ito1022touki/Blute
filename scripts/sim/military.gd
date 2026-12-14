@@ -445,7 +445,7 @@ func battle(attackers: Array, pid: int, defenders: Array) -> bool:
 			_retreat(v)
 	_remove_dead()
 	var name: String = sim.map.get_province(pid).get("name", "")
-	sim.notify("%s 전투: %s %s" % [name, an.name, "승리" if won else "패배"], "battle", [an.id, dn.id])
+	sim.notify("%s 전투: %s %s" % [name, an.name, "승리" if won else "패배"], "battle", [an.id, dn.id], pid, "battle")
 	return won
 
 

@@ -12,6 +12,16 @@ uniform sampler2D owner_lookup : filter_nearest, repeat_disable;
 uniform sampler2D ctrl_lookup : filter_nearest, repeat_disable;
 // 0..1: how strongly the oil-painting treatment is applied
 uniform float paint = 1.0;
+// painted relief under everything (assets/map/terrain.webp, same projection as id_map)
+uniform sampler2D terrain_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform bool has_terrain = false;
+// 0 = realm: relief with a light wash of each nation's colour and coloured borders
+// 1 = flat: opaque province colours (data maps), relief only as light and shade
+// 2 = land: the relief alone
+uniform int map_style = 0;
+uniform float realm_tint = 0.16;
+// slow glints on open water (off on weak machines)
+uniform bool animate_water = true;
 uniform ivec2 map_size = ivec2(8192, 3277);
 uniform int lookup_width = 256;
 
@@ -22,17 +32,17 @@ uniform bool show_nation_borders = true;
 uniform vec4 sea_color : source_color = vec4(0.11, 0.19, 0.22, 1.0);
 uniform vec4 parchment : source_color = vec4(0.80, 0.72, 0.55, 1.0);
 // how far (screen px) the inner colour wash along nation borders reaches
-uniform float border_wash_px = 7.0;
+uniform float border_wash_px = 5.0;
 // coastal ripple lines drawn into the sea, at these distances (screen px)
 uniform vec3 ripple_px = vec3(5.0, 10.0, 17.0);
 uniform vec4 shallow_color : source_color = vec4(0.24, 0.34, 0.33, 1.0);
 uniform vec4 varnish : source_color = vec4(0.62, 0.50, 0.30, 1.0);
 uniform vec4 coast_color : source_color = vec4(0.16, 0.14, 0.11, 1.0);
 uniform vec4 province_border_color : source_color = vec4(0.12, 0.10, 0.08, 0.45);
-uniform vec4 nation_border_color : source_color = vec4(0.10, 0.07, 0.05, 0.95);
+uniform vec4 nation_border_color : source_color = vec4(0.10, 0.07, 0.05, 0.80);
 uniform vec4 select_color : source_color = vec4(1.0, 0.93, 0.62, 1.0);
 uniform float province_border_px = 1.0;
-uniform float nation_border_px = 2.2;
+uniform float nation_border_px = 1.5;
 uniform float coast_px = 1.4;
 // Province borders fade out between these zoom levels (texels per screen pixel).
 uniform float province_border_fade_start = 1.6;
@@ -145,11 +155,24 @@ void fragment() {
 			}
 		}
 		float shallow = near < 90.0 ? 1.0 - near / (ripple_px.z * 1.4) : 0.0;
-		col = mix(sea_color.rgb, shallow_color.rgb, shallow * 0.8);
-		if (coast) {
-			col = shallow_color.rgb * 1.1;
+		if (has_terrain) {
+			col = texture(terrain_tex, p / vec2(map_size)).rgb;
+			col = mix(col, col * 1.18, shallow * 0.35);
+			if (coast) {
+				col = mix(col, vec3(0.80, 0.86, 0.80), 0.35);
+			}
+			if (animate_water) {
+				float g = vnoise(p * 0.035 + vec2(TIME * 0.6, TIME * 0.25)) * vnoise(p * 0.05 - vec2(TIME * 0.3, -TIME * 0.4));
+				col += vec3(0.55, 0.65, 0.70) * smoothstep(0.42, 0.62, g) * 0.10 * (1.0 - shallow * 0.5);
+			}
+			col = mix(col, col * (0.90 + 0.20 * st), paint);
+		} else {
+			col = mix(sea_color.rgb, shallow_color.rgb, shallow * 0.8);
+			if (coast) {
+				col = shallow_color.rgb * 1.1;
+			}
+			col = mix(col, col * (0.78 + 0.44 * st), paint);
 		}
-		col = mix(col, col * (0.78 + 0.44 * st), paint);
 		// engraved ripple lines that follow the coast, like an old chart
 		float ring_at = 0.0;
 		for (int r = 0; r < 3; r++) {
@@ -164,27 +187,51 @@ void fragment() {
 				ring_at = 1.0 - float(r) * 0.28;
 			}
 		}
-		col = mix(col, coast_color.rgb * 1.6, ring_at * 0.45 * paint);
+		col = mix(col, coast_color.rgb * 1.6, ring_at * (has_terrain ? 0.18 : 0.45) * paint);
 	} else {
-		col = lookup(color_lookup, id).rgb;
-		// pigment, not screen colour: pull toward the parchment ground
-		float luma = dot(col, vec3(0.299, 0.587, 0.114));
-		col = mix(col, vec3(luma), 0.22 * paint);
-		col = mix(col, col * parchment.rgb * 1.35, 0.30 * paint);
-		// a darker wash of the nation's own colour inside its border
+		vec3 ncol = lookup(color_lookup, id).rgb;
+		bool near_other = false;
 		if (show_nation_borders) {
-			float wash = 0.0;
 			for (int i = 0; i < 8; i++) {
 				int nw = id_at(p + dirs[i] * border_wash_px * tpp);
 				if (nw != 0 && nw != id && owner_of(nw) != own) {
-					wash = 1.0;
+					near_other = true;
 				}
 			}
-			col = mix(col, col * 0.62, wash * 0.55);
 		}
-		// glaze: a varnish tint and uneven paint thickness
-		col = mix(col, col * varnish.rgb * 1.55, 0.25 * paint);
-		col *= mix(1.0, 0.86 + 0.24 * st, paint);
+		if (has_terrain && map_style != 1) {
+			vec3 land = texture(terrain_tex, p / vec2(map_size)).rgb;
+			land *= mix(1.0, 0.92 + 0.14 * st, paint);
+			col = land;
+			if (map_style == 0) {
+				// the nation's colour as a thin glaze, strong only along its border
+				// a painted map: the land shows through, a nation is a faint glaze and a coloured edge
+				if (own > 0) {
+					col = mix(land, land * 0.55 + ncol * 0.6, realm_tint);
+					if (near_other) {
+						col = mix(col, ncol * 1.05, 0.42);
+					}
+				}
+			}
+		} else {
+			col = ncol;
+			// pigment, not screen colour: pull toward the parchment ground
+			float luma = dot(col, vec3(0.299, 0.587, 0.114));
+			col = mix(col, vec3(luma), 0.22 * paint);
+			col = mix(col, col * parchment.rgb * 1.35, 0.30 * paint);
+			if (near_other) {
+				col = mix(col, col * 0.62, 0.55);
+			}
+			// glaze: a varnish tint and uneven paint thickness
+			col = mix(col, col * varnish.rgb * 1.55, 0.25 * paint);
+			col *= mix(1.0, 0.86 + 0.24 * st, paint);
+			if (has_terrain) {
+				// keep the mountains readable under data colours
+				vec3 land = texture(terrain_tex, p / vec2(map_size)).rgb;
+				float l = dot(land, vec3(0.299, 0.587, 0.114));
+				col *= 0.62 + 0.75 * l;
+			}
+		}
 		vec4 ctrl = lookup(ctrl_lookup, id);
 		if (ctrl.a > 0.5) {
 			float stripe = fract((p.x + p.y) / max(tpp, 0.05) / 9.0);
@@ -200,13 +247,13 @@ void fragment() {
 		}
 		float fade = 1.0 - smoothstep(province_border_fade_start, province_border_fade_end, tpp);
 		if (prov_edge) {
-			col = mix(col, province_border_color.rgb, province_border_color.a * fade);
+			col = mix(col, province_border_color.rgb, province_border_color.a * fade * (has_terrain && map_style != 1 ? 0.55 : 1.0));
 		}
 		if (nation_edge) {
 			col = mix(col, nation_border_color.rgb, nation_border_color.a);
 		}
 		if (coast) {
-			col = mix(col, coast_color.rgb, 0.75);
+			col = mix(col, coast_color.rgb, has_terrain ? 0.45 : 0.75);
 		}
 		if (sel_edge) {
 			col = select_color.rgb;

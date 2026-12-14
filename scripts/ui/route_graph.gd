@@ -157,3 +157,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and nation != null:
 		_layout()
 		queue_redraw()
+
+
+func _make_custom_tooltip(for_text: String) -> Object:
+	return RichTip.make(for_text)

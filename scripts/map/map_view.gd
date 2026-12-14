@@ -8,6 +8,7 @@ enum Mode { POLITICAL, TERRAIN, PROVINCE, IDEOLOGY, DIPLOMACY, POPULATION }
 const LOOKUP_WIDTH := 256
 const SHADER := preload("res://shaders/province_map.gdshader")
 const UNOWNED_COLOR := Color(0.55, 0.53, 0.49)
+const TERRAIN_PATH := "res://assets/map/terrain.webp"
 
 var map_data: MapData
 var nations: NationRegistry
@@ -45,6 +46,9 @@ func setup(data: MapData, registry: NationRegistry) -> void:
 	_shader_mat.set_shader_parameter("ctrl_lookup", _ctrl_tex)
 	_shader_mat.set_shader_parameter("map_size", Vector2i(data.width, data.height))
 	_shader_mat.set_shader_parameter("lookup_width", LOOKUP_WIDTH)
+	if ResourceLoader.exists(TERRAIN_PATH):
+		_shader_mat.set_shader_parameter("terrain_tex", load(TERRAIN_PATH))
+		_shader_mat.set_shader_parameter("has_terrain", true)
 	material = _shader_mat
 
 	nations.ownership_changed.connect(_on_ownership_changed)
@@ -63,7 +67,13 @@ func _draw() -> void:
 func set_mode(new_mode: Mode) -> void:
 	mode = new_mode
 	_shader_mat.set_shader_parameter("show_nation_borders", mode in [Mode.POLITICAL, Mode.IDEOLOGY, Mode.DIPLOMACY])
+	_shader_mat.set_shader_parameter("map_style", 0 if mode == Mode.POLITICAL else (2 if mode == Mode.TERRAIN else 1))
 	refresh_colors()
+
+
+## Water glints cost a little GPU time every frame; the settings can switch them off.
+func set_animate_water(on: bool) -> void:
+	_shader_mat.set_shader_parameter("animate_water", on)
 
 
 ## Full refresh after a turn: owners are already live, colours and occupation may have changed.

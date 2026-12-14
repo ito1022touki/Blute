@@ -252,11 +252,15 @@ func era_rule(key: String) -> Variant:
 	return rules.eras[era].get(key)
 
 
-func notify(text: String, kind := "info", about: Array = []) -> void:
+## A line for the chronicle. `pid` is where it happened (the map can go
+## there), `tag` names the kind of happening for alerts: capture, war_declared,
+## coup, revolution, civil_war, collapse, election, battle.
+func notify(text: String, kind := "info", about: Array = [], pid := -1, tag := "") -> void:
 	# Only things that touch the player (or everything in spectator mode) are kept.
 	if player != 0 and not about.is_empty() and not (player in about) and kind != "world":
 		return
-	log_lines.append({"turn": turn, "year": years_label(), "text": text, "kind": kind})
+	log_lines.append({"turn": turn, "year": years_label(), "text": text, "kind": kind,
+		"pid": pid, "tag": tag, "about": about.duplicate()})
 	if log_lines.size() > 200:
 		log_lines.pop_front()
 	notified.emit(text, kind)

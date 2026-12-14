@@ -54,3 +54,7 @@ func _draw() -> void:
 	if subtitle != "":
 		var w3 := f2.get_string_size(subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x
 		draw_string(f2, Vector2(c.x - w3 * 0.5, c.y - r * 0.30), subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, UiTheme.IVORY_DIM)
+
+
+func _make_custom_tooltip(for_text: String) -> Object:
+	return RichTip.make(for_text)

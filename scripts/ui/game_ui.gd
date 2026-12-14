@@ -13,6 +13,7 @@ signal menu_requested
 signal mode_requested(mode: int)
 signal select_units_requested(pid: int)
 signal player_switch_requested(nation_id: int)
+signal province_requested(pid: int)       ## select and show a province (capital for build/recruit)
 
 const MODES := [
 	[MapView.Mode.POLITICAL, "정치", "1"], [MapView.Mode.IDEOLOGY, "이념", "2"],
@@ -57,6 +58,7 @@ var selected_pid := 0
 var focus_nation := 0          ## nation shown in the nation panel / diplomacy target
 var pick_nation := 0
 var autoplay := false
+var auto_fast := false        ## autoplay at the quick pace
 var _tab_index := 0
 
 
@@ -66,8 +68,9 @@ func _ready() -> void:
 	tt.wait_time = 0.4
 	tt.autostart = true
 	tt.timeout.connect(func():
-		if _hud != null and is_instance_valid(_hud):
-			RichTip.apply_tree(_hud))
+		# the whole interface: the HUD, the ledger, dialogs and the pick screen
+		if root != null and is_instance_valid(root):
+			RichTip.apply_tree(root))
 	add_child(tt)
 	layer = 10
 	_theme = UiTheme.build()
@@ -192,13 +195,12 @@ func show_menu(has_quicksave: bool) -> void:
 	v.add_child(HSeparator.new())
 	_menu_entry(v, "고대에서 시작", "기원전 200년, 65개 나라. 군대를 직접 움직이고 땅을 개척합니다.",
 		func(): start_requested.emit("res://data/scenarios/ancient.json"), "PrimaryButton")
-	_menu_entry(v, "현대에서 시작", "오늘날의 국경, 200개 나라. 전쟁은 전선에서 밀고 당깁니다.",
-		func(): start_requested.emit("res://data/scenarios/modern.json"))
+	# the modern start stays in the code but is off the menu: this build is about antiquity
 	var lb := _menu_entry(v, "저장한 게임 이어 하기", "빠른 저장(F5)으로 남긴 게임을 엽니다.", func(): load_requested.emit())
 	lb.disabled = not has_quicksave
 	if not has_quicksave:
 		lb.tooltip_text = "아직 저장한 게임이 없습니다"
-	var foot := UiTheme.label("시험판: 고대와 현대 두 시대만 들어 있습니다. 고대는 서기 500년에 현대로 넘어갑니다.", "Caption", true)
+	var foot := UiTheme.label("시험판: 고대 한 시대에 집중했습니다. 기원전 200년에 시작합니다.", "Caption", true)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(foot)
 
@@ -306,17 +308,45 @@ func _nation_summary(parent: Control, n: NationRegistry.Nation) -> void:
 # ================================================================== in-game HUD
 
 ## Drawers in the left column: [icon, title]. They open the ledger to that page.
-const DRAWERS := [["nation", "나라"], ["politics", "정치"], ["route", "노선"], ["diplomacy", "외교"], ["tech", "기술"]]
-const TOP_H := 60.0
-const COL_W := 64.0
+## Left menu: [icon, label, ledger page]. "군사" opens the capital's card (recruiting).
+const DRAWERS := [["nation", "나라와 궁정", "나라"], ["diplomacy", "외교", "외교"], ["politics", "정치와 법령", "정치"],
+	["army", "군사와 징병", ""], ["tech", "기술과 문화", "기술"], ["route", "노선과 개혁", "노선"]]
+const TOP_H := 62.0
+const MENU_W := 246.0
 const LEDGER_W := 392.0
+const BOTTOM_H := 172.0
+const PROV_W := 392.0
+
+var _map_data: MapData
+var _camera: Camera2D
+var _minimap: UiMinimap
+var _banner: TextureRect
+var _portrait: TextureRect
+var _ruler_box: VBoxContainer
+var _ruler_pic: TextureRect
+var _console: VBoxContainer
+var _alert_row: HBoxContainer          ## standing alerts under the top bar
+var _notice_col: VBoxContainer         ## one-off notices, a column of tokens on the right edge
+var _notices: Array = []               ## [{line, count, turn, sev}]
+var _muted := {}                       ## alert or notice keys the player switched off
+var _last_alert_keys := {}
+var _big_queue: Array = []             ## happenings that pause the game and open the scroll
+var _speed_btns := {}
+var _news_filter := ""
 
 
-## The playing screen, laid out like a blend of Civilization and Hearts of Iron:
-## the map fills the screen; a resource bar runs across the top; round drawer
-## buttons sit in a column on the left and open the ledger; the selected
-## province's card is bottom left with picture tiles; the turn seal is bottom
-## right with what still needs attention above it; news stacks on the right edge.
+## The map and camera, so the minimap can draw the world and move the view.
+func attach_map(data: MapData, cam: Camera2D) -> void:
+	_map_data = data
+	_camera = cam
+
+
+## The playing screen, laid out after the reference the player chose:
+## date and speed top left under the realm's banner, the treasury in a framed
+## bar top centre, the ruler's portrait top right; a column of big menu buttons
+## on the left; along the bottom the minimap, the ruler's card, the main
+## actions, the command console and the news. The ledger opens beside the menu,
+## a province's card on the right, events as a scroll.
 func show_hud() -> void:
 	_hide_all()
 	_hud = Control.new()
@@ -325,89 +355,147 @@ func show_hud() -> void:
 	root.add_child(_hud)
 	root.move_child(_hud, 0)
 
-	# --- top bar
-	var bar := PanelContainer.new()
-	var bsb := StyleBoxFlat.new()
-	bsb.bg_color = Color(UiTheme.WALNUT, 0.96)
-	bsb.border_color = UiTheme.GILT_DARK
-	bsb.border_width_bottom = 2
-	bsb.content_margin_left = 12
-	bsb.content_margin_right = 10
-	bsb.content_margin_top = 4
-	bsb.content_margin_bottom = 4
-	bsb.shadow_color = Color(0, 0, 0, 0.4)
-	bsb.shadow_size = 6
-	bar.add_theme_stylebox_override("panel", bsb)
-	_place(bar, Control.PRESET_TOP_WIDE, 0, 0, 0, TOP_H)
-	_hud.add_child(bar)
-	var row := _hbox(10)
-	bar.add_child(row)
-	_top_arms = TextureRect.new()
-	_top_arms.custom_minimum_size = Vector2(44, 44)
-	_top_arms.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	_top_arms.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_top_arms)
-	var name_box := _vbox(0)
-	name_box.custom_minimum_size = Vector2(170, 0)
-	name_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_top_name = UiTheme.label("", "Display")
-	_top_name.add_theme_font_size_override("font_size", 24)
-	_top_name.add_theme_constant_override("line_spacing", -6)
-	_top_year = UiTheme.label("", "Caption")
-	name_box.add_child(_top_name)
-	name_box.add_child(_top_year)
-	row.add_child(name_box)
-	_top_stats = _hbox(2)
-	_top_stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_top_stats)
-	_auto_btn = UiTheme.icon_button("stance_offensive", "자동 진행", 18, "GhostButton")
-	_auto_btn.tooltip_text = "턴을 저절로 넘깁니다. 다시 누르면 멈춥니다."
-	_auto_btn.pressed.connect(func():
-		autoplay = not autoplay
-		_auto_btn.text = "멈추기" if autoplay else "자동 진행")
-	_auto_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_auto_btn)
-	var cr := UiTheme.icon_button("chronicle", "", 22, "GhostButton")
-	cr.tooltip_text = "연대기 (지금까지 일어난 일)"
-	cr.pressed.connect(_show_chronicle)
-	cr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(cr)
-	var menu_btn := UiTheme.icon_button("menu", "", 22, "GhostButton")
-	menu_btn.tooltip_text = "메뉴 (저장, 불러오기, 처음 화면)"
-	menu_btn.pressed.connect(func(): _show_game_menu())
-	menu_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(menu_btn)
-
-	# --- left column of round drawer buttons
-	var col := _vbox(10)
-	_place(col, Control.PRESET_TOP_LEFT, 10, TOP_H + 14, 10 + 56, TOP_H + 14)
-	_hud.add_child(col)
-	_drawer_btns.clear()
-	for i in DRAWERS.size():
-		var d: Array = DRAWERS[i]
-		var b := UiTheme.button("", "RoundButton")
-		b.icon = UiIcons.tex(d[0], 30, UiTheme.cat(d[0]))
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.custom_minimum_size = Vector2(56, 56)
-		b.toggle_mode = true
+	# --- top left: banner, date, speed
+	var tl := _framed(false)
+	_place(tl, Control.PRESET_TOP_LEFT, 0, 0, 336, TOP_H)
+	_hud.add_child(tl)
+	var trow := _hbox(10)
+	tl.add_child(trow)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(52, 0)
+	trow.add_child(gap)
+	var dbox := _vbox(-4)
+	dbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dbox.custom_minimum_size = Vector2(112, 0)
+	_top_year = UiTheme.label("", "Figure")
+	_top_year.add_theme_font_size_override("font_size", 19)
+	_top_name = UiTheme.label("", "Caption")
+	_top_name.add_theme_font_size_override("font_size", 13)
+	dbox.add_child(_top_year)
+	dbox.add_child(_top_name)
+	trow.add_child(dbox)
+	_speed_btns.clear()
+	for sp in [["pause", "멈추기 (자동 진행 끄기)"], ["play", "자동 진행: 턴을 천천히 저절로 넘깁니다. 큰 사건이 생기면 멈춥니다."],
+			["fast", "빠른 자동 진행: 큰 사건이 생기면 멈춥니다."], ["next", "다음 턴 (스페이스)"]]:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(36, 36)
 		b.focus_mode = Control.FOCUS_NONE
-		b.tooltip_text = "%s (Tab: 접기/펴기)" % d[1]
-		var title: String = d[1]
-		b.pressed.connect(func(): open_drawer(title))
+		b.icon = UiFrames.glyph(sp[0], 18, Color("8fe07a") if sp[0] != "pause" else UiTheme.IVORY)
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.tooltip_text = sp[1]
+		_plate_button(b, 3.0)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var kind: String = sp[0]
+		b.pressed.connect(func():
+			match kind:
+				"pause": autoplay = false
+				"play":
+					autoplay = true
+					auto_fast = false
+				"fast":
+					autoplay = true
+					auto_fast = true
+				"next": end_turn_requested.emit()
+			_sync_speed())
+		trow.add_child(b)
+		_speed_btns[kind] = b
+	_banner = TextureRect.new()
+	_place(_banner, Control.PRESET_TOP_LEFT, 6, -4, 62, 92)
+	_banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(_banner)
+	_top_arms = TextureRect.new()
+	_place(_top_arms, Control.PRESET_TOP_LEFT, 17, 14, 51, 48)
+	_top_arms.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_top_arms.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_top_arms.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(_top_arms)
+
+	# --- top centre: the treasury
+	var tc := _framed(false)
+	_place(tc, Control.PRESET_CENTER_TOP, -290, 0, 290, TOP_H - 8)
+	tc.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_hud.add_child(tc)
+	_top_stats = _hbox(4)
+	_top_stats.alignment = BoxContainer.ALIGNMENT_CENTER
+	tc.add_child(_top_stats)
+	# standing alerts hang under the treasury, as small medallions
+	_alert_row = _hbox(6)
+	_alert_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_place(_alert_row, Control.PRESET_CENTER_TOP, -300, TOP_H - 2, 300, TOP_H + 42)
+	_alert_row.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_hud.add_child(_alert_row)
+	# one-off notices: a column of tokens on the right edge, newest at the bottom
+	_notice_col = _vbox(6)
+	_notice_col.alignment = BoxContainer.ALIGNMENT_END
+	_place(_notice_col, Control.PRESET_BOTTOM_RIGHT, -54, -BOTTOM_H - 430, -6, -BOTTOM_H - 6)
+	_hud.add_child(_notice_col)
+
+	# --- top right: round buttons and the ruler's portrait
+	var tr := _framed(false)
+	_place(tr, Control.PRESET_TOP_RIGHT, -300, 0, -78, TOP_H)
+	_hud.add_child(tr)
+	var rrow := _hbox(6)
+	rrow.alignment = BoxContainer.ALIGNMENT_CENTER
+	tr.add_child(rrow)
+	for rb in [["chronicle", "연대기 (지금까지 일어난 일)", _show_chronicle],
+			["diplomacy", "외교 (사절과 조약)", func(): open_drawer("외교")],
+			["menu", "메뉴 (저장, 불러오기, 처음 화면)", func(): _show_game_menu()]]:
+		var b := Button.new()
+		b.flat = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.icon = UiFrames.medal(rb[0], 40)
+		b.tooltip_text = rb[1]
+		b.pressed.connect(rb[2])
+		rrow.add_child(b)
+	var pf := _framed(false, false)
+	_place(pf, Control.PRESET_TOP_RIGHT, -76, 0, 0, 96)
+	_hud.add_child(pf)
+	_portrait = TextureRect.new()
+	_portrait.custom_minimum_size = Vector2(52, 66)
+	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_portrait.mouse_filter = Control.MOUSE_FILTER_STOP
+	_portrait.tooltip_text = "통치자"
+	pf.add_child(_portrait)
+
+	# --- left: the big menu
+	var lm := _framed(true)
+	_place(lm, Control.PRESET_TOP_LEFT, 0, 206, MENU_W, 206)
+	_hud.add_child(lm)
+	var col := _vbox(6)
+	lm.add_child(col)
+	_drawer_btns.clear()
+	for d in DRAWERS:
+		var b := Button.new()
+		b.text = d[1]
+		b.icon = UiFrames.medal(d[0], 38)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(MENU_W - 30, 46)
+		b.toggle_mode = d[2] != ""
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_override("font", UiTheme.regular)
+		b.add_theme_font_size_override("font_size", 17)
+		b.add_theme_constant_override("h_separation", 10)
+		_plate_button(b, 4.0)
+		var page: String = d[2]
+		if page != "":
+			b.tooltip_text = "%s (Tab: 접기/펴기)" % d[1]
+			b.pressed.connect(func(): open_drawer(page))
+		else:
+			b.tooltip_text = "수도의 카드를 열어 부대를 모읍니다"
+			b.pressed.connect(func():
+				var me := sim.player_nation()
+				if me != null and me.capital > 0:
+					province_requested.emit(me.capital))
 		col.add_child(b)
-		var cap := UiTheme.label(d[1], "Caption")
-		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cap.add_theme_color_override("font_color", UiTheme.IVORY)
-		cap.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-		cap.add_theme_constant_override("outline_size", 5)
-		cap.custom_minimum_size = Vector2(56, 0)
-		col.add_child(cap)
-		col.move_child(cap, col.get_child_count() - 1)
 		_drawer_btns.append(b)
 
-	# --- the ledger, opened by the drawers
-	_nation_panel = UiTheme.placard("Mount")
-	_place(_nation_panel, Control.PRESET_TOP_LEFT, 10 + COL_W + 4, TOP_H + 10, 10 + COL_W + 4 + LEDGER_W, 600)
+	# --- the ledger, opened by the menu
+	_nation_panel = PanelContainer.new()
+	_nation_panel.add_theme_stylebox_override("panel", UiFrames.panel(false, true, 0.97))
+	_place(_nation_panel, Control.PRESET_TOP_LEFT, MENU_W + 6, TOP_H + 8, MENU_W + 6 + LEDGER_W, 600)
 	_hud.add_child(_nation_panel)
 	var ledger := _vbox(4)
 	_nation_panel.add_child(ledger)
@@ -415,7 +503,7 @@ func show_hud() -> void:
 	ledger.add_child(head)
 	_ledger_icon = TextureRect.new()
 	_ledger_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	_ledger_icon.custom_minimum_size = Vector2(28, 28)
+	_ledger_icon.custom_minimum_size = Vector2(34, 34)
 	head.add_child(_ledger_icon)
 	_ledger_title = UiTheme.label("", "Heading")
 	_ledger_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -434,10 +522,10 @@ func show_hud() -> void:
 	ledger.add_child(_tabs)
 	_nation_panel.visible = false
 
-	# --- bottom left: the province card, only while something is selected
-	_prov_panel = UiTheme.placard("Mount")
-	_place(_prov_panel, Control.PRESET_BOTTOM_LEFT, 10, -10, 10 + 372, -10)
-	_prov_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	# --- right: the province card, only while something is selected
+	_prov_panel = PanelContainer.new()
+	_prov_panel.add_theme_stylebox_override("panel", UiFrames.panel(false, true, 0.97))
+	_place(_prov_panel, Control.PRESET_TOP_RIGHT, -PROV_W - 60, TOP_H + 40, -60, TOP_H + 40)
 	_hud.add_child(_prov_panel)
 	var ps := ScrollContainer.new()
 	ps.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -447,25 +535,143 @@ func show_hud() -> void:
 	_prov_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ps.add_child(_prov_box)
 
-	# --- bottom right: the seal, and what still needs attention above it
-	_seal = UiSeal.new()
-	_place(_seal, Control.PRESET_BOTTOM_RIGHT, -142, -142, -14, -14)
-	_seal.tooltip_text = "명령을 봉인하고 다음 턴으로 (스페이스)"
-	_seal.pressed.connect(func(): end_turn_requested.emit())
-	_hud.add_child(_seal)
-	_attention = _vbox(4)
-	_attention.alignment = BoxContainer.ALIGNMENT_END
-	_place(_attention, Control.PRESET_BOTTOM_RIGHT, -330, -320, -14, -150)
-	_attention.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_hud.add_child(_attention)
+	# --- bottom left: minimap and map modes
+	var mm := _framed(false)
+	_place(mm, Control.PRESET_BOTTOM_LEFT, 0, -BOTTOM_H, 268, 0)
+	_hud.add_child(mm)
+	var mrow := _hbox(6)
+	mm.add_child(mrow)
+	_minimap = UiMinimap.new()
+	_minimap.custom_minimum_size = Vector2(160, 0)
+	_minimap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_minimap.setup(sim, _map_data, _camera)
+	mrow.add_child(_minimap)
+	var mg := GridContainer.new()
+	mg.columns = 2
+	mg.add_theme_constant_override("h_separation", 3)
+	mg.add_theme_constant_override("v_separation", 3)
+	mg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mrow.add_child(mg)
+	_mode_btns.clear()
+	var icons := {MapView.Mode.POLITICAL: "nation", MapView.Mode.IDEOLOGY: "politics", MapView.Mode.DIPLOMACY: "diplomacy",
+		MapView.Mode.POPULATION: "population", MapView.Mode.TERRAIN: "farm", MapView.Mode.PROVINCE: "city"}
+	for m in MODES:
+		var b := Button.new()
+		b.icon = UiIcons.tex(icons.get(m[0], "nation"), 22, Color("9fd36a"))
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.custom_minimum_size = Vector2(38, 38)
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.tooltip_text = "%s 지도 (숫자 %s)" % [m[1], m[2]]
+		_plate_button(b, 3.0)
+		var mode_id: int = m[0]
+		b.pressed.connect(func(): mode_requested.emit(mode_id))
+		mg.add_child(b)
+		_mode_btns[mode_id] = b
 
-	# --- right edge: news cards, newest on top
-	_notes = _vbox(6)
-	_place(_notes, Control.PRESET_TOP_RIGHT, -330, TOP_H + 12, -12, TOP_H + 12)
-	_hud.add_child(_notes)
+	# --- bottom: the ruler's card
+	var rc := _framed(false)
+	_place(rc, Control.PRESET_BOTTOM_LEFT, 274, -BOTTOM_H + 24, 694, 0)
+	_hud.add_child(rc)
+	var rrow2 := _hbox(10)
+	rc.add_child(rrow2)
+	var pic_frame := PanelContainer.new()
+	pic_frame.add_theme_stylebox_override("panel", UiFrames.panel(false, false, 1.0))
+	pic_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	rrow2.add_child(pic_frame)
+	_ruler_pic = TextureRect.new()
+	_ruler_pic.custom_minimum_size = Vector2(80, 96)
+	_ruler_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_ruler_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic_frame.add_child(_ruler_pic)
+	_ruler_box = _vbox(4)
+	_ruler_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rrow2.add_child(_ruler_box)
+
+	# --- bottom: the main actions
+	var ac := _framed(false)
+	_place(ac, Control.PRESET_BOTTOM_LEFT, 700, -BOTTOM_H + 44, 1046, 0)
+	_hud.add_child(ac)
+	var arow := _hbox(6)
+	arow.alignment = BoxContainer.ALIGNMENT_CENTER
+	ac.add_child(arow)
+	for a in [["production", "건설", "수도의 카드를 열어 건물을 짓습니다", "build"],
+			["helmet", "징병", "수도의 카드를 열어 부대를 모읍니다", "build"],
+			["politics", "대응책", "나라를 다스리는 대응책 (정치)", "정치"],
+			["diplomacy", "사절 파견", "다른 나라와 조약을 맺거나 선물합니다", "외교"],
+			["research", "연구", "연구할 기술을 고릅니다", "기술"]]:
+		var cell := _vbox(2)
+		var b := Button.new()
+		b.icon = UiIcons.tex(a[0], 34, UiTheme.cat(a[0]).lerp(UiTheme.IVORY, 0.25))
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.custom_minimum_size = Vector2(56, 52)
+		b.focus_mode = Control.FOCUS_NONE
+		b.tooltip_text = a[2]
+		_plate_button(b, 3.0)
+		var target: String = a[3]
+		b.pressed.connect(func():
+			if target == "build":
+				var me := sim.player_nation()
+				if me != null and me.capital > 0:
+					province_requested.emit(me.capital)
+			else:
+				open_drawer(target))
+		cell.add_child(b)
+		var cap := UiTheme.label(a[1], "Caption")
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cap.add_theme_color_override("font_color", UiTheme.IVORY)
+		cap.add_theme_font_size_override("font_size", 13)
+		cell.add_child(cap)
+		arow.add_child(cell)
+
+	# --- bottom: the command console (what needs doing, what is under way)
+	var cc := _framed(false)
+	_place(cc, Control.PRESET_BOTTOM_LEFT, 1052, -BOTTOM_H + 24, 1316, 0)
+	_hud.add_child(cc)
+	_console = _vbox(4)
+	cc.add_child(_console)
+	var tab := Label.new()
+	tab.text = "명령"
+	tab.theme_type_variation = "Heading"
+	tab.add_theme_font_size_override("font_size", 16)
+	tab.add_theme_color_override("font_color", Color("e8d6a6"))
+	tab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tab.add_theme_stylebox_override("normal", UiFrames.panel(true, false, 1.0))
+	_place(tab, Control.PRESET_BOTTOM_LEFT, 1120, -BOTTOM_H + 2, 1248, -BOTTOM_H + 34)
+	_hud.add_child(tab)
+	_attention = _console
+
+	# --- bottom right: news
+	var nw := _framed(false)
+	_place(nw, Control.PRESET_BOTTOM_RIGHT, -278, -BOTTOM_H, 0, 0)
+	_hud.add_child(nw)
+	var nv := _vbox(5)
+	nw.add_child(nv)
+	var ftabs := _hbox(2)
+	nv.add_child(ftabs)
+	for f in [["", "chronicle", "모든 소식"], ["war", "war", "전쟁"], ["diplomacy", "diplomacy", "외교"],
+			["politics", "politics", "정치"], ["build", "production", "건설"], ["tech", "research", "기술"], ["city", "city", "도시"]]:
+		var b := Button.new()
+		b.icon = UiIcons.tex(f[1], 16, UiTheme.cat(f[1]))
+		b.custom_minimum_size = Vector2(30, 26)
+		b.toggle_mode = true
+		b.button_pressed = f[0] == _news_filter
+		b.focus_mode = Control.FOCUS_NONE
+		b.tooltip_text = f[2]
+		_plate_button(b, 2.0)
+		var key: String = f[0]
+		b.pressed.connect(func():
+			_news_filter = key
+			for k in ftabs.get_children():
+				(k as Button).set_pressed_no_signal(k == b)
+			_rebuild_log())
+		ftabs.add_child(b)
+	_notes = _vbox(4)
+	nv.add_child(_notes)
 	_log = null
+	_seal = null
+	_auto_btn = null
 
-	_mode_bar(_hud)
 	_toast = UiTheme.label("", "Heading")
 	_toast.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.03))
 	_toast.add_theme_constant_override("outline_size", 8)
@@ -477,7 +683,38 @@ func show_hud() -> void:
 	refresh()
 
 
-## Opens the ledger at a page; the same drawer again closes it.
+func _framed(warm: bool, ornate := true) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UiFrames.panel(warm, ornate))
+	return p
+
+
+func _plate_button(b: Button, radius: float) -> void:
+	b.add_theme_stylebox_override("normal", UiFrames.plate("normal", radius))
+	b.add_theme_stylebox_override("hover", UiFrames.plate("hover", radius))
+	b.add_theme_stylebox_override("pressed", UiFrames.plate("pressed", radius))
+	b.add_theme_stylebox_override("hover_pressed", UiFrames.plate("pressed", radius))
+	b.add_theme_stylebox_override("disabled", UiFrames.plate("disabled", radius))
+	b.add_theme_color_override("font_color", Color("efe3c8"))
+	b.add_theme_color_override("font_hover_color", Color("fff4d8"))
+	b.add_theme_color_override("font_pressed_color", Color("ffe7a6"))
+	b.add_theme_color_override("font_hover_pressed_color", Color("ffe7a6"))
+
+
+func _sync_speed() -> void:
+	if _speed_btns.is_empty() or not is_instance_valid(_speed_btns["pause"]):
+		return
+	var me := sim.player_nation() if sim != null else null
+	var on := {"pause": not autoplay, "play": autoplay and not auto_fast, "fast": autoplay and auto_fast, "next": false}
+	for k in ["pause", "play", "fast"]:
+		var b: Button = _speed_btns[k]
+		b.modulate = Color(1.15, 1.15, 1.0, 1) if on[k] else Color(1, 1, 1, 0.7)
+		b.toggle_mode = true
+		b.set_pressed_no_signal(on[k])
+	(_speed_btns["next"] as Button).tooltip_text = "다음 턴 (스페이스)" if me != null else "한 턴 보기 (스페이스)"
+
+
+## Opens the ledger at a page; the same button again closes it.
 func open_drawer(title: String) -> void:
 	if _tabs == null or not is_instance_valid(_tabs):
 		return
@@ -512,51 +749,19 @@ func _sync_drawers() -> void:
 	for i in _drawer_btns.size():
 		var b: Button = _drawer_btns[i]
 		var d: Array = DRAWERS[i]
-		b.set_pressed_no_signal(_nation_panel.visible and d[1] == title)
+		if d[2] == "":
+			continue
+		b.set_pressed_no_signal(_nation_panel.visible and d[2] == title)
 		var present := false
 		for k in _tabs.get_tab_count():
-			if _tabs.get_tab_title(k) == d[1]:
+			if _tabs.get_tab_title(k) == d[2]:
 				present = true
-		b.visible = present
-		b.get_parent().get_child(b.get_index() + 1).visible = present
-		if d[1] == title:
-			_ledger_icon.texture = UiIcons.tex(d[0], 28, UiTheme.cat(d[0]))
+		b.disabled = not present
+		if d[2] == title:
+			_ledger_icon.texture = UiFrames.medal(d[0], 34)
 			_ledger_title.text = d[1]
-			_ledger_title.add_theme_color_override("font_color", UiTheme.cat(d[0]).lerp(UiTheme.IVORY, 0.25))
-			_ledger_rule.color = Color(UiTheme.cat(d[0]), 0.7)
-
-
-func _mode_bar(parent: Control) -> void:
-	var holder := UiTheme.placard("Mount")
-	# map modes sit by the seal, out of the way of the province card
-	_place(holder, Control.PRESET_BOTTOM_RIGHT, -158, -14, -158, -14)
-	holder.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	holder.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	holder.add_theme_stylebox_override("panel", _slim_mount())
-	parent.add_child(holder)
-	var bar := _hbox(2)
-	holder.add_child(bar)
-	_mode_btns.clear()
-	var icons := {MapView.Mode.POLITICAL: "nation", MapView.Mode.IDEOLOGY: "politics", MapView.Mode.DIPLOMACY: "diplomacy",
-		MapView.Mode.POPULATION: "population", MapView.Mode.TERRAIN: "farm", MapView.Mode.PROVINCE: "city"}
-	for m in MODES:
-		var b := UiTheme.icon_button(icons.get(m[0], "nation"), m[1], 18, "GhostButton")
-		b.toggle_mode = true
-		b.focus_mode = Control.FOCUS_NONE
-		b.tooltip_text = "%s 지도 (숫자 %s)" % [m[1], m[2]]
-		var mode_id: int = m[0]
-		b.pressed.connect(func(): mode_requested.emit(mode_id))
-		bar.add_child(b)
-		_mode_btns[mode_id] = b
-
-
-func _slim_mount() -> StyleBox:
-	var sb: StyleBox = _theme.get_stylebox("panel", "Mount").duplicate()
-	sb.content_margin_top = 4
-	sb.content_margin_bottom = 4
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	return sb
+			_ledger_title.add_theme_color_override("font_color", Color("e8d6a6"))
+			_ledger_rule.color = Color(UiFrames.BRASS, 0.6)
 
 
 func set_mode(mode: int) -> void:
@@ -573,7 +778,10 @@ func refresh() -> void:
 	refresh_province()
 	_refresh_nation_panel()
 	_refresh_attention()
+	_refresh_alerts()
+	_refresh_notices()
 	RichTip.apply_tree(_hud)
+	_show_big_next()
 
 
 ## "금 12.4" lines that add up to a figure, for tooltips.
@@ -586,42 +794,50 @@ func _parts_tip(title: String, parts: Array, fmt := "%+.1f") -> String:
 	return "\n".join(lines)
 
 
+const RULER_TITLE := {"monarchy": "왕", "republic": "집정관", "theocracy": "대신관", "tribal": "족장",
+	"democracy": "수상", "communism": "서기장", "fascism": "총통", "authoritarian": "국가원수"}
+const RULER_HAT := {"monarchy": "crown", "republic": "laurel", "theocracy": "mitre", "tribal": "plume",
+	"democracy": "none", "communism": "none", "fascism": "none", "authoritarian": "none"}
+
+
 func _refresh_top() -> void:
 	var me := sim.player_nation()
-	_top_year.text = "%s, %s %d턴" % [sim.years_label(), sim.rules.eras[sim.era]["name"], sim.turn + 1]
+	_top_year.text = sim.years_label()
+	_top_name.text = "%s %d턴" % [sim.rules.eras[sim.era]["name"], sim.turn + 1]
 	_clear(_top_stats)
-	_auto_btn.visible = me == null
-	_seal.title = "턴 넘기기" if me != null else "한 턴 보기"
-	var step := float(sim.rules.eras[sim.era]["years_per_turn"])
-	_seal.date_text = "→ %s" % sim.years_label(sim.year + step)
-	_seal.queue_redraw()
+	_sync_speed()
+	if _minimap != null and is_instance_valid(_minimap):
+		_minimap.refresh_owners()
 	if me == null:
-		_top_name.text = "지켜보는 중"
-		_top_name.remove_theme_color_override("font_color")
-		_top_arms.texture = UiIcons.tex("nation", 40, UiTheme.GILT)
+		_banner.texture = UiFrames.banner(Color("6b5a3a"), 96)
+		_top_arms.texture = UiIcons.tex("nation", 34, UiTheme.GILT)
+		_portrait.texture = UiFrames.portrait(Color("4a4a4a"), "none", 1, 104)
 		_stat("nation", str(sim.alive_nations().size()), [], "살아 있는 나라 수")
 		_stat("war", str(sim.wars.size()), [], "지금 벌어지는 전쟁 수")
+		_refresh_ruler(null)
 		return
-	_top_arms.texture = UiIcons.arms(me.tag, me.color, 44)
-	_top_name.text = me.name + (" (망명)" if me.exiled else "")
-	_top_name.add_theme_color_override("font_color", me.color.lerp(UiTheme.IVORY, 0.55))
+	_banner.texture = UiFrames.banner(me.color.darkened(0.1), 96)
+	_top_arms.texture = UiIcons.arms(me.tag, me.color, 34)
+	var hat: String = RULER_HAT.get(me.gov, "none")
+	_portrait.texture = UiFrames.portrait(me.color.darkened(0.15), hat, absi(me.tag.hash()) + me.founded_turn, 104)
+	_portrait.tooltip_text = "%s의 %s" % [me.name, RULER_TITLE.get(me.gov, "통치자")]
 	var inc := sim.economy.income(me, true)
 	var parts: Dictionary = inc["parts"]
 	var net := float(inc["net"])
 	_stat("gold", UiText.num(me.gold), UiTheme.delta(net, UiText.signed(net)),
 		_parts_tip("금: 턴마다 %s" % UiText.signed(net), parts["tax"] + [["군대 유지비", -float(inc["upkeep"])]]),
 		UiTheme.BAD if me.gold < 0.0 or net < 0.0 else UiTheme.IVORY)
-	var pr := float(inc["production"])
-	_stat("production", UiText.num(me.production), UiTheme.delta(pr, "+%.0f" % pr),
-		_parts_tip("생산: 건물과 부대에 씁니다", parts["production"]))
-	var mp := float(inc["manpower"])
-	_stat("manpower", UiText.num(me.manpower), UiTheme.delta(mp, "+%.1f" % mp),
-		_parts_tip("인력: 부대를 만들 사람 (천 명 단위)", parts["manpower"]))
 	var fr := float(inc["food_ratio"])
 	_stat("food", "%d%%" % int(round(fr * 100.0)), UiTheme.delta(fr - 1.0, "남음" if fr >= 1.0 else "모자람"),
 		"식량: 먹을 것 대비 거두는 양\n100%%보다 낮으면 굶주려 인구가 줄고 안정이 떨어집니다.\n남을수록 인구와 도시가 빨리 큽니다.\n\n농촌 인구가 농사를 짓고, 도시는 먹기만 합니다.", UiTheme.BAD if fr < 1.0 else UiTheme.IVORY)
+	var mp := float(inc["manpower"])
+	_stat("manpower", UiText.num(me.manpower), UiTheme.delta(mp, "+%.1f" % mp),
+		_parts_tip("인력: 부대를 만들 사람 (천 명 단위)", parts["manpower"]))
+	var pr := float(inc["production"])
+	_stat("production", UiText.num(me.production), UiTheme.delta(pr, "+%.0f" % pr),
+		_parts_tip("생산: 건물과 부대에 씁니다", parts["production"]))
 	var ti := float(inc["trade_index"])
-	_stat("trade", "×%.2f" % ti, UiTheme.delta(ti - 1.0, "교역"),
+	_stat("trade", "×%.2f" % ti, UiTheme.delta(ti - 1.0, "%+.2f" % (ti - 1.0)),
 		_parts_tip("교역: 도시 세금에 곱해지고 도시를 키웁니다", parts["trade"], "%+.2f"),
 		UiTheme.BAD if ti < 1.0 else UiTheme.IVORY)
 	var rt := me.research_tech
@@ -629,35 +845,32 @@ func _refresh_top() -> void:
 	var rpct := 0.0
 	if rt != "":
 		rpct = me.research_progress / maxf(sim.economy.tech_cost(me, rt), 1.0) * 100.0
-	_stat("research", ("%d%%" % int(rpct)) if rt != "" else "!", [rname, UiTheme.IVORY_DIM if rt != "" else UiTheme.BAD],
+	_stat("research", ("%d%%" % int(rpct)) if rt != "" else "!", UiTheme.delta(float(inc["research"]), "+%.1f" % float(inc["research"])) if rt != "" else ["고르세요", UiTheme.BAD],
 		_parts_tip("연구: 턴마다 +%.1f (%s)" % [float(inc["research"]), rname], parts["research"]))
 	var sb := sim.politics.stability_breakdown(me)
 	var tgt := float(sb[0])
-	_stat("stability", str(int(me.stability)), UiTheme.delta(tgt - me.stability, "목표 %d" % int(tgt)),
+	_stat("stability", "%d%%" % int(me.stability), UiTheme.delta(tgt - me.stability, "%+d" % int(round(tgt - me.stability))),
 		_parts_tip("안정: 목표 %d를 향해 매 턴 움직입니다.\n낮으면 세금이 줄고 위기가 다가옵니다." % int(tgt), sb[1], "%+.0f"),
 		UiTheme.BAD if me.stability < 35 else UiTheme.IVORY)
-	if sim.era_rule("war_mode") == "fronts":
-		_stat("division", "%.1f" % me.divisions, [], "사단: 현대 전쟁은 사단 수와 기술로 전선을 밉니다")
-	else:
-		_stat("army", str(sim.military.units_of(me.id).size()), [], "부대: 지도에서 깃발을 눌러 고르고, 오른쪽 클릭으로 보냅니다")
 	var wars := sim.diplomacy.wars_of(me.id).size()
 	if wars > 0:
 		_stat("war", str(wars), ["전쟁 중", UiTheme.BAD], "우리가 치르는 전쟁", UiTheme.BAD)
+	_refresh_ruler(me)
 
 
-## One account in the top bar: coloured icon, the figure, and a small change under it.
+## One account in the top bar: icon, the figure, and the change under it in brackets.
 func _stat(icon: String, big: String, small: Array, tip: String, col := UiTheme.IVORY) -> void:
-	var h := _hbox(4)
+	var h := _hbox(5)
 	h.tooltip_text = tip
 	h.mouse_filter = Control.MOUSE_FILTER_STOP
 	var wrap := MarginContainer.new()
-	wrap.add_theme_constant_override("margin_left", 6)
-	wrap.add_theme_constant_override("margin_right", 6)
+	wrap.add_theme_constant_override("margin_left", 7)
+	wrap.add_theme_constant_override("margin_right", 7)
 	wrap.mouse_filter = Control.MOUSE_FILTER_PASS
 	wrap.tooltip_text = tip
 	wrap.add_child(h)
-	h.add_child(UiTheme.icon_rect(icon, 26))
-	var v := _vbox(-2)
+	h.add_child(UiTheme.icon_rect(icon, 28))
+	var v := _vbox(-5)
 	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var a := UiTheme.label(big, "Figure")
 	a.add_theme_font_size_override("font_size", 19)
@@ -666,9 +879,12 @@ func _stat(icon: String, big: String, small: Array, tip: String, col := UiTheme.
 	a.add_theme_color_override("font_color", col)
 	v.add_child(a)
 	if small.size() == 2:
-		var b := UiTheme.label(small[0], "Caption")
+		var txt: String = small[0]
+		var b := UiTheme.label("(%s)" % txt.replace("▲ ", "").replace("▼ ", ""), "Caption")
 		b.add_theme_color_override("font_color", small[1])
-		b.add_theme_font_size_override("font_size", 15)
+		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.9))
+		b.add_theme_constant_override("outline_size", 3)
 		if UiTheme.bold != null and (small[1] == UiTheme.GOOD or small[1] == UiTheme.BAD):
 			b.add_theme_font_override("font", UiTheme.bold)
 		v.add_child(b)
@@ -676,14 +892,61 @@ func _stat(icon: String, big: String, small: Array, tip: String, col := UiTheme.
 	_top_stats.add_child(wrap)
 
 
-## Things the player may want to handle before ending the turn. Each is a
-## button that opens the right page; the seal says when nothing is left.
-func _refresh_attention() -> void:
-	if _attention == null or not is_instance_valid(_attention):
+## The ruler's card: portrait, a crimson name plate, and the realm at a glance.
+func _refresh_ruler(me: NationRegistry.Nation) -> void:
+	if _ruler_box == null or not is_instance_valid(_ruler_box):
 		return
-	_clear(_attention)
+	_clear(_ruler_box)
+	if me == null:
+		_ruler_pic.texture = UiFrames.portrait(Color("4a4a4a"), "none", 1, 160)
+		_ruler_box.add_child(UiTheme.label("지켜보는 중", "Heading"))
+		_ruler_box.add_child(UiTheme.label("지도에서 나라를 누르면 그 나라의 사정이 나옵니다.", "Caption", true))
+		return
+	var hat: String = RULER_HAT.get(me.gov, "none")
+	_ruler_pic.texture = UiFrames.portrait(me.color.darkened(0.15), hat, absi(me.tag.hash()) + me.founded_turn, 160)
+	var plate := Label.new()
+	plate.text = "%s %s / %s" % [me.name, RULER_TITLE.get(me.gov, "통치자"), sim.rules.ideology_name(me.gov)]
+	plate.add_theme_stylebox_override("normal", UiFrames.ribbon())
+	plate.add_theme_font_override("font", UiTheme.display)
+	plate.add_theme_font_size_override("font_size", 16)
+	plate.add_theme_color_override("font_color", Color("fbeccb"))
+	plate.clip_text = true
+	_ruler_box.add_child(plate)
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 14)
+	g.add_theme_constant_override("v_separation", 2)
+	_ruler_box.add_child(g)
+	var cap: String = sim.map.get_province(me.capital).get("name", "-") if me.capital > 0 else "없음"
+	var rows := [
+		["city", "%s (수도)" % cap, UiTheme.IVORY, "나라의 수도"],
+		["population", UiText.pop(sim.total_pop(me.id)), UiTheme.IVORY, "나라 전체 인구, 지역 %d개" % me.province_count],
+		["stability", "안정 %d" % int(me.stability), UiTheme.BAD if me.stability < 35 else UiTheme.GOOD, "안정: 낮으면 세금이 줄고 위기가 다가옵니다"],
+		["discontent", "군 불만 %d%%" % int(me.discontent), UiTheme.BAD if me.discontent >= 50 else UiTheme.IVORY, "군 불만: 높으면 쿠데타 위험이 커집니다"],
+		["exhaustion", "전쟁 피로 %d%%" % int(me.war_exhaustion), UiTheme.BAD if me.war_exhaustion >= 40 else UiTheme.IVORY, "전쟁 피로: 오래 싸울수록 쌓입니다"],
+		["army", "부대 %d" % sim.military.units_of(me.id).size(), UiTheme.IVORY, "지도에서 깃발을 눌러 고르고, 오른쪽 클릭으로 보냅니다"],
+	]
+	for r in rows:
+		var h := _hbox(5)
+		h.tooltip_text = r[3]
+		h.mouse_filter = Control.MOUSE_FILTER_STOP
+		h.add_child(UiTheme.icon_rect(r[0], 17))
+		var l := UiTheme.label(r[1])
+		l.add_theme_font_size_override("font_size", 14)
+		l.add_theme_color_override("font_color", r[2])
+		h.add_child(l)
+		g.add_child(h)
+
+
+## The command console: what still needs the player before the turn ends,
+## or, when nothing does, what is under way.
+func _refresh_attention() -> void:
+	if _console == null or not is_instance_valid(_console):
+		return
+	_clear(_console)
 	var me := sim.player_nation()
 	if me == null or me.exiled:
+		_console.add_child(UiTheme.label("다음 턴을 눌러 역사가 흘러가는 것을 지켜보세요.", "Caption", true))
 		return
 	var items := []
 	if me.research_tech == "":
@@ -694,28 +957,66 @@ func _refresh_attention() -> void:
 	if me.gold < 0.0:
 		items.append(["gold", "금이 바닥났습니다", "나라"])
 	if me.stability < 35.0:
-		items.append(["stability", "안정이 위험합니다 (%d)" % int(me.stability), "나라"])
+		items.append(["stability", "안정이 위험합니다 (%d)" % int(me.stability), "정치"])
 	var r: Dictionary = sim.politics.risks(me)
 	for k in [[Politics.REVOLUTION, "revolution", "혁명"], [Politics.COUP, "coup", "쿠데타"], [Politics.CIVIL_WAR, "civil_war", "내전"]]:
 		if float(r[k[0]]) >= 50.0:
-			items.append([k[1], "%s 위험 %d" % [k[2], int(r[k[0]])], "나라"])
+			items.append([k[1], "%s 위험 %d" % [k[2], int(r[k[0]])], "정치"])
 	for w in sim.diplomacy.wars_of(me.id):
 		var ws := sim.diplomacy.warscore_for(w, me.id)
 		if ws <= -40.0:
 			var foe := sim.nation(sim.diplomacy.enemy_leader(w, me.id))
 			items.append(["war", "%s 전쟁에서 밀립니다" % Simulation.jo(foe.name, "와"), "외교"])
-	for it in items.slice(0, 4):
-		var b := UiTheme.icon_button(it[0], it[1], 20)
-		b.add_theme_color_override("font_color", UiTheme.IVORY)
-		b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		b.size_flags_horizontal = Control.SIZE_SHRINK_END
+	# the headline: the first thing to do, or the research under way
+	var title := ""
+	var progress := -1.0
+	if not items.is_empty():
+		title = items[0][1]
+	elif me.research_tech != "":
+		var tname: String = sim.rules.tech(me.research_tech).get("name", "")
+		title = "%s 연구" % tname
+		progress = me.research_progress / maxf(sim.economy.tech_cost(me, me.research_tech), 1.0)
+	else:
+		title = "할 일이 없습니다. 다음 턴으로"
+	var tl := UiTheme.label(title, "", true)
+	tl.add_theme_font_override("font", UiTheme.bold)
+	tl.add_theme_font_size_override("font_size", 15)
+	tl.add_theme_color_override("font_color", UiTheme.BAD if not items.is_empty() else UiTheme.IVORY)
+	_console.add_child(tl)
+	if progress >= 0.0:
+		var pb := ProgressBar.new()
+		pb.show_percentage = false
+		pb.custom_minimum_size = Vector2(0, 12)
+		pb.value = progress * 100.0
+		pb.add_theme_stylebox_override("fill", UiFrames.bar_fill())
+		pb.add_theme_stylebox_override("background", UiFrames.bar_track())
+		_console.add_child(pb)
+	for it in items.slice(1, 3) if not items.is_empty() else []:
+		var b := UiTheme.icon_button(it[0], it[1], 18, "GhostButton")
+		b.add_theme_color_override("font_color", UiTheme.BAD)
+		b.add_theme_font_size_override("font_size", 13)
 		var page: String = it[2]
-		b.pressed.connect(func():
-			if not (_nation_panel.visible and _tabs.get_tab_title(_tabs.current_tab) == page):
-				open_drawer(page))
-		_attention.add_child(b)
-	_seal.subtitle = "할 일 %d" % items.size() if not items.is_empty() else "준비됐습니다"
-	_seal.queue_redraw()
+		b.pressed.connect(func(): open_drawer(page))
+		_console.add_child(b)
+	if not items.is_empty():
+		var first_page: String = items[0][2]
+		var go := UiTheme.icon_button(items[0][0], "살펴보기", 18, "GhostButton")
+		go.pressed.connect(func(): open_drawer(first_page))
+		_console.add_child(go)
+	var sep := HSeparator.new()
+	_console.add_child(sep)
+	var h := _hbox(8)
+	h.add_child(UiTheme.icon_rect("army", 22))
+	var units := sim.military.units_of(me.id).size()
+	var dl := UiTheme.label("부대 %d" % units)
+	dl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(dl)
+	var wars := sim.diplomacy.wars_of(me.id).size()
+	h.add_child(UiTheme.icon_rect("war", 18))
+	var wl := UiTheme.label("전쟁 %d" % wars)
+	wl.add_theme_color_override("font_color", UiTheme.BAD if wars > 0 else UiTheme.IVORY_DIM)
+	h.add_child(wl)
+	_console.add_child(h)
 
 
 # ------------------------------------------------------------------ province card
@@ -727,19 +1028,14 @@ func refresh_province() -> void:
 	_fit_province.call_deferred()
 
 
-## The card hugs its content (up to most of the screen height) instead of
-## covering the map with an empty frame.
+## The card hugs its content, between the top bar and the news.
 func _fit_province() -> void:
 	if _prov_scroll == null or not is_instance_valid(_prov_scroll):
 		return
-	var limit := root.size.y - TOP_H - 58.0 - 40.0
-	# Beside the ledger when it is open, else in the corner by the drawer column.
-	var left := 10.0 + COL_W + 4.0 + LEDGER_W + 8.0 if _nation_panel.visible else 10.0 + COL_W + 4.0
-	_prov_panel.offset_left = left
-	_prov_panel.offset_right = left + 372.0
-	_prov_scroll.custom_minimum_size = Vector2(340, minf(_prov_box.get_combined_minimum_size().y, limit))
+	var limit := root.size.y - (TOP_H + 40.0) - BOTTOM_H - 12.0
+	_prov_scroll.custom_minimum_size = Vector2(PROV_W - 40.0, minf(_prov_box.get_combined_minimum_size().y, limit))
 	_prov_panel.reset_size()
-	_prov_panel.offset_top = _prov_panel.offset_bottom - _prov_panel.get_combined_minimum_size().y
+	_prov_panel.offset_bottom = _prov_panel.offset_top + _prov_panel.get_combined_minimum_size().y
 
 
 const UNIT_ICON := {"spearman": "spear", "archer": "bow", "chariot": "chariot", "swordsman": "army",
@@ -1018,7 +1314,7 @@ func _fit_ledger() -> void:
 	var content := page.get_combined_minimum_size().y
 	if page is ScrollContainer and page.get_child_count() > 0:
 		content = (page.get_child(0) as Control).get_combined_minimum_size().y
-	var limit := root.size.y - _nation_panel.offset_top - 70.0
+	var limit := root.size.y - _nation_panel.offset_top - BOTTOM_H - 8.0
 	var chrome := 32.0 + 34.0 + 2.0 + 8.0 + 12.0 + 8.0
 	_nation_panel.offset_bottom = _nation_panel.offset_top + minf(content + chrome, limit)
 
@@ -1338,52 +1634,215 @@ func _tab_tech(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> void:
 func _on_notified(_text: String, _kind: String) -> void:
 	if _notes == null or not is_instance_valid(_notes):
 		return
+	if not sim.log_lines.is_empty():
+		var l: Dictionary = sim.log_lines[-1]
+		if AlertRules.is_notice(l):
+			_add_notice(l)
+		if AlertRules.big_pause(l, sim.player) and not _muted.has("big:" + String(l.get("tag", ""))):
+			_big_queue.append(l)
 	_rebuild_log()
+
+
+# ================================================================== alerts and notices
+
+const SEV_COL := [Color("b8a77e"), Color("e0a93a"), Color("ff5b50")]
+
+
+## A round token: an icon on a dark disc ringed in the severity colour.
+func _token(icon: String, sev: int, px: int, tip: String) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(px, px)
+	b.icon = UiIcons.tex(icon, int(px * 0.56), SEV_COL[sev].lightened(0.15))
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.expand_icon = false
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("1c1a17") if st == "normal" else Color("2c2620")
+		sb.border_color = SEV_COL[sev] if st == "normal" else SEV_COL[sev].lightened(0.3)
+		sb.set_border_width_all(3 if sev == 2 else 2)
+		sb.set_corner_radius_all(px)
+		sb.shadow_color = Color(0, 0, 0, 0.5)
+		sb.shadow_size = 3
+		if sev == 2:
+			sb.shadow_color = Color(SEV_COL[2], 0.45)
+			sb.shadow_size = 5
+		b.add_theme_stylebox_override(st, sb)
+	b.tooltip_text = tip
+	return b
+
+
+func _refresh_alerts() -> void:
+	if _alert_row == null or not is_instance_valid(_alert_row):
+		return
+	_clear(_alert_row)
+	var all := AlertRules.collect(sim)
+	var keys := {}
+	var muted_n := 0
+	for a in all:
+		keys[a["key"]] = true
+		if _muted.has(a["key"]):
+			muted_n += 1
+			continue
+		var tip: String = a["tip"] + "\n\n왼쪽 클릭: 살펴보기\n오른쪽 클릭: 이 알림 끄기"
+		var b := _token(a["icon"], int(a["sev"]), 40, tip)
+		var page: String = a["page"]
+		var pid: int = a["pid"]
+		var key: String = a["key"]
+		b.gui_input.connect(func(e):
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+				_muted[key] = true
+				_refresh_alerts())
+		b.pressed.connect(func():
+			if pid > 0:
+				province_requested.emit(pid)
+			elif page != "":
+				open_drawer(page))
+		_alert_row.add_child(b)
+	if muted_n > 0 or (not _muted.is_empty() and all.is_empty()):
+		var u := Button.new()
+		u.text = "꺼 둔 알림 %d" % muted_n
+		u.focus_mode = Control.FOCUS_NONE
+		u.add_theme_font_size_override("font_size", 12)
+		u.tooltip_text = "눌러서 꺼 둔 알림을 모두 다시 켭니다."
+		_plate_button(u, 3.0)
+		u.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		u.pressed.connect(func():
+			_muted.clear()
+			_refresh_alerts()
+			_refresh_notices())
+		_alert_row.add_child(u)
+	# the capital newly in danger stops the game once
+	if keys.has("capital") and not _last_alert_keys.has("capital") and not _muted.has("capital"):
+		var me := sim.player_nation()
+		if me != null:
+			_big_queue.append({"tag": "capital", "pid": me.capital,
+				"text": "적군이 수도 %s 가까이 왔습니다. 군대를 불러들이거나 강화를 서두르세요." % sim.map.get_province(me.capital).get("name", "")})
+	_last_alert_keys = keys
+
+
+func _add_notice(l: Dictionary) -> void:
+	var key := "%s|%s" % [l.get("tag", ""), l.get("kind", "")]
+	if _muted.has("notice:" + key):
+		return
+	for n in _notices:
+		if n["key"] == key and int(n["turn"]) == sim.turn:
+			n["count"] = int(n["count"]) + 1
+			n["line"] = l
+			return
+	_notices.append({"key": key, "line": l, "count": 1, "turn": sim.turn, "sev": AlertRules.notice_sev(l)})
+	_refresh_notices()
+
+
+## Minor notices fade after a turn, middling ones after three, grave ones after six.
+func _refresh_notices() -> void:
+	if _notice_col == null or not is_instance_valid(_notice_col):
+		return
+	var life := [1, 3, 6]
+	_notices = _notices.filter(func(n): return sim.turn - int(n["turn"]) <= life[int(n["sev"])])
+	while _notices.size() > 8:
+		_notices.pop_front()
+	_clear(_notice_col)
+	for n in _notices:
+		var l: Dictionary = n["line"]
+		var cnt := int(n["count"])
+		var tip := "%s\n%s" % [l.get("year", ""), l.get("text", "")]
+		if cnt > 1:
+			tip += "\n같은 일이 이번 턴에 %d번 있었습니다." % cnt
+		tip += "\n\n왼쪽 클릭: 그곳으로\n오른쪽 클릭: 닫기 (Shift: 이런 알림 끄기)"
+		var b := _token(AlertRules.notice_icon(l), int(n["sev"]), 46, tip)
+		if cnt > 1:
+			var badge := Label.new()
+			badge.text = str(cnt)
+			badge.add_theme_font_size_override("font_size", 12)
+			badge.add_theme_color_override("font_color", Color.WHITE)
+			var bs := StyleBoxFlat.new()
+			bs.bg_color = Color("9c1f1f")
+			bs.set_corner_radius_all(9)
+			bs.set_content_margin_all(2)
+			bs.content_margin_left = 5
+			bs.content_margin_right = 5
+			badge.add_theme_stylebox_override("normal", bs)
+			badge.position = Vector2(30, -4)
+			b.add_child(badge)
+		var pid := int(l.get("pid", -1))
+		var entry: Dictionary = n
+		b.gui_input.connect(func(e):
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+				if e.shift_pressed:
+					_muted["notice:" + String(entry["key"])] = true
+				_notices.erase(entry)
+				_refresh_notices())
+		b.pressed.connect(func():
+			_notices.erase(entry)
+			if pid > 0:
+				province_requested.emit(pid)
+			else:
+				_show_chronicle()
+			_refresh_notices())
+		_notice_col.add_child(b)
+
+
+const BIG_TITLE := {"coup": "쿠데타", "revolution": "혁명", "civil_war": "내전", "collapse": "나라가 무너지다",
+	"war_declared": "선전포고", "capital": "수도가 위험합니다"}
+
+
+## Grave happenings stop the clock and open the scroll, one at a time.
+func _show_big_next() -> void:
+	if _big_queue.is_empty() or has_dialog() or _hud == null or not is_instance_valid(_hud):
+		return
+	var l: Dictionary = _big_queue.pop_front()
+	var tag: String = l.get("tag", "")
+	var pid := int(l.get("pid", -1))
+	var opts := [["확인", func(): _show_big_next()]]
+	if pid > 0:
+		opts.insert(0, ["그곳을 본다", func():
+			province_requested.emit(pid)
+			_show_big_next()])
+	opts.append(["이런 일로 멈추지 않기", func():
+		_muted["big:" + tag] = true
+		_show_big_next()])
+	dialog(BIG_TITLE.get(tag, "큰일"), String(l.get("text", "")), opts, float(hash(tag) % 97), Color("8a3b2e"))
 
 
 const NOTE_ICON := {"war": "war", "battle": "army", "peace": "peace", "diplomacy": "diplomacy", "world": "nation",
 	"politics": "politics", "build": "production", "tech": "research", "route": "route", "city": "city"}
 
 
-## News on the right edge: the last few entries as cards, newest on top, older fading.
+## News, bottom right: the latest entries of the chosen kind, newest on top.
 func _rebuild_log() -> void:
 	if _notes == null or not is_instance_valid(_notes):
 		return
 	_clear(_notes)
-	var lines := sim.log_lines.slice(maxi(0, sim.log_lines.size() - 5))
-	lines.reverse()
-	for i in lines.size():
-		var l: Dictionary = lines[i]
+	var picked := []
+	for i in range(sim.log_lines.size() - 1, -1, -1):
+		var l: Dictionary = sim.log_lines[i]
+		if _news_filter == "" or String(l.get("kind", "")) == _news_filter:
+			picked.append(l)
+		if picked.size() >= 4:
+			break
+	if picked.is_empty():
+		_notes.add_child(UiTheme.label("아직 소식이 없습니다.", "Caption"))
+	for l in picked:
 		var kind: String = l.get("kind", "")
 		var card := PanelContainer.new()
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(UiTheme.WALNUT, 0.9)
-		var ic: String = NOTE_ICON.get(kind, "chronicle")
-		sb.border_color = UiTheme.cat(ic)
-		sb.border_width_left = 3
-		sb.set_corner_radius_all(3)
-		sb.content_margin_left = 8
-		sb.content_margin_right = 8
-		sb.content_margin_top = 5
-		sb.content_margin_bottom = 5
-		card.add_theme_stylebox_override("panel", sb)
-		card.modulate.a = 1.0 - i * 0.15
+		card.add_theme_stylebox_override("panel", UiFrames.row())
 		card.mouse_filter = Control.MOUSE_FILTER_STOP
-		card.tooltip_text = "눌러서 연대기 보기"
+		card.tooltip_text = "%s\n%s\n\n눌러서 연대기 보기" % [l.get("year", ""), l.get("text", "")]
 		card.gui_input.connect(func(e):
 			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 				_show_chronicle())
-		var h := _hbox(8)
+		var h := _hbox(7)
 		card.add_child(h)
-		h.add_child(UiTheme.icon_rect(ic, 22))
-		var v := _vbox(0)
-		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var yl := UiTheme.label(String(l.get("year", "")), "Caption")
-		v.add_child(yl)
-		var tl := UiTheme.label(String(l.get("text", "")), "", true)
-		tl.add_theme_font_size_override("font_size", UiTheme.SIZE_SMALL + 1)
-		v.add_child(tl)
-		h.add_child(v)
+		var ic: String = NOTE_ICON.get(kind, "chronicle")
+		h.add_child(UiTheme.icon_rect(ic, 18))
+		var tl := UiTheme.label(String(l.get("text", "")))
+		tl.add_theme_font_size_override("font_size", 13)
+		tl.clip_text = true
+		tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tl.custom_minimum_size = Vector2(200, 0)
+		h.add_child(tl)
 		_notes.add_child(card)
 
 
@@ -1397,50 +1856,119 @@ func _show_chronicle() -> void:
 
 # ================================================================== dialogs
 
-## A framed modal with a painted placeholder. options: [[label, callable], ...]
+## A parchment scroll with a wax-red bookmark, an illustration and the
+## choices on dark plates with their effects in brackets. Events stand to the
+## right of the map, as in the reference; plain notices sit in the middle.
+## options: [[label, callable, effects text?], ...]
 func dialog(title: String, body: String, options: Array, seed := -1.0, tint := UiTheme.GILT) -> void:
+	autoplay = false
+	_sync_speed()
 	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.45)
+	shade.color = Color(0, 0, 0, 0.22 if seed >= 0.0 else 0.4)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	_dialog_layer.add_child(shade)
-	var card := UiTheme.placard()
-	_place(card, Control.PRESET_CENTER, 0, 0, 0, 0)
-	card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiFrames.scroll())
+	if seed >= 0.0:
+		_place(card, Control.PRESET_CENTER_RIGHT, -64, 0, -64, 0)
+		card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	else:
+		_place(card, Control.PRESET_CENTER, 0, 0, 0, 0)
+		card.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	card.grow_vertical = Control.GROW_DIRECTION_BOTH
 	shade.add_child(card)
+	var ink := Color("2b1d10")
 	var v := _vbox(10)
 	card.add_child(v)
-	var h := UiTheme.label(title, "Heading", true)
+	var hr := _hbox(6)
+	v.add_child(hr)
+	var sp := Control.new()
+	sp.custom_minimum_size = Vector2(28, 0)
+	hr.add_child(sp)
+	var h := Label.new()
+	h.text = title
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(h)
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if UiTheme.display != null:
+		h.add_theme_font_override("font", UiTheme.display)
+	h.add_theme_font_size_override("font_size", 27)
+	h.add_theme_color_override("font_color", ink)
+	hr.add_child(h)
+	var bm := TextureRect.new()
+	bm.texture = UiFrames.bookmark(58)
+	bm.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	bm.custom_minimum_size = Vector2(28, 40)
+	bm.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	hr.add_child(bm)
 	if seed >= 0.0:
+		# the illustration in a dark wooden mount
+		var mount := PanelContainer.new()
+		var ms := StyleBoxFlat.new()
+		ms.bg_color = Color("3a2614")
+		ms.border_color = Color("1e130a")
+		ms.set_border_width_all(2)
+		ms.set_content_margin_all(4)
+		ms.shadow_color = Color(0, 0, 0, 0.25)
+		ms.shadow_size = 3
+		mount.add_theme_stylebox_override("panel", ms)
 		var pic := ColorRect.new()
-		pic.custom_minimum_size = Vector2(500, 170)
+		pic.custom_minimum_size = Vector2(520, 210)
 		var mat := ShaderMaterial.new()
 		mat.shader = preload("res://shaders/event_canvas.gdshader")
 		mat.set_shader_parameter("seed", seed)
 		mat.set_shader_parameter("sky", tint)
 		pic.material = mat
-		v.add_child(pic)
+		mount.add_child(pic)
+		v.add_child(mount)
 	var b := UiTheme.label(body, "", true)
-	b.custom_minimum_size = Vector2(500, 0)
+	b.custom_minimum_size = Vector2(528, 0)
+	b.add_theme_color_override("font_color", ink)
+	b.add_theme_font_size_override("font_size", 16)
 	v.add_child(b)
-	for o in options:
+	var keys := ["A", "B", "C", "D", "E", "F"]
+	for i in options.size():
+		var o: Array = options[i]
 		var cb: Callable = o[1]
-		var btn := UiTheme.button(o[0])
-		btn.custom_minimum_size = Vector2(0, 36)
-		if o.size() > 2:
-			btn.tooltip_text = o[2]
+		var eff := str(o[2]).replace("\n", ", ") if o.size() > 2 else ""
+		var btn := Button.new()
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.custom_minimum_size = Vector2(528, 38)
+		_plate_button(btn, 3.0)
+		if o.size() > 2 and str(o[2]) != "":
+			btn.tooltip_text = "%s\n%s" % [o[0], str(o[2])]
+		var rt := RichTextLabel.new()
+		rt.bbcode_enabled = true
+		rt.fit_content = true
+		rt.scroll_active = false
+		rt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rt.add_theme_color_override("default_color", Color("f1e6cc"))
+		if UiTheme.regular != null:
+			rt.add_theme_font_override("normal_font", UiTheme.regular)
+		if UiTheme.bold != null:
+			rt.add_theme_font_override("bold_font", UiTheme.bold)
+		rt.add_theme_font_size_override("normal_font_size", 15)
+		rt.add_theme_font_size_override("bold_font_size", 15)
+		var label: String = o[0]
+		if options.size() > 1:
+			label = "%s. %s" % [keys[mini(i, keys.size() - 1)], label]
+		var txt := label.replace("[", "[lb]")
+		if eff != "":
+			txt += "  (" + RichTip.colorize(eff, false) + ")"
+		rt.text = "[center]" + txt + "[/center]"
+		rt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		rt.offset_left = 12
+		rt.offset_right = -12
+		rt.offset_top = 9
+		btn.add_child(rt)
 		btn.pressed.connect(func():
 			shade.queue_free()
 			cb.call()
 			refresh())
 		v.add_child(btn)
-		if o.size() > 2 and str(o[2]) != "":
-			var eff := UiTheme.label(str(o[2]).replace("\n", ", "), "Caption", true)
-			eff.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			v.add_child(eff)
+		# taller plates when the effects wrap
+		rt.resized.connect(func(): btn.custom_minimum_size.y = maxf(38.0, rt.size.y + 16.0))
 
 
 func has_dialog() -> bool:
@@ -1524,3 +2052,26 @@ func show_era_change() -> void:
 func _show_game_menu() -> void:
 	dialog("메뉴", "스페이스: 턴 넘기기\n1~6: 지도 바꾸기\n왼쪽 클릭: 지역과 내 부대 고르기\n오른쪽 클릭: 고른 부대 보내기\nTab: 장부 접기·펴기\nF5 저장, F9 불러오기", [["계속하기", func(): pass], ["빠른 저장 (F5)", func(): save_requested.emit()],
 		["불러오기 (F9)", func(): load_requested.emit()], ["처음 화면으로", func(): menu_requested.emit()]])
+
+
+## Map-mode buttons for screens without the minimap (the nation picker).
+func _mode_bar(parent: Control) -> void:
+	var holder := _framed(false, false)
+	_place(holder, Control.PRESET_BOTTOM_RIGHT, -14, -14, -14, -14)
+	holder.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	holder.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	parent.add_child(holder)
+	var bar := _hbox(2)
+	holder.add_child(bar)
+	_mode_btns.clear()
+	var icons := {MapView.Mode.POLITICAL: "nation", MapView.Mode.IDEOLOGY: "politics", MapView.Mode.DIPLOMACY: "diplomacy",
+		MapView.Mode.POPULATION: "population", MapView.Mode.TERRAIN: "farm", MapView.Mode.PROVINCE: "city"}
+	for m in MODES:
+		var b := UiTheme.icon_button(icons.get(m[0], "nation"), m[1], 18, "GhostButton")
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.tooltip_text = "%s 지도 (숫자 %s)" % [m[1], m[2]]
+		var mode_id: int = m[0]
+		b.pressed.connect(func(): mode_requested.emit(mode_id))
+		bar.add_child(b)
+		_mode_btns[mode_id] = b

@@ -56,6 +56,11 @@ func _ready() -> void:
 	city_layer.setup(sim, labels, map_data)
 	camera.setup(Vector2(map_data.width, map_data.height))
 	ui.bind(sim)
+	ui.attach_map(map_data, camera)
+	ui.province_requested.connect(func(pid: int):
+		camera.position = map_data.get_province(pid)["center"]
+		camera.clamp_view()
+		_click(pid))
 	ui.mode_requested.connect(_set_mode)
 	ui.start_requested.connect(_on_start)
 	ui.nation_chosen.connect(_on_nation_chosen)
@@ -320,9 +325,10 @@ func _process(delta: float) -> void:
 	if map_data.id_image == null:
 		return
 	map_view.set_hovered(map_view.province_at_world(get_global_mouse_position()))
-	if in_game and ui.autoplay and sim.player == 0 and not ui.has_dialog():
+	if in_game and ui.autoplay and not ui.has_dialog():
 		_auto_timer += delta
-		if _auto_timer >= AUTOPLAY_DELAY:
+		var wait := AUTOPLAY_DELAY if sim.player == 0 else (1.0 if ui.auto_fast else 2.4)
+		if _auto_timer >= wait:
 			_auto_timer = 0.0
 			_end_turn()
 	if _bench_active:
@@ -356,6 +362,40 @@ func _save_screenshot(path: String) -> void:
 				ui._tab_index = int(opts["tab"])
 				ui.refresh()
 				ui.open_drawer(ui._tabs.get_tab_title(ui._tabs.current_tab))
+			if opts.has("stress"):
+				# a nation in trouble, to show the alerts: low stability, debt, an enemy at the gates
+				var me := sim.player_nation()
+				me.stability = 18.0
+				me.discontent = 62.0
+				me.gold = -40.0
+				var foes := sim.neighbor_nations(me.id, false).keys()
+				if not foes.is_empty():
+					sim.diplomacy.declare_war(int(foes[0]), me.id)
+					for u in sim.military.units_of(int(foes[0])).slice(0, 2):
+						u["p"] = sim.neighbors_of(me.capital)[0]
+					sim.military.mark_dirty()
+				_end_turn()
+				ui._clear(ui._dialog_layer)
+				ui.refresh()
+				if opts.get("stress", "") == "big":
+					ui._show_big_next()
+			if opts.has("tip"):
+				# open the coloured tooltip of a control, as hovering would
+				var target: Control = null
+				var which := String(opts["tip"])
+				if which.begins_with("stat"):
+					target = ui._top_stats.get_child(int(which.substr(4)))
+				elif which.begins_with("alert"):
+					target = ui._alert_row.get_child(int(which.substr(5)))
+				if target != null:
+					await get_tree().process_frame
+					var tip := RichTip.make(target.tooltip_text)
+					var pc := PanelContainer.new()
+					pc.theme = ui.root.theme
+					pc.theme_type_variation = "TooltipPanel"
+					pc.add_child(tip)
+					pc.position = target.global_position + Vector2(0, target.size.y + 6)
+					ui._dialog_layer.add_child(pc)
 			if opts.get("dialog", "") == "era":
 				ui.show_era_change()
 			elif opts.get("dialog", "") == "event":

@@ -255,6 +255,6 @@ func on_capture(pid: int, prev: int, now: int) -> void:
 		var by := sim.nation(now)
 		if by != null:
 			sim.notify("%s 대도시 %s%s 점령했습니다." % [Simulation.jo(by.name, "가"), c["name"],
-				"을" if Simulation.jo(c["name"], "를").ends_with("을") else "를"], "war", [owner, now])
+				"을" if Simulation.jo(c["name"], "를").ends_with("을") else "를"], "war", [owner, now], pid, "capture")
 	elif now == owner and prev != owner and on != null:
-		sim.notify("%s %s 되찾았습니다." % [Simulation.jo(on.name, "가"), Simulation.jo(c["name"], "를")], "war", [owner])
+		sim.notify("%s %s 되찾았습니다." % [Simulation.jo(on.name, "가"), Simulation.jo(c["name"], "를")], "war", [owner], pid, "retake")
