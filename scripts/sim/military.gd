@@ -42,6 +42,39 @@ func units_of(nid: int) -> Array:
 	return out
 
 
+func land_units_of(nid: int) -> Array:
+	var out := []
+	for u in sim.units:
+		if int(u["n"]) == nid and not is_naval(u):
+			out.append(u)
+	return out
+
+
+## Grain the armies eat, in the same units as the people's food (thousands fed).
+const FOOD_PER_UNIT := 30.0
+
+func food_upkeep(n: NationRegistry.Nation) -> float:
+	var total := 0.0
+	for u in sim.units:
+		if int(u["n"]) == n.id:
+			total += float(unit_def(u).get("food", 0.6))
+	return total * FOOD_PER_UNIT
+
+
+## Why a nation cannot raise this kind of unit ("" when it can).
+func unit_available(n: NationRegistry.Nation, t: int) -> String:
+	var d: Dictionary = sim.rules.units[t]
+	if d.get("era") != "ancient":
+		return "이 시대의 병종이 아닙니다"
+	if d.has("requires_tech") and not n.techs.has(d["requires_tech"]):
+		return "%s 연구가 필요합니다" % sim.rules.tech(d["requires_tech"]).get("name", "")
+	var cul: Array = d.get("cultures", [])
+	var tags: Array = d.get("tags", [])
+	if (not cul.is_empty() or not tags.is_empty()) and not (n.culture in cul) and not (n.tag in tags):
+		return "우리 문화권에서는 기를 수 없습니다"
+	return ""
+
+
 func find_unit(uid: int) -> Dictionary:
 	for u in sim.units:
 		if int(u["id"]) == uid:
@@ -54,7 +87,7 @@ func strength(n: NationRegistry.Nation) -> float:
 		return n.divisions * (1.0 + sim.stat(n, "combat"))
 	var s := 0.0
 	for u in sim.units:
-		if int(u["n"]) == n.id:
+		if int(u["n"]) == n.id and not is_naval(u):
 			var d := unit_def(u)
 			s += (float(d["attack"]) + float(d["defense"])) * 0.5 * float(u["hp"]) / 100.0
 	return s * (1.0 + sim.stat(n, "combat"))
@@ -75,16 +108,15 @@ func best_unit_types(n: NationRegistry.Nation) -> Array:
 	var out := []
 	for i in sim.rules.units.size():
 		var d: Dictionary = sim.rules.units[i]
-		if d.get("era") != "ancient":
-			continue
-		if d.has("requires_tech") and not n.techs.has(d["requires_tech"]):
+		if unit_available(n, i) != "" or d.get("naval", false):
 			continue
 		out.append(i)
 	return out
 
 
 func _new_unit(nid: int, t: int, pid: int) -> Dictionary:
-	var u := {"id": sim.next_unit_id, "n": nid, "t": t, "p": pid, "hp": 100.0, "mv": 0.0, "path": []}
+	var u := {"id": sim.next_unit_id, "n": nid, "t": t, "p": pid, "hp": 100.0, "mv": 0.0, "path": [],
+		"home": pid, "st": "", "dug": 0}
 	sim.next_unit_id += 1
 	sim.units.append(u)
 	_at_dirty = true
@@ -173,10 +205,13 @@ func can_recruit(n: NationRegistry.Nation, pid: int, t: int) -> String:
 		if sim.era_rule("war_mode") != "units":
 			return "이 시대에는 사단을 편성합니다"
 		var d: Dictionary = sim.rules.units[t]
-		if d.has("requires_tech") and not n.techs.has(d["requires_tech"]):
-			return "%s 연구가 필요합니다" % sim.rules.tech(d["requires_tech"]).get("name", "")
+		var why := unit_available(n, t)
+		if why != "":
+			return why
 		if sim.nations.owner_of[pid] != n.id or sim.controller[pid] != n.id:
 			return "내 땅에서만 모집할 수 있습니다"
+		if d.get("naval", false) and not sim.map.get_province(pid).get("coastal", false):
+			return "배는 해안에서만 만듭니다"
 	var c := recruit_cost(n, t)
 	if n.gold < c["gold"] or n.production < c["production"] or n.manpower < c["manpower"]:
 		return "금 %d, 생산 %d, 인력 %d가 필요합니다" % [int(c["gold"]), int(c["production"]), int(c["manpower"])]
@@ -239,7 +274,15 @@ func move_cost(nid: int, from: int, to: int) -> float:
 	return maxf(c, 1.0)
 
 
-func step_targets(nid: int, pid: int) -> Array:
+func step_targets(nid: int, pid: int, naval := false) -> Array:
+	if naval:
+		# ships hug the coast and cross the sea lanes, never go inland
+		var sea: Array = []
+		for q in sim.neighbors_of(pid):
+			if sim.map.get_province(q).get("coastal", false):
+				sea.append(q)
+		sea.append_array(sim.sea_links.get(pid, []))
+		return sea
 	var out: Array = sim.neighbors_of(pid).duplicate()
 	var n := sim.nation(nid)
 	if n != null and n.techs.has("sailing") and sim.sea_links.has(pid):
@@ -248,7 +291,7 @@ func step_targets(nid: int, pid: int) -> Array:
 
 
 ## Cheapest path (Dijkstra) from a unit's province to target, or [] if none.
-func find_path(nid: int, from: int, target: int, max_nodes := 2500) -> Array:
+func find_path(nid: int, from: int, target: int, max_nodes := 2500, naval := false) -> Array:
 	if from == target or not passable(nid, target):
 		return []
 	var dist := {from: 0.0}
@@ -269,10 +312,10 @@ func find_path(nid: int, from: int, target: int, max_nodes := 2500) -> Array:
 		visited += 1
 		if visited > max_nodes:
 			return []
-		for q in step_targets(nid, p):
+		for q in step_targets(nid, p, naval):
 			if not passable(nid, q):
 				continue
-			var c := move_cost(nid, p, q)
+			var c := 1.0 if naval else move_cost(nid, p, q)
 			if c >= 99.0:
 				c = 4.0
 			var nd: float = cur[0] + c
@@ -294,8 +337,10 @@ func order_move(uid: int, target: int) -> bool:
 	var u := find_unit(uid)
 	if u.is_empty():
 		return false
-	var path := find_path(int(u["n"]), int(u["p"]), target)
+	var path := find_path(int(u["n"]), int(u["p"]), target, 2500, is_naval(u))
 	u["path"] = path
+	if not path.is_empty():
+		u["dug"] = 0
 	return not path.is_empty()
 
 
@@ -308,6 +353,12 @@ func resolve_movement() -> void:
 		var d := unit_def(u)
 		var extra := 1.0 if sim.nation(int(u["n"])) and sim.nation(int(u["n"])).techs.has("logistics") else 0.0
 		u["mv"] = float(d["moves"]) + extra
+		u["landed"] = false
+		# a unit that stays put digs in (up to two turns' worth)
+		if (u["path"] as Array).is_empty() and String(u.get("st", "")) in ["hold", "defend", ""]:
+			u["dug"] = mini(int(u.get("dug", 0)) + 1, 2)
+		else:
+			u["dug"] = 0
 	var order := sim.units.duplicate()
 	_shuffle(order)
 	for u in order:
@@ -315,24 +366,44 @@ func resolve_movement() -> void:
 			continue
 		_advance(u)
 	_remove_dead()
-	_heal()
+	_attrition_and_heal()
 	sim.units_changed.emit()
 
 
 func _advance(u: Dictionary) -> void:
 	var nid := int(u["n"])
 	var full: float = float(unit_def(u)["moves"])
+	var naval := is_naval(u)
 	while not (u["path"] as Array).is_empty() and float(u["mv"]) > 0.0:
 		var nxt := int(u["path"][0])
 		var cur := int(u["p"])
-		if not passable(nid, nxt) or not (nxt in step_targets(nid, cur)):
+		if not passable(nid, nxt) or not (nxt in step_targets(nid, cur, naval)):
 			u["path"] = []
 			return
+		if naval:
+			if not enemy_units_at(nid, nxt).is_empty():
+				u["path"] = []
+				return
+			var foes := []
+			for v in ships_at(nxt):
+				if sim.diplomacy.at_war_with(nid, int(v["n"])):
+					foes.append(v)
+			if not foes.is_empty() and not _sea_battle([u], foes, nxt):
+				u["path"] = []
+				return
+			u["p"] = nxt
+			_at_dirty = true
+			u["mv"] = float(u["mv"]) - 1.0
+			(u["path"] as Array).pop_front()
+			continue
 		var cost := move_cost(nid, cur, nxt)
 		if cost >= 99.0:
 			if float(u["mv"]) < full:
 				return
 			cost = float(u["mv"])
+			if _sea_crossing_blocked(u, cur, nxt):
+				return
+			u["landed"] = true
 		elif float(u["mv"]) < cost and float(u["mv"]) < full:
 			return
 		var enemies := enemy_units_at(nid, nxt)
@@ -366,24 +437,36 @@ func _enter(u: Dictionary, pid: int) -> void:
 	u["p"] = pid
 	_at_dirty = true
 	var nid := int(u["n"])
+	if is_naval(u):
+		return
+	_expel_ships(nid, pid)
 	var o := sim.nations.owner_of[pid]
 	var c := sim.controller[pid]
 	if o == 0:
 		return
-	if sim.diplomacy.at_war_with(nid, c) and not sim.has_building(pid, "walls"):
+	if sim.diplomacy.at_war_with(nid, c) and not sim.has_building(pid, "walls") and not sim.has_building(pid, "fort"):
 		capture(pid, nid)
 	elif c != o and (o == nid or sim.diplomacy.allied(nid, o)) and sim.diplomacy.at_war_with(nid, c):
 		capture(pid, nid)
 
 
 func _must_stop_for_siege(nid: int, pid: int) -> bool:
-	return sim.has_building(pid, "walls") and sim.diplomacy.at_war_with(nid, sim.controller[pid])
+	if not sim.diplomacy.at_war_with(nid, sim.controller[pid]):
+		return false
+	if sim.has_building(pid, "walls") or sim.has_building(pid, "fort"):
+		return true
+	# a fort holds the road: armies marching past one must stop (the limes)
+	for q in sim.neighbors_of(pid):
+		if sim.has_building(q, "fort") and sim.diplomacy.at_war_with(nid, sim.controller[q]):
+			return true
+	return false
 
 
+## Enemy soldiers (not ships) in a province.
 func enemy_units_at(nid: int, pid: int) -> Array:
 	var out := []
 	for v in units_at(pid):
-		if sim.diplomacy.at_war_with(nid, int(v["n"])):
+		if sim.diplomacy.at_war_with(nid, int(v["n"])) and not is_naval(v):
 			out.append(v)
 	return out
 
@@ -408,45 +491,308 @@ func capture(pid: int, nid: int) -> void:
 	sim.map_changed.emit()
 
 
+const TERRAIN_NAME := {"plains": "평야", "hills": "언덕", "mountains": "산지", "desert": "사막",
+	"tundra": "동토", "marsh": "늪지", "ice": "빙원"}
+const WIDTH := {"plains": 6, "desert": 6, "tundra": 5, "hills": 4, "marsh": 3, "mountains": 3, "ice": 3}
+const ROUT_AT := 35.0
+const MAX_BATTLES := 40
+
+
+func terrain_key(pid: int) -> String:
+	return String(sim.map.get_province(pid).get("terrain", "plains"))
+
+
+func _power(u: Dictionary, attacking: bool) -> float:
+	var d := unit_def(u)
+	return float(d["attack"] if attacking else d["defense"]) * float(u["hp"]) / 100.0
+
+
+## One side of a battle: what its units can do on this ground.
+func _side(units: Array, n: NationRegistry.Nation, g: Dictionary, attacking: bool, terr: String) -> Dictionary:
+	var s := {"ranged": 0.0, "melee": 0.0, "shock": 0.0, "flank": 0.0, "pursuit": 0.0, "spear": 0.0,
+		"elephants": 0, "count": units.size(), "morale": 100.0, "types": {}, "mods": [], "mult": 1.0,
+		"morale_mult": 1.0, "nid": n.id, "name": n.name, "gen": "" if g.is_empty() else String(g["name"]),
+		"gen_id": -1 if g.is_empty() else int(g["id"]), "hp0": 0.0}
+	var sorted := units.duplicate()
+	sorted.sort_custom(func(a, b): return _power(a, attacking) > _power(b, attacking))
+	var width := int(WIDTH.get(terr, 4))
+	var open := terr in ["plains", "desert", "tundra"]
+	var rough := terr in ["hills", "mountains", "marsh"]
+	var morale_sum := 0.0
+	var chariot_bad := false
+	var horse_bad := false
+	for i in sorted.size():
+		var u: Dictionary = sorted[i]
+		var d := unit_def(u)
+		var cls := String(d.get("class", ""))
+		var hpf := float(u["hp"]) / 100.0
+		var w := 1.0 if i < width else 0.35
+		var m := 1.0
+		if cls == "chariot":
+			m = 1.2 if open else 0.55
+			chariot_bad = chariot_bad or not open
+		elif cls in ["heavy_cav", "light_cav", "horse_archer"] and terr in ["marsh", "mountains"]:
+			m = 0.7
+			horse_bad = true
+		elif cls == "siege":
+			m = 0.4
+		s["melee"] += float(d["attack"] if attacking else d["defense"]) * m * hpf * w
+		var r := float(d.get("ranged", 0))
+		if cls == "horse_archer":
+			r *= 1.3 if open else 0.7
+		s["ranged"] += r * hpf * w
+		s["shock"] += float(d.get("shock", 0)) * hpf * w * (0.4 if cls == "chariot" and not open else 1.0)
+		s["flank"] += float(d.get("flank", 0)) * hpf * w * (0.6 if rough else 1.0)
+		s["pursuit"] += float(d.get("pursuit", 0)) * hpf
+		if cls == "spear":
+			s["spear"] += hpf
+		if cls == "elephant":
+			s["elephants"] += 1
+		morale_sum += float(d.get("morale", 1.0))
+		s["hp0"] += float(u["hp"])
+		var tn: String = d["name"]
+		s["types"][tn] = int(s["types"].get(tn, 0)) + 1
+	if sorted.size() > width:
+		s["mods"].append(["전선 폭 %d: %d개 부대는 뒤에서 대기" % [width, sorted.size() - width], 0])
+	if chariot_bad:
+		s["mods"].append(["험한 땅에서 전차가 제 힘을 못 냄", -10])
+	if horse_bad:
+		s["mods"].append(["늪과 산에서 기병이 둔해짐", -8])
+	var avg_m := morale_sum / maxf(units.size(), 1.0)
+	if avg_m < 0.95:
+		s["mods"].append(["징집병이 많아 사기가 약함", int(round((avg_m - 1.0) * 100.0))])
+	s["morale_mult"] = avg_m
+	return s
+
+
+func _mod(s: Dictionary, label: String, pct: float, morale := false) -> void:
+	if absf(pct) < 0.5:
+		return
+	s["mods"].append([label, int(round(pct))])
+	if morale:
+		s["morale_mult"] = float(s["morale_mult"]) * (1.0 + pct / 100.0)
+	else:
+		s["mult"] = float(s["mult"]) * (1.0 + pct / 100.0)
+
+
+func _common_mods(s: Dictionary, n: NationRegistry.Nation, g: Dictionary, pid: int) -> void:
+	if not g.is_empty():
+		_mod(s, "장군 %s, 지휘 %d" % [g["name"], int(g["skill"])], 6.0 * int(g["skill"]))
+		if sim.officers.has_trait(g, "beloved"):
+			_mod(s, "병사들이 장군을 따름", 20.0, true)
+	else:
+		_mod(s, "이끄는 장군이 없음", -10.0, true)
+	var cb := sim.stat(n, "combat") * 100.0
+	_mod(s, "무기와 전술", cb)
+	if n.war_exhaustion > 30.0:
+		_mod(s, "전쟁에 지침", -(n.war_exhaustion - 30.0) * 0.4, true)
+	if float(n.last.get("food_ratio", 1.0)) < 0.95:
+		_mod(s, "굶주림", -15.0, true)
+	if supply_level(n.id, pid) == 0:
+		_mod(s, "보급이 끊김", -10.0, true)
+	if n.stability < 30.0:
+		_mod(s, "나라가 흔들림", -8.0, true)
+
+
+func _roll() -> float:
+	return sim.rng.randf_range(0.88, 1.12)
+
+
+func _hit(units: Array, dmg: float) -> float:
+	var total := 0.0
+	for u in units:
+		var d := minf(dmg, float(u["hp"]))
+		u["hp"] = float(u["hp"]) - d
+		total += d
+		_casualties(u, d)
+	return total / maxf(units.size(), 1.0)
+
+
+## Soldiers who fall were farmers: the home province loses people and the realm grows weary.
+func _casualties(u: Dictionary, hp_lost: float) -> void:
+	if hp_lost <= 0.0:
+		return
+	var d := unit_def(u)
+	var men := hp_lost / 100.0 * float(d["manpower"]) * 2.5
+	var home := int(u.get("home", u["p"]))
+	if home > 0 and home < sim.pop.size():
+		sim.pop[home] = maxf(0.3, sim.pop[home] - men)
+	var n := sim.nation(int(u["n"]))
+	if n != null:
+		n.war_exhaustion = minf(100.0, n.war_exhaustion + hp_lost / 100.0 * float(d["manpower"]) * 0.12)
+
+
+## Three phases: skirmish (missiles), clash (lines meet, cavalry flanks, shock
+## troops charge), pursuit (the side whose morale breaks first is cut down).
+## Returns true when the attacker wins. Every battle leaves a report in sim.battles.
 func battle(attackers: Array, pid: int, defenders: Array) -> bool:
 	var an := sim.nation(int(attackers[0]["n"]))
 	var dn := sim.nation(int(defenders[0]["n"]))
-	var anti_cav := false
-	for v in defenders:
-		if unit_def(v).has("anti_cavalry"):
-			anti_cav = true
-	var a_pow := 0.0
-	for a in attackers:
-		var ad := unit_def(a)
-		var p := float(ad["attack"]) * float(a["hp"]) / 100.0
-		if ad.get("cavalry", false) and anti_cav:
-			p *= 0.7
-		a_pow += p
-	a_pow *= (1.0 + sim.stat(an, "combat")) * sim.rng.randf_range(0.85, 1.15)
-	var t := sim.economy.province_terrain(pid)
-	var d_mult := float(t.get("defense", 1.0)) * (1.0 + sim.stat(dn, "combat") + sim.stat(dn, "defense"))
+	var from := int(attackers[0]["p"])
+	var ag := sim.officers.commander(an.id, from)
+	var dg := sim.officers.commander(dn.id, pid)
+	var terr := terrain_key(pid)
+	var A := _side(attackers, an, ag, true, terr)
+	var D := _side(defenders, dn, dg, false, terr)
+	_common_mods(A, an, ag, from)
+	_common_mods(D, dn, dg, pid)
+	if sim.officers.has_trait(ag, "aggressive"):
+		_mod(A, "맹장의 돌격", 15.0)
+	if sim.officers.has_trait(dg, "cautious"):
+		_mod(D, "신중한 장군의 방어", 15.0)
+	var tdef := float(sim.economy.province_terrain(pid).get("defense", 1.0))
+	_mod(D, "지형: %s" % TERRAIN_NAME.get(terr, terr), (tdef - 1.0) * 100.0)
 	if sim.controller[pid] == dn.id or sim.diplomacy.allied(dn.id, sim.controller[pid]):
-		d_mult *= 1.0 + sim.building_stat(pid, "defense")
-	var d_pow := 0.0
+		var bd := sim.building_stat(pid, "defense")
+		if bd > 0.0:
+			_mod(D, "성벽과 요새", bd * 100.0)
+	var dug := 0
 	for v in defenders:
-		d_pow += float(unit_def(v)["defense"]) * float(v["hp"]) / 100.0
-	d_pow *= d_mult * sim.rng.randf_range(0.85, 1.15)
-	var ratio := a_pow / maxf(d_pow, 0.01)
-	var dmg_def := clampf(30.0 * ratio, 6.0, 80.0)
-	var dmg_att := clampf(30.0 / ratio, 6.0, 80.0)
+		dug = maxi(dug, int(v.get("dug", 0)))
+	if dug > 0:
+		_mod(D, "진지를 굳힘", 10.0 * dug)
+	var landed := false
 	for a in attackers:
-		a["hp"] = float(a["hp"]) - dmg_att
-	for v in defenders:
-		v["hp"] = float(v["hp"]) - dmg_def
-	var won := ratio > 1.0
+		if bool(a.get("landed", false)):
+			landed = true
+	if landed:
+		_mod(A, "바다에서 상륙하며 싸움", -20.0)
+	if sim.officers.has_trait(ag, "horse"):
+		A["flank"] = float(A["flank"]) * 1.3
+	if sim.officers.has_trait(dg, "horse"):
+		D["flank"] = float(D["flank"]) * 1.3
+	var am := 100.0 * float(A["morale_mult"])
+	var dm := 100.0 * float(D["morale_mult"])
+	var phases := []
+	var a_loss := 0.0
+	var d_loss := 0.0
+	# 1. skirmish
+	var ar := float(A["ranged"]) * float(A["mult"]) * _roll()
+	var dr := float(D["ranged"]) * float(D["mult"]) * _roll()
+	var note := ""
+	var ld := _hit(defenders, clampf(ar / maxf(defenders.size(), 1.0) * 2.2, 0.0, 22.0))
+	var la := _hit(attackers, clampf(dr / maxf(attackers.size(), 1.0) * 2.2, 0.0, 22.0))
+	dm -= ld * 1.2
+	am -= la * 1.2
+	for side in [[A, D, dr, defenders, "d"], [D, A, ar, attackers, "a"]]:
+		var me: Dictionary = side[0]
+		var foe_ranged: float = side[2]
+		if int(me["elephants"]) > 0 and foe_ranged > 7.0 and sim.rng.randf() < 0.35:
+			me["shock"] = 0.0
+			me["mods"].append(["화살에 놀란 코끼리가 아군을 짓밟음", -15])
+			if side[4] == "d":
+				am -= 15.0
+			else:
+				dm -= 15.0
+			note = "코끼리가 날뛰었습니다"
+	if ar + dr < 0.5:
+		note = "활과 돌팔매 없이 바로 맞붙었습니다"
+	phases.append({"name": "소규모 교전", "a": la, "d": ld, "note": note})
+	a_loss += la
+	d_loss += ld
+	# 2. clash, up to two rounds
+	var rout := ""
+	var flank_note := ""
+	var af := float(A["flank"]) - float(D["spear"]) * 1.6
+	var df := float(D["flank"]) - float(A["spear"]) * 1.6
+	var a_flank := 0.0
+	var d_flank := 0.0
+	if af > df * 1.2 + 1.0:
+		a_flank = clampf((af - df) / maxf(float(A["melee"]), 1.0), 0.05, 0.35)
+		_mod(A, "기병이 측면을 돌았음", a_flank * 100.0)
+		dm -= 10.0
+		flank_note = "%s 기병이 측면을 돌았습니다" % an.name
+	elif df > af * 1.2 + 1.0:
+		d_flank = clampf((df - af) / maxf(float(D["melee"]), 1.0), 0.05, 0.35)
+		_mod(D, "기병이 측면을 돌았음", d_flank * 100.0)
+		am -= 10.0
+		flank_note = "%s 기병이 측면을 돌았습니다" % dn.name
+	if float(D["spear"]) > 0.5 and float(A["flank"]) > 1.0:
+		A["mods"].append(["창병 대형에 기병이 막힘", -int(clampf(float(D["spear"]) * 6.0, 5.0, 25.0))])
+	for rnd in 2:
+		var shock_a := float(A["shock"]) if rnd == 0 else 0.0
+		var shock_d := float(D["shock"]) * 0.6 if rnd == 0 else 0.0
+		var ap := (float(A["melee"]) + shock_a) * float(A["mult"]) * (1.0 + a_flank) * _roll() * clampf(am / 100.0, 0.4, 1.2)
+		var dp := (float(D["melee"]) + shock_d) * float(D["mult"]) * (1.0 + d_flank) * _roll() * clampf(dm / 100.0, 0.4, 1.2)
+		var r := ap / maxf(dp, 0.05)
+		var to_d := clampf(20.0 * pow(r, 0.8), 4.0, 55.0)
+		var to_a := clampf(20.0 / pow(r, 0.8), 4.0, 55.0)
+		ld = _hit(defenders, to_d)
+		la = _hit(attackers, to_a)
+		dm -= ld * 1.1
+		am -= la * 1.1
+		a_loss += la
+		d_loss += ld
+		var cnote := flank_note if rnd == 0 else ""
+		if rnd == 0 and float(A["shock"]) > 2.0:
+			cnote = ("%s, " % cnote if cnote != "" else "") + "%s의 돌격" % an.name
+		phases.append({"name": "격돌" if rnd == 0 else "격돌 (두 번째)", "a": la, "d": ld, "note": cnote})
+		if dm <= ROUT_AT or am <= ROUT_AT:
+			rout = "d" if dm - ROUT_AT <= am - ROUT_AT else "a"
+			break
+	var won := false
+	if rout == "d":
+		won = true
+	elif rout == "":
+		# nobody broke: the attacker only carries the field with a clear edge
+		won = dm < am - 15.0
+		rout = "d" if won else "a"
+	# 3. pursuit
+	var winner_s: Dictionary = A if won else D
+	var loser_units: Array = defenders if won else attackers
+	var loser_g: Dictionary = dg if won else ag
+	var winner_g: Dictionary = ag if won else dg
+	var chase := 3.0 + float(winner_s["pursuit"]) / maxf(loser_units.size(), 1.0) * 3.0
+	if sim.officers.has_trait(loser_g, "cautious"):
+		chase *= 0.5
+	if sim.officers.has_trait(winner_g, "aggressive"):
+		chase *= 1.3
+	var lp := _hit(loser_units, clampf(chase, 2.0, 30.0))
+	if won:
+		d_loss += lp
+		phases.append({"name": "추격", "a": 0.0, "d": lp, "note": "%s 군이 무너져 달아났습니다" % dn.name})
+	else:
+		a_loss += lp
+		phases.append({"name": "추격", "a": lp, "d": 0.0, "note": "%s 군이 물러났습니다" % an.name})
+	var big := attackers.size() + defenders.size() >= 6
 	_battle_result(an, dn, won)
+	var gmsgs := []
+	for pair in [[ag, won], [dg, not won]]:
+		var m := sim.officers.after_battle(pair[0], pair[1], big)
+		if m != "":
+			gmsgs.append(m)
 	if won:
 		for v in defenders:
-			_retreat(v)
+			if float(v["hp"]) > 5.0:
+				_retreat(v)
 	_remove_dead()
-	var name: String = sim.map.get_province(pid).get("name", "")
-	sim.notify("%s 전투: %s %s" % [name, an.name, "승리" if won else "패배"], "battle", [an.id, dn.id], pid, "battle")
+	var place: String = sim.map.get_province(pid).get("name", "")
+	var rep := {
+		"id": sim.next_battle_id, "turn": sim.turn, "year": sim.years_label(), "pid": pid, "place": place,
+		"terrain": TERRAIN_NAME.get(terr, terr), "width": int(WIDTH.get(terr, 4)), "winner": "a" if won else "d",
+		"a": _side_report(A, a_loss, am), "d": _side_report(D, d_loss, dm), "phases": phases, "notes": gmsgs,
+	}
+	sim.next_battle_id += 1
+	sim.battles.append(rep)
+	while sim.battles.size() > MAX_BATTLES:
+		sim.battles.pop_front()
+	var winner_name := an.name if won else dn.name
+	sim.notify("%s 전투: %s 승리" % [place, winner_name], "battle", [an.id, dn.id], pid, "battle")
+	for m in gmsgs:
+		sim.notify(m, "battle", [an.id, dn.id], pid)
 	return won
+
+
+func _side_report(s: Dictionary, loss: float, morale: float) -> Dictionary:
+	return {"nid": s["nid"], "name": s["name"], "gen": s["gen"], "types": s["types"], "count": s["count"],
+		"loss": snappedf(loss, 0.1), "morale": snappedf(clampf(morale, 0.0, 120.0), 0.1), "mods": s["mods"]}
+
+
+func last_battle_at(pid: int) -> Dictionary:
+	for i in range(sim.battles.size() - 1, -1, -1):
+		if int(sim.battles[i]["pid"]) == pid:
+			return sim.battles[i]
+	return {}
 
 
 func _battle_result(winner_side: NationRegistry.Nation, loser_side: NationRegistry.Nation, att_won: bool) -> void:
@@ -472,15 +818,192 @@ func _retreat(v: Dictionary) -> void:
 		return
 	v["p"] = options[sim.rng.randi() % options.size()]
 	v["path"] = []
+	v["dug"] = 0
 	_at_dirty = true
 
 
-func _heal() -> void:
+# ------------------------------------------------------------------ supply and attrition
+
+## 2 = in our own or allied land, 1 = next to it or a fort, 0 = living off enemy country.
+func supply_level(nid: int, pid: int) -> int:
+	var c := sim.controller[pid]
+	if c == nid or (c != 0 and sim.diplomacy.allied(nid, c)):
+		return 2
+	if c == 0 and sim.nations.owner_of[pid] == 0:
+		return 1
+	for q in sim.neighbors_of(pid):
+		var cq := sim.controller[q]
+		if cq == nid or (cq != 0 and sim.diplomacy.allied(nid, cq)):
+			if sim.diplomacy.at_war_with(nid, c) and not enemy_units_at(nid, q).is_empty():
+				continue
+			return 1
+		for r in sim.neighbors_of(q):
+			if sim.has_building(r, "fort") and sim.controller[r] == nid:
+				return 1
+	return 0
+
+
+## How many units the land can feed without losses.
+func supply_limit(nid: int, pid: int) -> int:
+	var l := 4.0 + sqrt(maxf(sim.pop[pid], 0.0)) * 0.2
+	if sim.has_building(pid, "road"):
+		l += 2.0
+	if supply_level(nid, pid) == 2:
+		l += 3.0
+	if sim.has_building(pid, "fort") and sim.controller[pid] == nid:
+		l += 2.0
+	return int(l)
+
+
+## Attrition this turn for one unit, with the reasons: [hp, [[label, hp], ...]].
+func attrition(u: Dictionary) -> Array:
+	var nid := int(u["n"])
+	var pid := int(u["p"])
+	var n := sim.nation(nid)
+	var parts := []
+	if is_naval(u) or n == null:
+		return [0.0, parts]
+	var lvl := supply_level(nid, pid)
+	if lvl == 1:
+		parts.append(["보급선 끝자락", 2.0])
+	elif lvl == 0:
+		parts.append(["적지에서 약탈로 버팀", 6.0])
+	var here := 0
+	for v in units_at(pid):
+		if int(v["n"]) == nid and not is_naval(v):
+			here += 1
+	var lim := supply_limit(nid, pid)
+	if here > lim:
+		parts.append(["땅이 먹일 수 있는 수(%d)보다 많음" % lim, (here - lim) * 1.5])
+	var terr := terrain_key(pid)
+	if terr == "desert" and not (n.culture in ["steppe", "middle_east", "african"]):
+		parts.append(["사막의 더위와 갈증", 5.0])
+	var lat := 84.0 - float(sim.map.get_province(pid)["center"].y) / float(sim.map.height) * 144.0
+	if terr in ["tundra", "ice", "mountains"] or lat > 52.0:
+		parts.append(["혹독한 겨울", 3.0])
+	if float(n.last.get("food_ratio", 1.0)) < 0.95:
+		parts.append(["나라에 곡식이 모자람", 6.0])
+	var total := 0.0
+	for p in parts:
+		total += float(p[1])
+	if total > 0.0:
+		var g := sim.officers.commander(nid, pid)
+		if sim.officers.has_trait(g, "logistics"):
+			parts.append(["보급의 달인 장군", -total * 0.5])
+			total *= 0.5
+		if n.techs.has("logistics"):
+			parts.append(["병참 기술", -minf(total, 1.5)])
+			total = maxf(0.0, total - 1.5)
+	return [total, parts]
+
+
+func _attrition_and_heal() -> void:
 	for u in sim.units:
+		var a: Array = attrition(u)
+		var lost: float = a[0]
+		u["att"] = snappedf(lost, 0.1)
+		if lost > 0.0:
+			u["hp"] = float(u["hp"]) - lost
+			_casualties(u, lost)
+			continue
 		var c := sim.controller[int(u["p"])]
 		var nid := int(u["n"])
 		var amt := 15.0 if c == nid or sim.diplomacy.allied(nid, c) else 4.0
 		u["hp"] = minf(100.0, float(u["hp"]) + amt)
+	_remove_dead()
+
+
+# ------------------------------------------------------------------ sieges
+
+func garrison_power(pid: int) -> float:
+	var base := 2.0 + sqrt(maxf(sim.pop[pid], 0.0)) * 0.12
+	if sim.has_building(pid, "walls"):
+		base *= 2.2
+	if sim.has_building(pid, "fort"):
+		base *= 1.5
+	base *= 1.0 + sim.building_stat(pid, "defense")
+	return base * clampf(1.0 - 0.15 * sim.siege[pid], 0.3, 1.0)
+
+
+func siege_need(pid: int) -> int:
+	return 2 + int(sim.building_stat(pid, "siege"))
+
+
+func besiegers(nid: int, pid: int) -> Array:
+	var out := []
+	for u in units_at(pid):
+		if int(u["n"]) == nid and not is_naval(u) and float(u["hp"]) > 20.0:
+			out.append(u)
+	return out
+
+
+func can_assault(nid: int, pid: int) -> String:
+	var c := sim.controller[pid]
+	if c == 0 or not sim.diplomacy.at_war_with(nid, c):
+		return "전쟁 중인 적의 성이 아닙니다"
+	if not sim.has_building(pid, "walls") and not sim.has_building(pid, "fort"):
+		return "성벽이 없어 들어가기만 하면 됩니다"
+	if not enemy_units_at(nid, pid).is_empty():
+		return "먼저 성 밖의 적군을 물리쳐야 합니다"
+	var us := besiegers(nid, pid)
+	if us.is_empty():
+		return "체력이 남은 부대가 없습니다"
+	for u in us:
+		if bool(u.get("assaulted", false)):
+			return "이번 턴에는 이미 강습했습니다"
+	return ""
+
+
+func assault_odds(nid: int, pid: int) -> float:
+	var us := besiegers(nid, pid)
+	var p := 0.0
+	for u in us:
+		var d := unit_def(u)
+		p += float(d["attack"]) * float(u["hp"]) / 100.0 * (3.0 if String(d.get("class", "")) == "siege" else 1.0)
+	var g := sim.officers.commander(nid, pid)
+	if not g.is_empty():
+		p *= 1.0 + 0.06 * int(g["skill"]) + (0.25 if sim.officers.has_trait(g, "siege") else 0.0)
+	return p / maxf(garrison_power(pid) * 2.5, 0.1)
+
+
+## Storm the walls now instead of waiting for hunger to open the gates.
+func assault(nid: int, pid: int) -> bool:
+	if can_assault(nid, pid) != "":
+		return false
+	var us := besiegers(nid, pid)
+	var r := assault_odds(nid, pid) * _roll()
+	var won := r > 1.0
+	var loss := clampf(28.0 / maxf(r, 0.3), 8.0, 45.0)
+	var avg := _hit(us, loss)
+	for u in us:
+		u["assaulted"] = true
+		u["mv"] = 0.0
+	var n := sim.nation(nid)
+	var defender := sim.nation(sim.controller[pid])
+	var place: String = sim.map.get_province(pid).get("name", "")
+	var rep := {
+		"id": sim.next_battle_id, "turn": sim.turn, "year": sim.years_label(), "pid": pid, "place": place,
+		"terrain": "성벽", "width": 0, "winner": "a" if won else "d", "assault": true,
+		"a": {"nid": nid, "name": n.name, "gen": String(sim.officers.commander(nid, pid).get("name", "")), "types": {}, "count": us.size(), "loss": snappedf(avg, 0.1), "morale": 0.0,
+			"mods": [["공성병기와 장군", int(round((assault_odds(nid, pid) - 1.0) * 100.0))]]},
+		"d": {"nid": defender.id if defender else 0, "name": defender.name if defender else "", "gen": "", "types": {"수비대": 1}, "count": 1,
+			"loss": 0.0, "morale": 0.0, "mods": [["성벽과 수비대", int(round(garrison_power(pid) * 10.0))], ["굶주림으로 약해짐", -int(clampf(15.0 * sim.siege[pid], 0.0, 70.0))]]},
+		"phases": [{"name": "성벽 강습", "a": avg, "d": 0.0, "note": "성문이 열렸습니다" if won else "성벽 아래에서 밀려났습니다"}], "notes": [],
+	}
+	for u in us:
+		rep["a"]["types"][unit_def(u)["name"]] = int(rep["a"]["types"].get(unit_def(u)["name"], 0)) + 1
+	sim.next_battle_id += 1
+	sim.battles.append(rep)
+	while sim.battles.size() > MAX_BATTLES:
+		sim.battles.pop_front()
+	_remove_dead()
+	if won:
+		capture(pid, nid)
+		if n:
+			n.war_exhaustion = minf(100.0, n.war_exhaustion + 2.0)
+	sim.notify("%s 강습: %s" % [place, "성을 함락했습니다" if won else "실패했습니다"], "battle", [nid, defender.id if defender else 0], pid, "battle")
+	sim.units_changed.emit()
+	return won
 
 
 func resolve_sieges() -> void:
@@ -488,6 +1011,8 @@ func resolve_sieges() -> void:
 		return
 	var besieged := {}
 	for u in sim.units:
+		if is_naval(u):
+			continue
 		var pid := int(u["p"])
 		var nid := int(u["n"])
 		var c := sim.controller[pid]
@@ -496,19 +1021,141 @@ func resolve_sieges() -> void:
 		if not enemy_units_at(nid, pid).is_empty():
 			continue
 		var bonus := 1 + int(unit_def(u).get("siege", 0))
+		var g := sim.officers.commander(nid, pid)
+		if sim.officers.has_trait(g, "siege"):
+			bonus += 1
 		besieged[pid] = maxi(int(besieged.get(pid, 0)), bonus)
 		if not besieged.has(-pid):
 			besieged[-pid] = nid
 	for pid in besieged:
 		if pid < 0:
 			continue
-		sim.siege[pid] += int(besieged[pid])
-		var need := 2 + int(sim.building_stat(pid, "siege"))
-		if not sim.has_building(pid, "walls") or sim.siege[pid] >= need:
-			capture(pid, int(besieged[-pid]))
+		var nid: int = besieged[-pid]
+		var prog := int(besieged[pid])
+		if _blockaded(nid, pid):
+			prog += 1
+		sim.siege[pid] += prog
+		if sim.has_building(pid, "walls") or sim.has_building(pid, "fort"):
+			sim.pop[pid] = maxf(0.3, sim.pop[pid] * 0.96)   # hunger inside the walls
+		var walled := sim.has_building(pid, "walls") or sim.has_building(pid, "fort")
+		if not walled or sim.siege[pid] >= siege_need(pid):
+			capture(pid, nid)
+		elif nid != sim.player and assault_odds(nid, pid) > 1.35 and sim.rng.randf() < 0.6:
+			assault(nid, pid)
 	for pid in range(1, sim.siege.size()):
 		if sim.siege[pid] > 0 and not besieged.has(pid):
 			sim.siege[pid] = 0
+	for u in sim.units:
+		u.erase("assaulted")
+
+
+# ------------------------------------------------------------------ navies
+
+func is_naval(u: Dictionary) -> bool:
+	return bool(unit_def(u).get("naval", false))
+
+
+func ships_at(pid: int) -> Array:
+	var out := []
+	for u in units_at(pid):
+		if is_naval(u):
+			out.append(u)
+	return out
+
+
+## Enemy fleets in the waters around a port: at it, or one sea leg away.
+func enemy_fleets_near(nid: int, pid: int) -> Array:
+	var out := []
+	var places: Array = [pid]
+	places.append_array(sim.sea_links.get(pid, []))
+	for q in places:
+		for v in ships_at(int(q)):
+			if sim.diplomacy.at_war_with(nid, int(v["n"])):
+				out.append(v)
+	return out
+
+
+func _blockaded(nid: int, pid: int) -> bool:
+	if not sim.map.get_province(pid).get("coastal", false):
+		return false
+	for q in sim.sea_links.get(pid, []):
+		for v in ships_at(int(q)):
+			if int(v["n"]) == nid or sim.diplomacy.allied(nid, int(v["n"])):
+				return true
+	return false
+
+
+## A land army crossing the sea is met by enemy ships: escorts fight first.
+## Returns true when the crossing fails.
+func _sea_crossing_blocked(u: Dictionary, from: int, to: int) -> bool:
+	var nid := int(u["n"])
+	var foes := enemy_fleets_near(nid, from)
+	for v in enemy_fleets_near(nid, to):
+		if not (v in foes):
+			foes.append(v)
+	if foes.is_empty():
+		return false
+	var escort := []
+	for v in ships_at(from):
+		if int(v["n"]) == nid:
+			escort.append(v)
+	var ep := 0.0
+	for v in escort:
+		ep += float(unit_def(v)["attack"]) * float(v["hp"]) / 100.0
+	var fp := 0.0
+	for v in foes:
+		fp += float(unit_def(v)["defense"]) * float(v["hp"]) / 100.0
+	var r := ep / maxf(fp, 0.1) * _roll()
+	if not escort.is_empty():
+		_hit(escort, clampf(22.0 / maxf(r, 0.2), 5.0, 50.0))
+		_hit(foes, clampf(22.0 * r, 5.0, 50.0))
+	var place: String = sim.map.get_province(to).get("name", "")
+	if r > 1.0:
+		sim.notify("%s 앞바다 해전: 호위 함대가 길을 열었습니다" % place, "battle", [nid, int(foes[0]["n"])], to, "battle")
+		_remove_dead()
+		return false
+	_hit([u], 35.0)
+	u["path"] = []
+	u["mv"] = 0.0
+	sim.notify("%s 앞바다에서 적 함대가 상륙을 막았습니다" % place, "battle", [nid, int(foes[0]["n"])], to, "battle")
+	_remove_dead()
+	return true
+
+
+## Ships caught in a port taken by enemy soldiers flee to the nearest friendly port or sink.
+func _sea_battle(attackers: Array, foes: Array, pid: int) -> bool:
+	var ap := 0.0
+	for v in attackers:
+		ap += float(unit_def(v)["attack"]) * float(v["hp"]) / 100.0
+	var dp := 0.0
+	for v in foes:
+		dp += float(unit_def(v)["defense"]) * float(v["hp"]) / 100.0
+	var r := ap / maxf(dp, 0.1) * _roll()
+	_hit(attackers, clampf(22.0 / maxf(r, 0.2), 5.0, 50.0))
+	_hit(foes, clampf(22.0 * r, 5.0, 50.0))
+	var place: String = sim.map.get_province(pid).get("name", "")
+	sim.notify("%s 앞바다 해전: %s 승리" % [place, sim.nation(int(attackers[0]["n"])).name if r > 1.0 else sim.nation(int(foes[0]["n"])).name], "battle", [int(attackers[0]["n"]), int(foes[0]["n"])], pid, "battle")
+	_remove_dead()
+	return r > 1.0 and float(attackers[0]["hp"]) > 5.0
+
+
+func _expel_ships(nid: int, pid: int) -> void:
+	for v in ships_at(pid).duplicate():
+		if not sim.diplomacy.at_war_with(nid, int(v["n"])):
+			continue
+		var to := -1
+		for q in sim.sea_links.get(pid, []):
+			var c := sim.controller[int(q)]
+			if c == int(v["n"]) or sim.diplomacy.allied(int(v["n"]), c):
+				to = int(q)
+				break
+		if to < 0:
+			v["hp"] = 0.0
+		else:
+			v["p"] = to
+			v["path"] = []
+	_at_dirty = true
+	_remove_dead()
 
 
 # ------------------------------------------------------------------ fronts (modern)

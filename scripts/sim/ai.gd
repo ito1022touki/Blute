@@ -124,7 +124,7 @@ func _peace(n: NationRegistry.Nation) -> void:
 			terms = "white"
 		if terms == "":
 			continue
-		if terms == "demand" and length < 10 and sim.diplomacy.demand_provinces(w, n.id).is_empty():
+		if terms == "demand" and sim.diplomacy.goal_of(w) == "conquest" and length < 10 and sim.diplomacy.demand_provinces(w, n.id).is_empty():
 			continue   # nothing taken yet: keep fighting for a while
 		if other == sim.player:
 			_offer_player(w, n.id, terms)
@@ -171,7 +171,19 @@ func _war(n: NationRegistry.Nation) -> void:
 			best_score = score
 			best = o
 	if best != 0 and (n.claims.has(best) or sim.diplomacy.relation(n.id, best) < -25.0 or sim.rng.randf() < 0.2):
-		sim.diplomacy.declare_war(n.id, best)
+		sim.diplomacy.declare_war(n.id, best, war_goal(n, best))
+
+
+## What the war is for: land when there is a claim, a client kingdom from a much
+## weaker neighbour, otherwise tribute or land at a coin toss.
+func war_goal(n: NationRegistry.Nation, target: int) -> String:
+	if n.claims.has(target):
+		return "conquest"
+	var t := sim.nation(target)
+	var ratio := strength_with_allies(n.id) / maxf(strength_with_allies(target), 0.1)
+	if t != null and ratio > 3.0 and t.province_count * 4 <= n.province_count:
+		return "client"
+	return "tribute" if sim.rng.randf() < 0.45 else "conquest"
 
 
 func _alliances(n: NationRegistry.Nation) -> void:
@@ -273,22 +285,111 @@ func _recruit(n: NationRegistry.Nation) -> void:
 	var types := sim.military.best_unit_types(n)
 	if types.is_empty():
 		return
-	# alternate attackers and defenders, add siege engines in long wars
-	var pick: int = types[sim.rng.randi() % types.size()]
-	var best_att: int = types[0]
-	for t in types:
-		var d: Dictionary = sim.rules.units[t]
-		if not d.has("siege") and float(d["attack"]) > float(sim.rules.units[best_att]["attack"]):
-			best_att = t
-	if sim.rng.randf() < 0.6:
-		pick = best_att
+	# a decade per turn: big realms raise several units at once
+	var batch := clampi(int(ceil((target - have) / 2.0)), 1, 4)
+	for i in batch:
+		if not _recruit_one(n, types):
+			return
+
+
+func _recruit_one(n: NationRegistry.Nation, types: Array) -> bool:
+	var pick := _pick_unit(n, types)
 	var where := n.capital
 	if sim.nations.owner_of[where] != n.id or sim.controller[where] != n.id:
 		for pid in sim.provinces_of(n.id):
 			if sim.controller[pid] == n.id:
 				where = pid
 				break
-	sim.military.recruit(n, where, pick)
+	# a fleet when the enemy sits across the water
+	var ship := _ship_type(n)
+	if ship >= 0 and _ships_wanted(n):
+		var port := _home_port(n)
+		if port > 0 and sim.military.can_recruit(n, port, ship) == "":
+			return sim.military.recruit(n, port, ship)
+	return sim.military.recruit(n, where, pick)
+
+
+## Keep a mixed army: a battle line, missiles, horse, and something special.
+const MIX := {"line": 0.5, "missile": 0.2, "horse": 0.2, "special": 0.1}
+const ROLE := {"spear": "line", "heavy_inf": "line", "levy": "line", "missile": "missile",
+	"horse_archer": "horse", "light_cav": "horse", "heavy_cav": "horse", "chariot": "special",
+	"elephant": "special", "siege": "special"}
+
+
+func _pick_unit(n: NationRegistry.Nation, types: Array) -> int:
+	var have := {"line": 0.0, "missile": 0.0, "horse": 0.0, "special": 0.0}
+	var total := 0.0
+	for u in sim.military.land_units_of(n.id):
+		var r: String = ROLE.get(String(sim.military.unit_def(u).get("class", "")), "line")
+		have[r] += 1.0
+		total += 1.0
+	var poor := float(n.last.get("net", 0.0)) < 4.0 or n.gold < 30.0
+	var at_war := sim.diplomacy.is_at_war(n.id)
+	var walls := at_war and _enemy_has_walls(n)
+	var best := -1
+	var bw := -INF
+	for t in types:
+		var d: Dictionary = sim.rules.units[t]
+		var cls := String(d.get("class", ""))
+		var role: String = ROLE.get(cls, "line")
+		var deficit: float = float(MIX[role]) - (have[role] / maxf(total, 1.0))
+		var w := deficit * 10.0 + (float(d["attack"]) + float(d["defense"])) / maxf(float(d["cost_gold"]), 1.0) * 6.0
+		if cls == "siege":
+			w = 4.0 if walls and have["special"] < 2.0 else -10.0
+		if cls == "levy":
+			w += 2.0 if poor else -3.0
+		if n.culture == "steppe" and cls == "horse_archer":
+			w += 3.0
+		w += sim.rng.randf_range(-0.6, 0.6)
+		if sim.military.can_recruit(n, n.capital, t) != "" and sim.nations.owner_of[n.capital] == n.id:
+			w -= 5.0
+		if w > bw:
+			bw = w
+			best = t
+	return best if best >= 0 else int(types[0])
+
+
+func _enemy_has_walls(n: NationRegistry.Nation) -> bool:
+	for e in sim.diplomacy.at_war_with_list(n.id):
+		var en := sim.nation(e)
+		if en != null and sim.has_building(en.capital, "walls"):
+			return true
+	return false
+
+
+func _ship_type(n: NationRegistry.Nation) -> int:
+	for i in sim.rules.units.size():
+		if sim.rules.units[i].get("naval", false) and sim.military.unit_available(n, i) == "":
+			return i
+	return -1
+
+
+func _ships_wanted(n: NationRegistry.Nation) -> bool:
+	if not sim.diplomacy.is_at_war(n.id):
+		return false
+	var ships := sim.military.units_of(n.id).size() - sim.military.land_units_of(n.id).size()
+	if ships >= 1 + sim.military.land_units_of(n.id).size() / 6:
+		return false
+	var enemies := sim.diplomacy.at_war_with_list(n.id)
+	for pid in sim.provinces_of(n.id):
+		for q in sim.sea_links.get(pid, []):
+			if sim.controller[int(q)] in enemies:
+				return true
+	return false
+
+
+func _home_port(n: NationRegistry.Nation) -> int:
+	var enemies := sim.diplomacy.at_war_with_list(n.id)
+	var fallback := 0
+	for pid in sim.provinces_of(n.id):
+		if sim.controller[pid] != n.id or not sim.map.get_province(pid).get("coastal", false):
+			continue
+		if fallback == 0:
+			fallback = pid
+		for q in sim.sea_links.get(pid, []):
+			if sim.controller[int(q)] in enemies:
+				return pid
+	return fallback
 
 
 # ------------------------------------------------------------------ armies
@@ -319,51 +420,134 @@ func _distance_field(nid: int, targets: Array, max_steps := 30) -> Dictionary:
 
 
 func _move_units(n: NationRegistry.Nation) -> void:
-	var units := sim.military.units_of(n.id)
+	_move_group(n, sim.military.land_units_of(n.id), "ai")
+	_move_fleet(n)
+
+
+## The player's armies that were given standing orders (attack or defend) are
+## moved by the same rules the computer uses.
+func auto_orders(n: NationRegistry.Nation) -> void:
+	if sim.era_rule("war_mode") != "units":
+		return
+	var att := []
+	var dfn := []
+	for u in sim.military.land_units_of(n.id):
+		match String(u.get("st", "")):
+			"attack":
+				att.append(u)
+			"defend":
+				dfn.append(u)
+	if not att.is_empty():
+		_move_group(n, att, "attack")
+	if not dfn.is_empty():
+		_move_group(n, dfn, "defend")
+
+
+func _targets(n: NationRegistry.Nation, mode: String) -> Array:
+	var enemies := sim.diplomacy.at_war_with_list(n.id)
+	var targets := []
+	if enemies.is_empty():
+		return targets
+	# our own occupied land and enemy units inside our borders first
+	for pid in sim.provinces_of(n.id):
+		if sim.controller[pid] in enemies:
+			targets.append(pid)
+	for u in sim.units:
+		if int(u["n"]) in enemies and sim.nations.owner_of[int(u["p"])] == n.id and not sim.military.is_naval(u):
+			targets.append(int(u["p"]))
+	if not targets.is_empty():
+		return targets
+	if mode == "defend":
+		# hold the border where it touches the enemy
+		for pid in sim.provinces_of(n.id):
+			for q in sim.neighbors_of(pid):
+				if sim.controller[q] in enemies:
+					targets.append(pid)
+					break
+		return targets
+	# march on the enemy capital and the land around it first
+	for e in enemies:
+		var en := sim.nation(e)
+		if en != null and sim.controller[en.capital] in enemies:
+			targets.append(en.capital)
+	for e in enemies:
+		for pid in sim.provinces_of(e):
+			if sim.controller[pid] in enemies:
+				targets.append(pid)
+	return targets
+
+
+func _move_group(n: NationRegistry.Nation, units: Array, mode: String) -> void:
 	if units.is_empty():
 		return
 	var enemies := sim.diplomacy.at_war_with_list(n.id)
-	var targets := []
-	if not enemies.is_empty():
-		# our own occupied land and enemy units inside our borders first, then enemy land
-		for pid in sim.provinces_of(n.id):
-			if sim.controller[pid] in enemies:
-				targets.append(pid)
-		for u in sim.units:
-			if int(u["n"]) in enemies and sim.nations.owner_of[int(u["p"])] == n.id:
-				targets.append(int(u["p"]))
-		if targets.is_empty():
-			for e in enemies:
-				for pid in sim.provinces_of(e):
-					if sim.controller[pid] in enemies:
-						targets.append(pid)
-	else:
-		for u in units:
-			if sim.nations.owner_of[int(u["p"])] != n.id:
-				targets = [n.capital]
-				break
+	var targets := _targets(n, mode)
 	if targets.is_empty():
+		# peace: armies abroad come home
+		for u in units:
+			if sim.nations.owner_of[int(u["p"])] != n.id and (u["path"] as Array).is_empty():
+				sim.military.order_move(int(u["id"]), n.capital)
 		return
 	var dist := _distance_field(n.id, targets)
-	var defenders_left := 1 if not enemies.is_empty() else 0
+	# keep the capital safe: enemies two steps away call units home
+	var threat := 0
+	if mode == "ai" and not enemies.is_empty():
+		var near := _distance_field(n.id, [n.capital], 2)
+		for v in sim.units:
+			if int(v["n"]) in enemies and near.has(int(v["p"])) and not sim.military.is_naval(v):
+				threat += 1
+	var guards := 0
+	if threat > 0:
+		var ranked := units.duplicate()
+		ranked.sort_custom(func(a, b): return _steps(n, a, n.capital) < _steps(n, b, n.capital))
+		for u in ranked:
+			if guards >= mini(threat + 1, maxi(units.size() / 2, 1)):
+				break
+			guards += 1
+			u["guard"] = true
+			if int(u["p"]) != n.capital:
+				sim.military.order_move(int(u["id"]), n.capital)
+			else:
+				u["path"] = []
+	# gather into one strike force before crossing: the rally point is the
+	# province next to the targets that already holds most of our men
+	var stacks := {}
 	for u in units:
-		if not (u["path"] as Array).is_empty():
+		stacks[int(u["p"])] = int(stacks.get(int(u["p"]), 0)) + 1
+	var rally := -1
+	var rally_n := -1
+	for p in stacks:
+		if dist.has(p) and int(dist[p]) <= 1 and sim.military.supply_level(n.id, p) >= 1 and int(stacks[p]) > rally_n:
+			rally = p
+			rally_n = int(stacks[p])
+	var want := mini(3, units.size() - guards) if mode != "defend" else 1
+	for u in units:
+		if bool(u.get("guard", false)):
+			u.erase("guard")
+			continue
+		if not (u["path"] as Array).is_empty() and mode == "ai":
 			continue
 		var p := int(u["p"])
-		if defenders_left > 0 and p == n.capital:
-			defenders_left -= 1
-			continue
-		if float(u["hp"]) < 40.0 and sim.controller[p] == n.id:
+		if float(u["hp"]) < 40.0 and sim.military.supply_level(n.id, p) == 2 and mode != "defend":
 			continue
 		if not dist.has(p):
+			continue
+		var d := int(dist[p])
+		if mode == "defend" and d == 0:
+			u["path"] = []
+			continue
+		if d <= 1 and mode != "defend" and int(stacks.get(p, 0)) < want and p != rally and rally >= 0:
+			sim.military.order_move(int(u["id"]), rally)
+			continue
+		if d <= 1 and mode != "defend" and int(stacks.get(p, 0)) < want:
+			u["path"] = []     # wait for the others to arrive
 			continue
 		var path := []
 		var cur := p
 		for i in 4:
 			var best := -1
 			var bd: int = dist.get(cur, 999)
-			var nb: Array = sim.military.step_targets(n.id, cur)
-			for q in nb:
+			for q in sim.military.step_targets(n.id, cur):
 				if dist.has(q) and int(dist[q]) < bd:
 					bd = int(dist[q])
 					best = q
@@ -374,6 +558,21 @@ func _move_units(n: NationRegistry.Nation) -> void:
 			if bd == 0:
 				break
 		u["path"] = path
+
+
+func _steps(n: NationRegistry.Nation, u: Dictionary, to: int) -> int:
+	var path := sim.military.find_path(n.id, int(u["p"]), to, 600)
+	return path.size() if not path.is_empty() or int(u["p"]) == to else 999
+
+
+## Ships wait in the port that faces the enemy coast: they escort crossings and blockade.
+func _move_fleet(n: NationRegistry.Nation) -> void:
+	var port := _home_port(n)
+	if port <= 0:
+		return
+	for u in sim.military.units_of(n.id):
+		if sim.military.is_naval(u) and int(u["p"]) != port and (u["path"] as Array).is_empty():
+			sim.military.order_move(int(u["id"]), port)
 
 
 func _front_orders(n: NationRegistry.Nation) -> void:

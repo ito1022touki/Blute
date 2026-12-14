@@ -206,7 +206,18 @@ func can_declare(a: int, b: int) -> String:
 	return ""
 
 
-func declare_war(a: int, b: int) -> bool:
+const GOALS := {
+	"conquest": {"name": "영토 정복", "desc": "이기면 점령한 땅을 차지합니다"},
+	"tribute": {"name": "조공", "desc": "이기면 상대가 세 턴 동안 세금의 4분의 1을 바칩니다. 땅은 돌려줍니다"},
+	"client": {"name": "속국 만들기", "desc": "크게 이기면 상대가 동맹으로 묶이고 다섯 턴 동안 세금의 5분의 1을 바칩니다"},
+}
+
+
+func goal_of(w: Dictionary) -> String:
+	return String(w.get("goal", "conquest"))
+
+
+func declare_war(a: int, b: int, goal := "conquest") -> bool:
 	if can_declare(a, b) != "":
 		return false
 	var na := sim.nation(a)
@@ -217,7 +228,7 @@ func declare_war(a: int, b: int) -> bool:
 		for o in sim.neighbor_nations(a):
 			change_relation(a, o, -5.0)
 	var w := {"id": sim.next_war_id, "attackers": [a], "defenders": [b], "start": sim.turn,
-		"battle": {"a": 0.0, "d": 0.0}}
+		"battle": {"a": 0.0, "d": 0.0}, "goal": goal if GOALS.has(goal) else "conquest"}
 	sim.next_war_id += 1
 	sim.wars.append(w)
 	change_relation(a, b, -40.0)
@@ -227,7 +238,7 @@ func declare_war(a: int, b: int) -> bool:
 	for ally in allies_of(a):
 		if ally != b and not (ally in w["attackers"]) and not allied(ally, b) and sim.neighbor_nations(ally).has(b):
 			w["attackers"].append(ally)
-	sim.notify("%s %s에 선전포고했습니다" % [Simulation.jo(na.name, "가"), nb.name], "war", [a, b] + w["attackers"] + w["defenders"], nb.capital, "war_declared")
+	sim.notify("%s %s에 선전포고했습니다 (목표: %s)" % [Simulation.jo(na.name, "가"), nb.name, GOALS[w["goal"]]["name"]], "war", [a, b] + w["attackers"] + w["defenders"], nb.capital, "war_declared")
 	if na.gov != "" and sim.rules.is_elective(na.gov):
 		na.war_exhaustion = minf(100.0, na.war_exhaustion + 5.0)
 	return true
@@ -340,7 +351,10 @@ func peace_acceptable(w: Dictionary, proposer: int, terms: String) -> bool:
 	if terms == "white":
 		return s < 15.0 or (length >= 4 and s < 30.0) or on.war_exhaustion > 60.0
 	if terms == "demand":
-		return s < -20.0 or (s < 0.0 and on.war_exhaustion > 40.0)
+		var need := -20.0
+		if side_of(w, proposer) == "a":
+			need = {"tribute": -10.0, "client": -40.0}.get(goal_of(w), -20.0)
+		return s < need or (s < need + 20.0 and on.war_exhaustion > 40.0)
 	if terms == "concede":
 		return true
 	return false
@@ -356,7 +370,8 @@ func make_peace(w: Dictionary, proposer: int, terms: String) -> void:
 	elif terms == "concede":
 		taker = enemy_leader(w, proposer)
 	var gained := []
-	if taker != 0:
+	var goal := goal_of(w) if taker != 0 and side_of(w, taker) == "a" else "conquest"
+	if taker != 0 and goal == "conquest":
 		gained = demand_provinces(w, taker)
 		var by_new := {}
 		for pid in gained:
@@ -367,14 +382,26 @@ func make_peace(w: Dictionary, proposer: int, terms: String) -> void:
 		for c in by_new:
 			sim.nations.transfer(by_new[c], c)
 	var paid := 0.0
-	if taker != 0:
+	var extra := ""
+	if taker != 0 and goal != "conquest":
+		var payer_id := enemy_leader(w, taker)
+		var share := 0.25 if goal == "tribute" else 0.2
+		var turns := 3 if goal == "tribute" else 5
+		sim.tributes.append({"from": payer_id, "to": taker, "share": share, "left": turns})
+		extra = ", %s %d턴" % ["조공" if goal == "tribute" else "속국 조공", turns]
+		if goal == "client":
+			_end_war(w)
+			make_alliance(taker, payer_id)
+			extra += ", 속국 동맹"
+	elif taker != 0:
 		# Reparations: the loser pays more when the winner took little land.
 		var payer := sim.nation(enemy_leader(w, taker))
 		var share := clampf(warscore_for(w, taker) / 100.0, 0.1, 0.6) * (1.0 if gained.is_empty() else 0.3)
 		paid = maxf(0.0, payer.gold) * share
 		payer.gold -= paid
 		sim.nation(taker).gold += paid
-	_end_war(w)
+	if w in sim.wars:
+		_end_war(w)
 	var a := sim.nation(int(w["attackers"][0]))
 	var d := sim.nation(int(w["defenders"][0]))
 	var label := "백지 평화"
@@ -382,7 +409,7 @@ func make_peace(w: Dictionary, proposer: int, terms: String) -> void:
 		label = "%s 지역 %d개" % [Simulation.jo(sim.nation(taker).name, "가"), gained.size()]
 		if paid >= 1.0:
 			label += ", 배상금 %d" % int(paid)
-		label += " 획득"
+		label += " 획득" + extra
 	sim.notify("%s %s 강화: %s" % [Simulation.jo(a.name, "와"), d.name, label], "peace", w["attackers"] + w["defenders"])
 	if taker != 0:
 		var loser_side: Array = w["defenders"] if side_of(w, taker) == "a" else w["attackers"]
@@ -484,8 +511,35 @@ func _capitulate(n: NationRegistry.Nation) -> void:
 
 # ------------------------------------------------------------------ turn
 
+func tribute_paid(nid: int) -> float:
+	var t := 0.0
+	for tr in sim.tributes:
+		if int(tr["from"]) == nid:
+			var n := sim.nation(nid)
+			if n != null:
+				t += float(n.last.get("tax", 0.0)) * float(tr["share"])
+	return t
+
+
+func _pay_tributes() -> void:
+	var keep := []
+	for tr in sim.tributes:
+		var a := sim.nation(int(tr["from"]))
+		var b := sim.nation(int(tr["to"]))
+		if a == null or b == null or not a.is_alive() or not b.is_alive():
+			continue
+		var amt := maxf(0.0, float(a.last.get("tax", 0.0)) * float(tr["share"]))
+		a.gold -= amt
+		b.gold += amt
+		tr["left"] = int(tr["left"]) - 1
+		if int(tr["left"]) > 0:
+			keep.append(tr)
+	sim.tributes = keep
+
+
 func process_turn() -> void:
 	_check_capitulation()
+	_pay_tributes()
 	var at_war := {}
 	for w in sim.wars:
 		for nid in w["attackers"] + w["defenders"]:

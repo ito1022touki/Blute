@@ -79,6 +79,8 @@ func risks(n: NationRegistry.Nation) -> Dictionary:
 	if elective:
 		rev *= 0.5   # opposition can win at the ballot box instead
 	var coup := n.discontent * 1.0 + (50.0 - n.stability) * 0.5 - 15.0
+	if sim.era == "ancient":
+		coup += sim.officers.coup_pressure(n)
 	if n.junta:
 		coup -= 15.0
 	var cw := 0.0
@@ -258,6 +260,17 @@ func _coup(n: NationRegistry.Nation) -> void:
 	n.discontent = 10.0
 	n.stability = 40.0
 	_set_route(n, "hidden:junta")
+
+
+## A famous general takes the throne: he becomes the new ruler and leaves the field.
+func general_coup(n: NationRegistry.Nation, g: Dictionary) -> void:
+	change_government(n, "monarchy", COUP)
+	n.junta = true
+	n.discontent = 5.0
+	n.stability = 38.0
+	n.big_event_cooldown = int(sim.era_rule("big_event_cooldown"))
+	n.history.append({"turn": sim.turn, "year": sim.years_label(), "text": "쿠데타: 장군 %s 왕위에 오름" % Simulation.jo(String(g["name"]), "이")})
+	sim.generals.erase(g)
 
 
 # ------------------------------------------------------------------ government change

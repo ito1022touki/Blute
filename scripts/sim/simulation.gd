@@ -30,6 +30,7 @@ var diplomacy: Diplomacy
 var politics: Politics
 var ai: AI
 var cities: Cities
+var officers: Generals
 
 var scenario_id := ""
 var era := "ancient"
@@ -64,6 +65,11 @@ var pending_events: Array = []         ## events waiting for the player's choice
 var pending_peace: Array = []          ## AI peace offers waiting for the player
 var log_lines: Array = []              ## recent notifications {turn, text, kind}
 var stats_history: Array = []          ## spectator statistics
+var generals: Array = []               ## named commanders, see Generals
+var next_general_id := 1
+var battles: Array = []                ## recent battle reports, see Military.battle
+var next_battle_id := 1
+var tributes: Array = []               ## {from, to, share, left}: peace terms paid each turn
 
 var _stat_cache := {}
 var _prov_index := {}
@@ -78,6 +84,7 @@ func _init() -> void:
 	politics = Politics.new(self)
 	ai = AI.new(self)
 	cities = Cities.new(self)
+	officers = Generals.new(self)
 
 
 ## Load rules and map once. Pass an already loaded MapData to share it with the view.
@@ -127,6 +134,11 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 	pending_peace.clear()
 	log_lines.clear()
 	stats_history.clear()
+	generals.clear()
+	battles.clear()
+	tributes.clear()
+	next_general_id = 1
+	next_battle_id = 1
 	next_unit_id = 1
 	next_war_id = 1
 	player = 0
@@ -190,6 +202,7 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 	_stat_cache.clear()
 	if era == "ancient":
 		military.spawn_starting_armies()
+		officers.init_all()
 	else:
 		military.spawn_starting_divisions()
 	map_changed.emit()
@@ -206,11 +219,16 @@ func end_turn() -> void:
 	for n in order:
 		if n.id != player:
 			ai.plan(n)
+	var pn := player_nation()
+	if pn != null and pn.is_alive():
+		ai.auto_orders(pn)
 	military.resolve_movement()
 	military.resolve_sieges()
 	economy.process_turn()
 	diplomacy.process_turn()
 	politics.process_turn()
+	if era == "ancient":
+		officers.process_turn()
 	_stat_cache.clear()
 	turn += 1
 	year += float(rules.eras[era]["years_per_turn"])
@@ -552,6 +570,8 @@ func to_dict() -> Dictionary:
 		"units": units, "next_unit_id": next_unit_id, "recruit_queue": recruit_queue,
 		"wars": wars, "next_war_id": next_war_id, "truces": truces, "relations": relations,
 		"alliances": alliances, "log": log_lines, "pending_events": pending_events,
+		"generals": generals, "next_general_id": next_general_id, "battles": battles,
+		"next_battle_id": next_battle_id, "tributes": tributes,
 	}
 
 
@@ -624,6 +644,22 @@ func load_from(path: String) -> Error:
 		pe["nation"] = int(pe["nation"])
 		pe["turn"] = int(pe["turn"])
 	pending_peace.clear()
+	generals = d.get("generals", [])
+	for g in generals:
+		for k in ["id", "n", "skill", "age", "at"]:
+			g[k] = int(g[k])
+		g["loyalty"] = float(g["loyalty"])
+		g["fame"] = float(g["fame"])
+	next_general_id = int(d.get("next_general_id", 1))
+	battles = d.get("battles", [])
+	for b in battles:
+		for k in ["id", "turn", "pid", "width"]:
+			b[k] = int(b[k])
+	next_battle_id = int(d.get("next_battle_id", 1))
+	tributes = d.get("tributes", [])
+	for t in tributes:
+		for k in ["from", "to", "left"]:
+			t[k] = int(t[k])
 	_stat_cache.clear()
 	map_changed.emit()
 	units_changed.emit()
@@ -634,6 +670,9 @@ func _int_keys_units(list: Array) -> Array:
 	for u in list:
 		for k in ["id", "n", "t", "p"]:
 			u[k] = int(u[k])
+		u["home"] = int(u.get("home", u["p"]))
+		u["dug"] = int(u.get("dug", 0))
+		u["st"] = String(u.get("st", ""))
 		var path: Array = []
 		for x in u.get("path", []):
 			path.append(int(x))

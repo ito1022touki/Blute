@@ -200,6 +200,8 @@ func income(n: NationRegistry.Nation, detail := false) -> Dictionary:
 	var sf := stab_factor(n)
 	var tax: float = acc["tax"] * sf
 	var count := maxf(provs.size(), 1)
+	var army_food := sim.military.food_upkeep(n) if sim.era_rule("war_mode") == "units" else 0.0
+	acc["need"] += army_food
 	var food_ratio: float = acc["food"] / maxf(acc["need"], 0.001)
 	var r_base := 2.0
 	var r_town := sqrt(acc["urban"]) * 0.55
@@ -219,12 +221,15 @@ func income(n: NationRegistry.Nation, detail := false) -> Dictionary:
 		parts["tax"] = [["기본", acc["tax_base"]], ["농촌", acc["tax_rural"]], ["도시 (교역 ×%.2f)" % ti, acc["tax_town"]],
 			["건물, 기술, 이념", tax_bonus], ["안정도 ×%.2f" % sf, acc["tax"] * (sf - 1.0)]]
 		parts["net"] = [["세금", tax], ["군대 유지비", -upkeep]]
+		var tr_out := sim.diplomacy.tribute_paid(n.id)
+		if tr_out > 0.0:
+			parts["net"].append(["바치는 조공", -tr_out])
 		parts["production"] = [["기본 (지형)", acc["prod_base"]], ["농촌", acc["prod_rural"]], ["도시 공방", acc["prod_town"]],
 			["건물, 기술, 이념", prod_bonus]]
 		parts["manpower"] = [["농촌 장정", acc["mp_rural"]], ["도시 장정", acc["mp_town"]], ["건물, 기술, 이념", mp_bonus]]
 		parts["research"] = [["기본", r_base * k_res], ["도시 인구", r_town * k_res], ["전체 인구", r_pop * k_res],
 			["도서관, 기술", (r_base + r_town + r_pop) * (r_mult - 1.0) * k_res]]
-		parts["food"] = [["생산", acc["food"]], ["필요", -acc["need"]]]
+		parts["food"] = [["생산", acc["food"]], ["백성이 먹는 양", -(acc["need"] - army_food)], ["군량 (병사와 말)", -army_food]]
 		parts["trade"] = [["기본", 1.0]] + tb[1]
 		if occ > 0:
 			parts["tax"].append(["점령당한 땅 %d곳 (거두지 못함)" % occ, 0.0])
