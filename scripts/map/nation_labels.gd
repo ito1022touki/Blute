@@ -139,7 +139,7 @@ func _main_piece(nid: int) -> Array:
 			var shift: float = item[1]
 			var p := map_data.get_province(pid)
 			var c: Vector2 = p["center"]
-			piece.append([c + Vector2(shift, 0), float(p.get("area_km2", 1.0))])
+			piece.append([c + Vector2(shift, 0), float(p.get("area_km2", 1.0)), pid])
 			area += float(p.get("area_km2", 1.0))
 			for nb in p.get("neighbors", []):
 				var q := int(nb)
@@ -256,6 +256,10 @@ func _layout(n: NationRegistry.Nation) -> Dictionary:
 		l["size"] = maxf(l["size"] * 0.88, 6.0)
 		l["curve"] *= 0.5
 	l["piece"] = piece
+	var main := {}
+	for it in piece:
+		main[int(it[2])] = true
+	l["main"] = main
 	l["nid"] = n.id
 	l["reach"] = reach
 	l["origin0"] = l["origin"]
@@ -289,42 +293,57 @@ func _place(l: Dictionary, zoom: float) -> void:
 		boxes.append(Rect2(p + Vector2(-isz * 0.45, -isz * 0.95) / z, Vector2(isz * 0.9, isz) / z))
 		var tw := 14.0 * 0.95 * String(c["name"]).length() + 8.0
 		boxes.append(Rect2(p + Vector2(-tw * 0.5, 4.0) / z, Vector2(tw, 18.0) / z))
-	var axis := Vector2(cos(l["angle"]), sin(l["angle"]))
-	var normal := Vector2(-axis.y, axis.x)
+	if not l.has("angle0"):
+		l["angle0"] = l["angle"]
+		l["curve0"] = l["curve"]
+	var angles := [float(l["angle0"])]
+	if String(l["text"]).length() <= 3 and absf(float(l["angle0"])) > 0.15:
+		angles.append(0.0)            # a short name may also lie flat
 	var best_cost := INF
-	var best := [base, 1.0, 0]
+	var best := [base, 1.0, 0, float(l["angle0"]), float(l["curve0"])]
 	var owner_of := sim.nations.owner_of
-	var floor_px := IMPORTANT_PX if bool(l.get("important", false)) else MIN_SCREEN_PX + 2.0
-	for scale in [1.0, 0.86, 0.74, 0.62]:
+	var main_pids: Dictionary = l.get("main", {})
+	var floor_px := IMPORTANT_PX * 0.85 if bool(l.get("important", false)) else MIN_SCREEN_PX + 2.0
+	for scale in [1.0, 0.86, 0.74, 0.62, 0.5]:
 		var size: float = base_size * float(scale)
 		if scale < 1.0 and size * z < floor_px:
 			break
 		var r := size * 0.42
-		for along in [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.6, -2.6, 3.4, -3.4]:
-			for across in [0.0, 0.8, -0.8, 1.6, -1.6]:
-				var cost: float = absf(along) * 0.04 + absf(across) * 0.07 + (1.0 - float(scale)) * 1.0
-				if cost >= best_cost:
-					continue
-				l["origin"] = base + axis * (along * size) + normal * (across * size)
-				var hits := 0
-				for g in _glyph_points(l, size):
-					var q: Vector2 = g[0]
-					var pid := map_data.province_at(q)
-					if pid <= 0 or pid >= owner_of.size() or owner_of[pid] != nid:
-						cost += 1.2
-					for bx in boxes:
-						var cx := clampf(q.x, bx.position.x, bx.end.x)
-						var cy := clampf(q.y, bx.position.y, bx.end.y)
-						if q.distance_to(Vector2(cx, cy)) < r:
-							cost += 1.0
-							hits += 1
+		for ang in angles:
+			var flat: bool = absf(float(ang) - float(l["angle0"])) > 0.001
+			l["angle"] = ang
+			l["curve"] = 0.0 if flat else float(l["curve0"])
+			var axis := Vector2(cos(ang), sin(ang))
+			var normal := Vector2(-axis.y, axis.x)
+			for along in [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.6, -2.6, 3.4, -3.4, 4.4, -4.4]:
+				for across in [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4]:
+					var cost: float = absf(along) * 0.04 + absf(across) * 0.07 + (1.0 - float(scale)) * 1.0 + (0.15 if flat else 0.0)
 					if cost >= best_cost:
-						break
-				if cost < best_cost:
-					best_cost = cost
-					best = [l["origin"], scale, hits]
+						continue
+					l["origin"] = base + axis * (along * size) + normal * (across * size)
+					var hits := 0
+					for g in _glyph_points(l, size):
+						var q: Vector2 = g[0]
+						var pid := map_data.province_at(q)
+						if pid <= 0 or pid >= owner_of.size() or owner_of[pid] != nid:
+							cost += 3.0       # a name on the sea reads as the sea's name
+						elif not main_pids.has(pid):
+							cost += 1.5       # an outlying island is not the realm's heart
+						for bx in boxes:
+							var cx := clampf(q.x, bx.position.x, bx.end.x)
+							var cy := clampf(q.y, bx.position.y, bx.end.y)
+							if q.distance_to(Vector2(cx, cy)) < r:
+								cost += 1.0
+								hits += 1
+						if cost >= best_cost:
+							break
+					if cost < best_cost:
+						best_cost = cost
+						best = [l["origin"], scale, hits, ang, l["curve"]]
 		if best_cost < 0.15:
 			break
+	l["angle"] = best[3]
+	l["curve"] = best[4]
 	l["origin"] = best[0]
 	l["scale"] = best[1]
 	# A name that cannot keep off the banners waits for a closer zoom, where the

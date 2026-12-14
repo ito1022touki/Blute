@@ -2488,7 +2488,11 @@ func _rebuild_log() -> void:
 	var picked := []
 	for i in range(sim.log_lines.size() - 1, -1, -1):
 		var l: Dictionary = sim.log_lines[i]
-		if _news_filter == "" or String(l.get("kind", "")) == _news_filter:
+		var lk := String(l.get("kind", ""))
+		# routine news (a re-election, a quiet succession) stays in the chronicle
+		# and under politics, not on the three lines everybody reads
+		var hit := lk != "info" if _news_filter == "" else (lk == _news_filter or (_news_filter == "politics" and lk == "info"))
+		if hit:
 			picked.append(l)
 		if picked.size() >= 3:
 			break
