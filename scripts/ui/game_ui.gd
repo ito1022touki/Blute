@@ -2878,7 +2878,7 @@ func _show_big_next() -> void:
 		_muted["big:" + tag] = true
 		_show_big_next()])
 	_next_art = BIG_ART.get(tag, "army")
-	dialog(BIG_TITLE.get(tag, "큰일"), String(l.get("text", "")), opts, float(hash(tag) % 97), Color("8a3b2e"))
+	dialog(BIG_TITLE.get(tag, "큰일"), String(l.get("text", "")), opts, float(hash(tag) % 97), Color("b85a40"))
 
 
 const NOTE_ICON := {"war": "war", "battle": "army", "peace": "peace", "diplomacy": "diplomacy", "world": "nation",
@@ -3051,6 +3051,7 @@ func dialog(title: String, body: String, options: Array, seed := -1.0, tint := U
 			art.set_anchors_preset(Control.PRESET_FULL_RECT)
 			art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			pic.add_child(art)
+			mat.set_shader_parameter("ink_mode", true)
 		v.add_child(mount)
 	if body != "":
 		var b := UiTheme.label(body, "", true)
@@ -3131,7 +3132,7 @@ func show_event(index: int) -> void:
 			show_next_event(), UiText.effects(o.get("effects", {}), sim)])
 	var tint := UiTheme.GILT
 	if ev_id in ["famine", "plague", "strike", "market_crash", "war_weariness", "barbarians"]:
-		tint = Color("8a6a52")
+		tint = Color("a68a70")
 	elif ev_id in ["bumper", "sage", "merchants", "victory_parade"]:
 		tint = Color("c9b26a")
 	_next_art = EventArt.scene_for(ev_id)
