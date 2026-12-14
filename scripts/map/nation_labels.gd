@@ -1,12 +1,14 @@
 class_name NationLabels
 extends Node2D
-## Nation names written across their land, the way an engraver letters an old
-## map: spaced capitals that follow the long axis of the country and bend with it.
-## Size comes from the land's extent, so empires shout and city states whisper.
+## Nation names written across their land as one word: Hangul syllables at their
+## natural spacing, level or tipped a little toward the land's long axis (never
+## more than 15 degrees, never bent, never stacked top to bottom: letter by letter
+## Hangul reads as scattered syllables, not a name). Size comes from the land's
+## extent, so empires shout and city states whisper.
 
 const MIN_SCREEN_PX := 15.0      ## smaller than this on screen: hidden (too small to read)
 const IMPORTANT_PX := 15.0       ## our own nation, neighbours and enemies never shrink below this
-const OWN_PX := 21.0             ## the player's own name: big enough to find at a glance, even for a small realm
+const OWN_PX := 23.0             ## the player's own name: big enough to find at a glance, even for a small realm
 const FADE_FROM_PX := 100.0      ## bigger than this on screen: fades out (you are zoomed in)
 const FADE_TO_PX := 170.0
 const BASE_PX := 96             ## glyphs are rasterised once at this size and scaled
@@ -108,10 +110,11 @@ func _glyph_points(l: Dictionary, size := -1.0) -> Array:
 ## Half the length of the drawn name. Hangul syllables are wide, square blocks
 ## (the bold Myeongjo advances 0.95 em, its ink about 0.8 em): a sliver of air
 ## between them reads as one word, more than a third of a letter reads as
-## scattered syllables. So the step stays between 1.0 and 1.12 em, whatever the
+## scattered syllables. So the step stays at 0.98 em, whatever the
 ## size of the land: a big realm gets bigger letters, not wider gaps.
-const STEP_MIN := 1.0
-const STEP_MAX := 1.12
+const STEP_MIN := 0.98
+const STEP_MAX := 0.98
+const MAX_TILT := 0.26           ## 15 degrees
 
 
 func _spread(l: Dictionary, size: float) -> float:
@@ -182,14 +185,10 @@ func _layout(n: NationRegistry.Nation) -> Dictionary:
 		syy += d.y * d.y * it[1]
 		sxy += d.x * d.y * it[1]
 	var angle := 0.5 * atan2(2.0 * sxy, sxx - syy)
-	# Tall, narrow lands are lettered top to bottom with upright glyphs, as Korean
-	# is written in vertical script; everything else follows its long axis.
-	var vertical := absf(angle) > 1.05 and sxx < syy * 0.6
-	var raw_angle := clampf(angle, -1.1, 1.1)
-	if vertical:
-		angle = angle if angle > 0.0 else angle + PI
-	else:
-		angle = clampf(angle, -0.75, 0.75)      # keep names readable
+	# a name tips toward the land's long axis, but only a little: it is read, not traced
+	var vertical := false
+	angle = clampf(angle, -MAX_TILT, MAX_TILT)
+	var raw_angle := angle
 	var axis := Vector2(cos(angle), sin(angle))
 	var normal := Vector2(-axis.y, axis.x)
 	# extent along the axis and across it, plus a parabola for the bend
@@ -232,14 +231,12 @@ func _layout(n: NationRegistry.Nation) -> Dictionary:
 		var den := su4 * k - su2 * su2
 		if absf(den) > 0.0001:
 			curve = (su2v * k - su2 * sv) / den
-		curve = clampf(curve, -0.35 / half_len, 0.35 / half_len)
-	if vertical:
-		curve = 0.0
+		curve = 0.0                       # Hangul on a curve breaks into syllables
 	var mid := Vector2((umax + umin) * 0.5, 0.0)
 	var text := n.name
 	var chars := text.length()
 	# engraved, not shouted: the name runs along most of the long axis, letters close
-	var size := minf(half_len * 2.0 * 0.62 / maxf(chars * STEP_MAX, 1.0), thick * 0.40) * 0.85
+	var size := minf(half_len * 2.0 * 0.62 / maxf(chars * STEP_MAX, 1.0), thick * 0.55) * 0.85
 	size = clampf(size, 5.0, 150.0)
 	var l := {"text": text, "origin": mean + axis * mid.x, "angle": angle, "vertical": vertical, "half_len": half_len, "important": _important.has(n.id),
 		"curve": curve, "size": size, "spread": minf(half_len * 0.75, size * maxf(chars - 1, 0) * 1.0)}

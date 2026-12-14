@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://x2vrm1dmi7mu"
-path="res://.godot/imported/Pretendard-Regular.otf-375f78108183715aa325a9c9dc71177f.fontdata"
+uid="uid://b5lacg1wo6187"
+path="res://.godot/imported/hahmlet-latin-700-normal.woff-c77c7cb71510a59568ce9c5e815e09db.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/Pretendard-Regular.otf"
-dest_files=["res://.godot/imported/Pretendard-Regular.otf-375f78108183715aa325a9c9dc71177f.fontdata"]
+source_file="res://assets/fonts/hahmlet/hahmlet-latin-700-normal.woff"
+dest_files=["res://.godot/imported/hahmlet-latin-700-normal.woff-c77c7cb71510a59568ce9c5e815e09db.fontdata"]
 
 [params]
 

@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://diw26x0y4booc"
-path="res://.godot/imported/NanumMyeongjo-Bold.ttf-41e992c78a729dc8e31292b213f8db13.fontdata"
+uid="uid://du4tq5vutm1ih"
+path="res://.godot/imported/cinzel-latin-ext-600-normal.woff-7db1927755bc7ced360b0395dbf9381d.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/NanumMyeongjo-Bold.ttf"
-dest_files=["res://.godot/imported/NanumMyeongjo-Bold.ttf-41e992c78a729dc8e31292b213f8db13.fontdata"]
+source_file="res://assets/fonts/cinzel/cinzel-latin-ext-600-normal.woff"
+dest_files=["res://.godot/imported/cinzel-latin-ext-600-normal.woff-7db1927755bc7ced360b0395dbf9381d.fontdata"]
 
 [params]
 

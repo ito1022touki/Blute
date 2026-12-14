@@ -347,13 +347,9 @@ func show_menu(has_quicksave: bool, save_line := "") -> void:
 	seal.custom_minimum_size = Vector2(0, 104)
 	seal.pivot_offset = Vector2(250, 52)
 	v.add_child(seal)
-	var title := Label.new()
-	title.text = "Blüte"
-	if UiTheme.display != null:
-		title.add_theme_font_override("font", UiTheme.display)
-	title.add_theme_font_size_override("font_size", 72)
-	title.add_theme_color_override("font_color", UiFrames.INK)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var title := Wordmark.new()
+	title.text_size = 72
+	title.ink = UiFrames.INK
 	v.add_child(title)
 	var sub := Label.new()
 	sub.text = "블뤼테. 역사가 갈라지는 자리에서 나라를 이끕니다."
@@ -3581,7 +3577,7 @@ func dialog(title: String, body: String, options: Array, seed := -1.0, tint := U
 	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if UiTheme.display != null:
 		h.add_theme_font_override("font", UiTheme.display)
-	h.add_theme_font_size_override("font_size", 27)
+	h.add_theme_font_size_override("font_size", 30)
 	h.add_theme_color_override("font_color", ink)
 	hr.add_child(h)
 	var bm := TextureRect.new()
@@ -3829,7 +3825,7 @@ func _show_game_menu() -> void:
 func show_credits() -> void:
 	var t := "[b]Blüte (블뤼테)[/b]\n설계, 코드, 그림, 소리: Blüte 제작진. 소리와 음악은 모두 숫자로 합성해 만들었습니다 (녹음이나 남의 소리 없음).\n\n"
 	t += "[b]지도와 자료[/b]\n지도: Natural Earth (퍼블릭 도메인).\n고대 정착지: Pleiades (pleiades.stoa.org), CC BY 3.0. 이름과 위치 일부를 이 게임에 맞게 고르고 고쳤습니다.\n\n"
-	t += "[b]글꼴[/b] (SIL Open Font License 1.1)\n나눔명조: Copyright (c) 2010, NHN Corporation\n프리텐다드: Copyright (c) 2021, Kil Hyung-jin\n\n"
+	t += "[b]글꼴[/b] (SIL Open Font License 1.1)\n함렛: Copyright 2020 The Hahmlet Project Authors\nCinzel: Copyright 2020 The Cinzel Project Authors\n프리텐다드 (기호): Copyright (c) 2021, Kil Hyung-jin\n\n"
 	t += "[b]엔진[/b]\nGodot Engine (godotengine.org), MIT 사용 허가.\n\n" + Engine.get_license_text().replace("[", "[lb]") + "\n\n"
 	var parts := []
 	for c in Engine.get_copyright_info():

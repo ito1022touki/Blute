@@ -7,7 +7,7 @@ func _init() -> void:
 		if a.begins_with("--out="): out = a.substr(6)
 	var t := "Blüte (블뤼테) - 사용 허가 / Licences\n\n"
 	t += "== 지도와 자료 / Map and data ==\nNatural Earth (public domain), naturalearthdata.com\nPleiades (pleiades.stoa.org), CC BY 3.0: ancient settlement names and places, selected and edited.\n\n"
-	for f in ["OFL.txt", "OFL-Pretendard.txt"]:
+	for f in ["OFL-Hahmlet.txt", "OFL-Cinzel.txt", "OFL-Pretendard.txt"]:
 		t += "== 글꼴 / Font: %s ==\n" % f + FileAccess.get_file_as_string("res://assets/fonts/" + f) + "\n\n"
 	t += "== Godot Engine ==\n" + Engine.get_license_text() + "\n\n"
 	t += "== Godot Engine third-party components ==\n"

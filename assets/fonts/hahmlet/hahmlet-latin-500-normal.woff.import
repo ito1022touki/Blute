@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bfphwwt0376cb"
-path="res://.godot/imported/Pretendard-SemiBold.otf-b18e006bb23af1cf92c966e372cc15da.fontdata"
+uid="uid://cquqawxrvd6fj"
+path="res://.godot/imported/hahmlet-latin-500-normal.woff-7d5726531ef3e0c0acbb83b91ea514a6.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/Pretendard-SemiBold.otf"
-dest_files=["res://.godot/imported/Pretendard-SemiBold.otf-b18e006bb23af1cf92c966e372cc15da.fontdata"]
+source_file="res://assets/fonts/hahmlet/hahmlet-latin-500-normal.woff"
+dest_files=["res://.godot/imported/hahmlet-latin-500-normal.woff-7d5726531ef3e0c0acbb83b91ea514a6.fontdata"]
 
 [params]
 

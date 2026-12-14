@@ -6,7 +6,8 @@ const STAT_NAMES := {
 	"tax": "세금", "production": "생산", "manpower": "인력", "research": "연구", "combat": "전투력",
 	"defense": "방어", "growth": "인구 증가", "food": "식량", "stability": "안정", "upkeep": "군 유지비",
 	"war_exhaustion": "전쟁 피로", "revive": "부흥 가능성", "discipline": "군기", "cap": "인구 한도",
-	"siege": "공성 저항", "move": "이동",
+	"siege": "공성 저항", "move": "이동", "trade": "교역", "pop_growth": "인구 증가", "urban": "도시 성장",
+	"support:ruling": "집권 세력 지지", "support:theocracy": "사제 세력 지지",
 }
 
 

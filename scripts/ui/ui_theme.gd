@@ -74,12 +74,14 @@ static func icon_rect(kind: String, px := 20, col := Color(0, 0, 0, 0)) -> Textu
 	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return r
 
-## Two families. Pretendard (a plain, even sans) carries everything you read
-## and every number; Nanum Myeongjo Bold carries the voice of the world:
-## nation names on the map, titles, drawer headings.
-const FONT_REGULAR := "res://assets/fonts/Pretendard-Regular.otf"
-const FONT_BOLD := "res://assets/fonts/Pretendard-SemiBold.otf"
-const FONT_DISPLAY := "res://assets/fonts/NanumMyeongjo-Bold.ttf"
+## One Hangul family, Hahmlet (a sharp, wedge-serifed old-style face, OFL), in three
+## weights: medium for reading, bold for labels and buttons, extra bold for titles,
+## headings and the names on the map. Cinzel (Roman inscriptional capitals, OFL)
+## sets the game's own name. Each weight is a Latin file with the Hangul file and a
+## sans (Pretendard) behind it, only for the arrows and stars Hahmlet lacks.
+const HAHMLET := "res://assets/fonts/hahmlet/hahmlet-%s-%d-normal.woff"
+const SYMBOLS := "res://assets/fonts/Pretendard-SemiBold-symbols.otf"
+const CINZEL := "res://assets/fonts/cinzel/cinzel-%s-600-normal.woff"
 const OXBLOOD := Color("6e1f1a")      ## the end-turn seal
 
 ## Type scale (px), roughly a major third: caption, body, lead, heading, display, title.
@@ -87,23 +89,26 @@ const OXBLOOD := Color("6e1f1a")      ## the end-turn seal
 const SIZE_SMALL := 13
 const SIZE_BODY := 15
 const SIZE_LEAD := 18
-const SIZE_HEADING := 22
-const SIZE_DISPLAY := 30
+const SIZE_HEADING := 24
+const SIZE_DISPLAY := 32
 const SIZE_TITLE := 64
 
 static var regular: Font
 static var bold: Font
-static var display: Font          ## Nanum Myeongjo Bold: titles, nation names, headings
-static var numeric: Font          ## Pretendard SemiBold with tabular figures: dials, counters
+static var display: Font          ## Hahmlet extra bold: titles, nation names, headings
+static var numeric: Font          ## Hahmlet bold with tabular figures: dials, counters
+static var logo: Font             ## Cinzel: the game's name
 
 
 static func build() -> Theme:
 	# tabular figures everywhere, so numbers in a column line up and do not jitter as they change
-	regular = _figures(load(FONT_REGULAR), 0.0)
-	bold = _figures(load(FONT_BOLD), 0.0)
+	regular = _figures(_hahmlet(500), 0.0)
+	bold = _figures(_hahmlet(700), 0.0)
 	numeric = bold
-	# the serif gets a hair of extra tracking: Myeongjo bold sits tight at large sizes
-	display = _figures(load(FONT_DISPLAY), 0.6)
+	display = _figures(_hahmlet(800), 0.0)
+	var cz: FontFile = load(CINZEL % "latin")
+	cz.fallbacks = [load(CINZEL % "latin-ext")]
+	logo = cz
 	var t := Theme.new()
 	t.default_font = regular
 	t.default_font_size = SIZE_BODY
@@ -429,3 +434,9 @@ static func _figures(base: Font, spacing: float) -> Font:
 	if spacing != 0.0:
 		v.spacing_glyph = int(round(spacing))
 	return v
+
+
+static func _hahmlet(weight: int) -> Font:
+	var latin: FontFile = load(HAHMLET % ["latin", weight])
+	latin.fallbacks = [load(HAHMLET % ["latin-ext", weight]), load(HAHMLET % ["korean", weight]), load(SYMBOLS)]
+	return latin
