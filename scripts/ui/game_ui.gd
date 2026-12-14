@@ -2454,22 +2454,34 @@ func _tab_goals(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 	for p in Legacy.PARTS:
 		top = maxf(top, float(bd[p[0]]))
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 3)
+	grid.add_theme_constant_override("v_separation", 5)
 	v.add_child(grid)
 	for p in Legacy.PARTS:
 		grid.add_child(UiTheme.icon_rect(String(p[2]), 20))
 		var val := float(bd[p[0]])
-		var bar := _bar(val / top * 100.0, "%s %d" % [p[1], int(round(val))], UiTheme.cat(String(p[2])).darkened(0.5))
+		var pl := UiTheme.label(String(p[1]), "Caption")
+		pl.add_theme_color_override("font_color", UiTheme.IVORY_DIM)
+		pl.custom_minimum_size = Vector2(64, 0)
+		grid.add_child(pl)
+		var bar := _bar(val / top * 100.0, "", UiTheme.cat(String(p[2])).darkened(0.25))
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bar.custom_minimum_size = Vector2(220, 18)
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar.custom_minimum_size = Vector2(180, 10)
 		grid.add_child(bar)
+		var pv := UiTheme.label(str(int(round(val))), "Caption")
+		pv.add_theme_font_override("font", UiTheme.bold)
+		pv.add_theme_color_override("font_color", UiTheme.IVORY if val > 0.5 else UiTheme.IVORY_DIM)
+		pv.custom_minimum_size = Vector2(34, 0)
+		pv.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		grid.add_child(pv)
 		var tip := {"land": "지역 수(늘어날수록 덜 오름)와 처음보다 넓힌 땅", "people": "백성 수(늘어날수록 덜 오름)",
 			"cities": "큰 도시 하나에 10", "works": "지은 건물 하나에 1, 불가사의는 60에서 90", "order": "안정의 4분의 1",
 			"glory": "전투 승리 3, 전쟁 승리 20", "learning": "아는 기술 하나에 3", "ambition": "이룬 야망의 보상"}
 		bar.tooltip_text = tip[p[0]]
-		grid.add_child(Control.new())
+		pl.tooltip_text = tip[p[0]]
+		pl.mouse_filter = Control.MOUSE_FILTER_PASS
 	v.add_child(HSeparator.new())
 	v.add_child(UiTheme.label("야망", "Lead"))
 	var e: Dictionary = lg.data.get(n.id, {})
