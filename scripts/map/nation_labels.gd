@@ -415,7 +415,7 @@ func _place(l: Dictionary, zoom: float) -> void:
 		l["angle"] = 0.0
 		l["curve"] = 0.0
 		l["scale"] = 1.0
-		l["origin"] = cap_pos + Vector2(0.0, -58.0) / z
+		l["origin"] = cap_pos + Vector2(0.0, -72.0) / z
 
 
 ## Size on the map: important names are never drawn smaller than IMPORTANT_PX on screen.
