@@ -244,7 +244,8 @@ static func _scene(scene: String, rng: RandomNumberGenerator) -> String:
 			if scene != "army_tired":
 				s += _g(0.9, _banner(120, GROUND - 40, 70) + _banner(380, GROUND - 40, 70))
 			if scene == "triumph":
-				s += _g(0.85, "<path d=\"M230 70 a30 30 0 0 1 60 0 l-6 0 a24 24 0 0 0 -48 0 z\" stroke=\"none\"/>")
+				# a triumphal arch behind the ranks: piers, one round opening, an attic on top
+				s = _g(0.55, "<path d=\"M200 %.1f v-112 h120 v112 h-38 v-52 a22 22 0 0 0 -44 0 v52 z\" stroke=\"none\"/><rect x=\"194\" y=\"%.1f\" width=\"132\" height=\"8\" stroke=\"none\"/><rect x=\"206\" y=\"%.1f\" width=\"108\" height=\"22\" stroke=\"none\"/><path d=\"M236 %.1f l24 -16 l24 16 z\" stroke=\"none\"/>" % [GROUND - 14, GROUND - 130, GROUND - 152, GROUND - 152]) + s
 		"riders":
 			s += _land(rng)
 			var r := ""

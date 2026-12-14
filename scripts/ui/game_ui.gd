@@ -2217,7 +2217,7 @@ func show_epilogue(reason: String) -> void:
 		opts.append(["세계를 지켜보기", func(): pass])
 	opts.append(["처음 화면으로", func(): menu_requested.emit()])
 	_next_art = "triumph"
-	dialog(title, "\n".join(lines), opts, 0.77, UiTheme.cat("laurel"))
+	dialog(title, "\n".join(lines), opts, 0.77, UiTheme.GILT)
 
 
 func _tab_overview(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> void:
