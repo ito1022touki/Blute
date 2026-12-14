@@ -44,8 +44,10 @@ static func tex(scene: String, seed: int) -> Texture2D:
 	var svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\" viewBox=\"0 0 %d %d\">%s</svg>" % [W * 2, H * 2, W, H, body]
 	var img := Image.new()
 	var t: Texture2D = null
-	if img.load_svg_from_string(svg, 1.0) == OK:
-		t = ImageTexture.create_from_image(img)
+	# drawn at the size it is shown and then worked over like the portraits,
+	# so the ink scene reads as a painted sketch rather than clip art
+	if img.load_svg_from_string(svg, 0.5) == OK:
+		t = ImageTexture.create_from_image(UiFrames._paint(img, seed))
 	_cache[key] = t
 	return t
 
