@@ -220,13 +220,31 @@ func _offer_player(w: Dictionary, from: int, terms: String) -> void:
 	sim.peace_offered.emit(offer)
 
 
+## How long the player has been left in peace. A realm untouched for many
+## turns starts to look soft to its neighbours, so a quiet reign does not run
+## on forever with nothing to defend.
+var _pp_turn := -1
+var _player_peace := 0
+
+
+func _player_peace_turns() -> int:
+	if sim.turn != _pp_turn:
+		_pp_turn = sim.turn
+		_player_peace = 0 if sim.player <= 0 or sim.diplomacy.is_at_war(sim.player) else _player_peace + 1
+	return _player_peace
+
+
 func _war(n: NationRegistry.Nation) -> void:
+	var calm := _player_peace_turns()
 	if sim.diplomacy.is_at_war(n.id) or n.stability < 35.0 or n.gold < 0.0 or n.war_exhaustion > 30.0:
 		return
 	var amb := _amb(n)
 	if amb.has("golden_age") and not amb.has("rival"):
 		return   # an age of peace is the goal: no wars of choice
 	var chance := 0.12 if sim.era == "ancient" else 0.03
+	var near_player := sim.player > 0 and sim.player in sim.neighbor_nations(n.id)
+	if near_player and calm > 10 and sim.civ != null and sim.civ.on():
+		chance *= 1.0 + minf(float(calm - 10) / 10.0, 1.5)
 	for k in ["rival", "expand", "warlord", "homeland"]:
 		if amb.has(k):
 			chance *= 1.4
@@ -265,10 +283,16 @@ func _war(n: NationRegistry.Nation) -> void:
 			score *= 1.3
 		if busy == 1 and not wanted:
 			score *= 0.6
-		if ratio > (1.15 if wanted else 1.5) and score > best_score:
+		var need := 1.15 if wanted else 1.5
+		if o == sim.player and calm > 10 and sim.civ != null and sim.civ.on():
+			# a long peace makes the player's land the tempting one
+			need = maxf(1.1, need - float(calm - 10) * 0.02)
+			score *= 1.3
+		if ratio > need and score > best_score:
 			best_score = score
 			best = o
-	if best != 0 and (n.claims.has(best) or best == rival or lost.has(best) or sim.diplomacy.relation(n.id, best) < -25.0 or sim.rng.randf() < 0.2):
+	var tempt := 0.2 if best != sim.player or calm <= 10 else 0.45
+	if best != 0 and (n.claims.has(best) or best == rival or lost.has(best) or sim.diplomacy.relation(n.id, best) < -25.0 or sim.rng.randf() < tempt):
 		sim.diplomacy.declare_war(n.id, best, war_goal(n, best))
 
 
