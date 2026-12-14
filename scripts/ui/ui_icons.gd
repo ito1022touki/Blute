@@ -209,6 +209,34 @@ const SVG := {
 <path d="M4 40 l8 -20 l8 20 q-8 8 -16 0 z M44 40 l8 -20 l8 20 q-8 8 -16 0 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>""",
 	"stance_defensive": """<path d="M10 12 q22 -8 44 0 q0 30 -22 46 q-22 -16 -22 -46 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
 <path d="M32 12 v40" stroke="{d}" stroke-width="2.5" opacity=".6"/>""",
+	# --- warfare ---------------------------------------------------------------
+	"sling": """<path d="M12 54 q8 -30 30 -40" fill="none" stroke="{d}" stroke-width="4" stroke-linecap="round"/>
+<path d="M42 14 q10 -4 12 6 q-4 8 -12 6" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="50" cy="44" r="6" fill="{c}" stroke="{d}" stroke-width="3"/><circle cx="36" cy="54" r="4" fill="{c}" stroke="{d}" stroke-width="2.5"/>""",
+	"levy": """<path d="M20 60 v-40" stroke="{d}" stroke-width="6" stroke-linecap="round"/><path d="M20 60 v-40" stroke="{c}" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M8 8 v12 q12 8 24 0 v-12 M20 8 v12" fill="none" stroke="{d}" stroke-width="4" stroke-linecap="round"/>
+<path d="M36 56 l10 -24 l10 24 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>""",
+	"horse_archer": """<path d="M10 58 l4 -16 q-4 -12 8 -18 l6 -9 l4 6 q12 4 15 16 l-5 4 l-7 -5 l-2 7 l5 15 h-6 l-5 -12 h-7 l-4 12 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M44 4 q18 16 0 34" fill="none" stroke="{d}" stroke-width="4" stroke-linecap="round"/><path d="M44 4 v34" stroke="{d}" stroke-width="1.5"/>""",
+	"elephant": """<path d="M8 50 v-18 q0 -18 22 -18 q18 0 22 12 q6 4 4 16 q-2 10 -4 14 h-6 l-2 -10 q-4 2 -8 0 v10 h-8 v-10 h-8 v10 h-8 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M52 26 q8 10 2 22" fill="none" stroke="{d}" stroke-width="5" stroke-linecap="round"/>
+<path d="M46 34 l10 -2" stroke="#f3ead2" stroke-width="3" stroke-linecap="round"/><circle cx="42" cy="24" r="2" fill="{d}"/>""",
+	"ship": """<path d="M6 40 h52 l-8 12 h-36 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M30 40 v-32" stroke="{d}" stroke-width="3"/><path d="M32 10 l18 24 h-18 z" fill="{h}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M12 52 l-4 8 M22 52 l-3 8 M32 52 l-2 8 M42 52 l-1 8" stroke="{d}" stroke-width="2.5" stroke-linecap="round"/>""",
+	"fort": """<path d="M6 58 v-24 l8 -4 v-8 h8 v6 h8 v-10 h8 v10 h8 v-6 h8 v8 l8 4 v24 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M26 58 v-12 q6 -6 12 0 v12" fill="{d}"/>""",
+	"supply": """<path d="M8 40 h40 v12 h-40 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="16" cy="54" r="6" fill="{h}" stroke="{d}" stroke-width="3"/><circle cx="40" cy="54" r="6" fill="{h}" stroke="{d}" stroke-width="3"/>
+<path d="M12 40 q0 -14 10 -16 q10 2 10 16 M28 40 q0 -18 12 -20 q10 4 8 20" fill="{h}" stroke="{d}" stroke-width="3"/><path d="M48 46 l12 -4" stroke="{d}" stroke-width="3" stroke-linecap="round"/>""",
+	"assault": """<path d="M14 60 l14 -54 M34 60 l14 -54" stroke="{d}" stroke-width="5" stroke-linecap="round"/>
+<path d="M18 46 h20 M22 32 h20 M26 18 h20" stroke="{c}" stroke-width="5" stroke-linecap="round"/>""",
+	"general": """<path d="M10 40 q0 -30 22 -30 q22 0 22 30 v8 h-14 v-12 h-16 v12 h-14 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M32 10 q-4 -8 6 -8 q10 0 14 10" fill="none" stroke="#b02a22" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="54" r="5" fill="{h}" stroke="{d}" stroke-width="2.5"/>""",
+	"hold": """<path d="M10 12 q22 -8 44 0 q0 30 -22 46 q-22 -16 -22 -46 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M18 28 h28" stroke="{d}" stroke-width="5" stroke-linecap="round"/>""",
+	"auto": """<circle cx="32" cy="32" r="22" fill="{c}" stroke="{d}" stroke-width="3"/><path d="M32 16 v16 l12 8" fill="none" stroke="{d}" stroke-width="5" stroke-linecap="round"/>""",
+
 }
 
 static var _cache := {}

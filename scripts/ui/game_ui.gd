@@ -1043,7 +1043,8 @@ func _fit_province() -> void:
 
 
 const UNIT_ICON := {"spearman": "spear", "archer": "bow", "chariot": "chariot", "swordsman": "army",
-	"cavalry": "horse", "siege": "siege"}
+	"cavalry": "horse", "siege": "siege", "levy": "levy", "slinger": "sling", "light_cav": "horse",
+	"horse_archer": "horse_archer", "elephant": "elephant", "trireme": "ship"}
 
 
 ## "+4.4" for a gain, "-1.2" for a loss; _chip colours them green and red.
