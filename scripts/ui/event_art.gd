@@ -21,6 +21,10 @@ const SCENE := {
 	"heir_quarrel": "court", "assassins": "night", "games": "arena", "caravan": "caravan", "flood": "flood",
 	"pirates": "ship", "slave_revolt": "crowd", "earthquake": "ruins", "envoys": "procession",
 	"royal_wedding": "procession", "aqueduct_plan": "aqueduct",
+	"silver_mine": "market", "bandits": "camp", "temple_treasure": "temple", "horse_traders": "riders",
+	"poet": "crowd", "deserters": "army_tired", "spy_caught": "night", "locusts": "drought",
+	"roads": "army", "colonists": "ship", "grove_rite": "temple", "late_monsoon": "drought",
+	"burn_books": "scholar", "veterans": "crowd", "eclipse": "comet", "harbor_fire": "ship",
 }
 
 static var _cache := {}
