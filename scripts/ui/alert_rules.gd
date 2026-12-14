@@ -198,6 +198,8 @@ static func notice_icon(line: Dictionary) -> String:
 		"opportunity": return "war"
 		"wonder", "wonder_start", "wonder_lost": return "laurel"
 		"union": return "alliance"
+		"ambition_due": return "laurel"
+		"ambition": return "laurel"
 		"threat": return "walls"
 	match String(line.get("kind", "")):
 		"diplomacy": return "alliance"
@@ -212,7 +214,7 @@ static func notice_sev(line: Dictionary) -> int:
 	var t := String(line.get("tag", ""))
 	if t in ["coup", "revolution", "civil_war", "collapse", "war_declared", "capture", "threat"]:
 		return 2
-	if t in ["battle", "election", "retake", "opportunity", "wonder", "wonder_start", "wonder_lost", "union"] or String(line.get("kind", "")) in ["war", "politics"]:
+	if t in ["battle", "election", "retake", "opportunity", "wonder", "wonder_start", "wonder_lost", "union", "ambition_due"] or String(line.get("kind", "")) in ["war", "politics"]:
 		return 1
 	return 0
 

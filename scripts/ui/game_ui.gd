@@ -2008,7 +2008,9 @@ func _tab_goals(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 	v.add_child(HSeparator.new())
 	v.add_child(UiTheme.label("야망", "Lead"))
 	var e: Dictionary = lg.data.get(n.id, {})
-	for a in e.get("active", []):
+	if not n.is_alive():
+		v.add_child(UiTheme.label("나라를 잃고 망명 중입니다. 옛 땅을 되찾으면 새 야망이 정해집니다.", "Caption", true))
+	for a in (e.get("active", []) if n.is_alive() else []):
 		var info: Dictionary = Legacy.AMBITIONS[a["id"]]
 		var row := _hbox(10)
 		v.add_child(row)

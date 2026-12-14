@@ -176,6 +176,9 @@ func process_turn() -> void:
 					sim.notify("야망 \"%s\"의 때가 지났습니다." % AMBITIONS[a["id"]]["name"], "world", [n.id], -1, "")
 			else:
 				keep.append(a)
+				if n.id == sim.player and int(a["until"]) - sim.turn == 3:
+					sim.notify("야망 \"%s\": 3턴 남았습니다 (%s / %s)" % [AMBITIONS[a["id"]]["name"], p[0], p[1]],
+						"world", [n.id], -1, "ambition_due")
 		e["active"] = keep
 		_fill(n)
 	if not ended and sim.year >= END_YEAR:
@@ -218,6 +221,8 @@ func _fill(n: NationRegistry.Nation) -> void:
 		if a.is_empty():
 			break
 		have[a["id"]] = true
+		# spread the deadlines, so three ambitions never run out on the same turn
+		a["until"] = int(a["until"]) + [-6, 0, 6][e["active"].size() % 3]
 		e["active"].append(a)
 
 
