@@ -595,6 +595,7 @@ func _next_set(n: NationRegistry.Nation) -> void:
 # ------------------------------------------------------------------ events
 
 var _last_player_event := 0
+const REPEAT_GAP := 15      ## turns before the player can meet the same random event again
 
 
 func _events(n: NationRegistry.Nation) -> void:
@@ -607,6 +608,9 @@ func _events(n: NationRegistry.Nation) -> void:
 		if not (sim.era in ev.get("era", [])):
 			continue
 		if not sim.check_conditions(n, ev.get("conditions", {})):
+			continue
+		# the player does not meet the same story twice in a short span
+		if n.id == sim.player and sim.turn - int(sim.events_seen.get(ev["id"], -99)) < REPEAT_GAP:
 			continue
 		candidates.append(ev)
 	sim.military._shuffle(candidates)
@@ -623,6 +627,7 @@ func fire_event(n: NationRegistry.Nation, ev: Dictionary, vars: Dictionary = {})
 		if vars.is_empty() and not n.ruler.is_empty():
 			vars = {"ruler": sim.rulers.display_name(n), "title": sim.rulers.title_of(n), "old": ""}
 		_last_player_event = sim.turn
+		sim.events_seen[String(ev["id"])] = sim.turn
 		sim.pending_events.append({"id": ev["id"], "nation": n.id, "turn": sim.turn, "vars": vars})
 		sim.event_fired.emit(n.id, ev)
 		return

@@ -154,7 +154,9 @@ func _succeed(n: NationRegistry.Nation, why: String) -> void:
 	elif hereditary:
 		n.stability = maxf(n.stability - 2.0, 0.0)
 	sim.notify(line, "info", [n.id], n.capital)
-	if n.id == sim.player and why == "death":
+	# a consul who dies in office every few turns is news, not a scene each time
+	var recent := sim.turn - int(sim.events_seen.get("new_ruler", -99)) < 5
+	if n.id == sim.player and why == "death" and (hereditary or not recent):
 		# the player's own throne changing hands is a scene, not a log line
 		var ev := sim.politics.event_by_id("new_ruler")
 		if not ev.is_empty():

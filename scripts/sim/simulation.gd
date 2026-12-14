@@ -65,6 +65,7 @@ var truces := {}                       ## "a:b" -> turn the truce ends
 var relations := {}                    ## "a:b" -> -100..100
 var alliances := {}                    ## "a:b" -> true
 var pending_events: Array = []         ## events waiting for the player's choice
+var events_seen: Dictionary = {}       ## event id -> turn the player last saw it (no quick repeats)
 var pending_peace: Array = []          ## AI peace offers waiting for the player
 var log_lines: Array = []              ## recent notifications {turn, text, kind}
 var stats_history: Array = []          ## spectator statistics
@@ -136,6 +137,7 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 	relations.clear()
 	alliances.clear()
 	pending_events.clear()
+	events_seen.clear()
 	pending_peace.clear()
 	log_lines.clear()
 	stats_history.clear()
@@ -613,7 +615,7 @@ func to_dict() -> Dictionary:
 		"build_by": Array(build_by), "core": Array(core), "siege": Array(siege),
 		"units": units, "next_unit_id": next_unit_id, "recruit_queue": recruit_queue,
 		"wars": wars, "next_war_id": next_war_id, "truces": truces, "relations": relations,
-		"alliances": alliances, "log": log_lines, "pending_events": pending_events,
+		"alliances": alliances, "log": log_lines, "pending_events": pending_events, "events_seen": events_seen,
 		"generals": generals, "next_general_id": next_general_id, "battles": battles,
 		"next_battle_id": next_battle_id, "tributes": tributes, "legacy": legacy.to_dict(),
 	}
@@ -702,6 +704,10 @@ func load_from(path: String) -> Error:
 	for l in log_lines:
 		l["turn"] = int(l["turn"])
 	pending_events = d.get("pending_events", [])
+	events_seen = {}
+	var es: Dictionary = d.get("events_seen", {})
+	for k in es:
+		events_seen[String(k)] = int(es[k])
 	for pe in pending_events:
 		pe["nation"] = int(pe["nation"])
 		pe["turn"] = int(pe["turn"])
