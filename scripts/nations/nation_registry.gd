@@ -52,6 +52,8 @@ class Nation:
 	var focus_target := 0          ## fronts: nation to push against
 	var last := {}                 ## last turn's income figures for the UI
 	var history: Array = []        ## short log of big events
+	var ruler := {}                ## {name, ordinal, age, traits, since, seed} (see Rulers)
+	var regnal := {}               ## ruler name -> times used, for "3세"
 
 	func is_alive() -> bool:
 		return province_count > 0
@@ -60,7 +62,7 @@ class Nation:
 		"support", "capital", "stability", "discontent", "war_exhaustion", "gold", "production", "manpower",
 		"divisions", "techs", "research_tech", "research_progress", "route_set", "route_node", "route_progress",
 		"route_done", "derail_count", "derail_cooldown", "big_event_cooldown", "response_cooldown", "modifiers",
-		"claims", "junta", "exiled", "parent", "founded_turn", "stance", "focus_target", "last", "history"]
+		"claims", "junta", "exiled", "parent", "founded_turn", "stance", "focus_target", "last", "history", "ruler", "regnal"]
 
 	func to_dict() -> Dictionary:
 		var d := {"color": color.to_html(false)}

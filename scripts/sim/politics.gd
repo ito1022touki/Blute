@@ -272,6 +272,7 @@ func general_coup(n: NationRegistry.Nation, g: Dictionary) -> void:
 	n.big_event_cooldown = int(sim.era_rule("big_event_cooldown"))
 	n.history.append({"turn": sim.turn, "year": sim.years_label(), "text": "쿠데타: 장군 %s 왕위에 오름" % Simulation.jo(String(g["name"]), "이")})
 	sim.generals.erase(g)
+	sim.rulers.on_government_change(n, g)
 
 
 # ------------------------------------------------------------------ government change
@@ -287,6 +288,8 @@ func change_government(n: NationRegistry.Nation, to: String, reason: String) -> 
 	shift_support(n, to, 10.0)
 	_derail(n, reason)
 	n.history.append({"turn": sim.turn, "year": sim.years_label(), "text": "%s: %s" % [_reason_name(reason), sim.rules.ideology_name(to)]})
+	if sim.rulers != null:
+		sim.rulers.on_government_change(n)
 	sim.invalidate_stats(n)
 
 
@@ -591,6 +594,9 @@ func _next_set(n: NationRegistry.Nation) -> void:
 
 # ------------------------------------------------------------------ events
 
+var _last_player_event := 0
+
+
 func _events(n: NationRegistry.Nation) -> void:
 	if n.id == sim.player:
 		for pe in sim.pending_events:
@@ -604,15 +610,20 @@ func _events(n: NationRegistry.Nation) -> void:
 			continue
 		candidates.append(ev)
 	sim.military._shuffle(candidates)
+	# A drama floor for the player: after three quiet turns, events come twice as often.
+	var boost := 2.0 if n.id == sim.player and sim.turn - _last_player_event >= 3 else 1.0
 	for ev in candidates:
-		if sim.rng.randf() < 1.0 / maxf(float(ev.get("mtth", 30)), 1.0):
+		if sim.rng.randf() < boost / maxf(float(ev.get("mtth", 30)), 1.0):
 			fire_event(n, ev)
 			return
 
 
-func fire_event(n: NationRegistry.Nation, ev: Dictionary) -> void:
+func fire_event(n: NationRegistry.Nation, ev: Dictionary, vars: Dictionary = {}) -> void:
 	if n.id == sim.player:
-		sim.pending_events.append({"id": ev["id"], "nation": n.id, "turn": sim.turn})
+		if vars.is_empty() and not n.ruler.is_empty():
+			vars = {"ruler": sim.rulers.display_name(n), "title": sim.rulers.title_of(n), "old": ""}
+		_last_player_event = sim.turn
+		sim.pending_events.append({"id": ev["id"], "nation": n.id, "turn": sim.turn, "vars": vars})
 		sim.event_fired.emit(n.id, ev)
 		return
 	var opts: Array = ev.get("options", [])

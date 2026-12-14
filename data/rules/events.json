@@ -825,6 +825,547 @@
    "conditions": {
     "min_discontent": 60
    }
+  },
+  {
+   "id": "new_ruler",
+   "title": "새 {title} {ruler}",
+   "desc": "{old의} 시대가 끝났습니다. {ruler이} 처음 그 자리에 오르자, 신하들이 새 주인의 뜻을 기다립니다.",
+   "mtth": 0,
+   "era": [
+    "ancient"
+   ],
+   "conditions": {
+    "never": true
+   },
+   "options": [
+    {
+     "text": "옛 신하들을 그대로 둔다",
+     "effects": {
+      "stability": 4
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "젊은 인재로 조정을 바꾼다",
+     "effects": {
+      "research": 40,
+      "stability": -3,
+      "support": {
+       "ruling": -3
+      }
+     },
+     "ai": 0.5
+    },
+    {
+     "text": "즉위 잔치를 크게 연다",
+     "effects": {
+      "gold": -20,
+      "stability": 3,
+      "support": {
+       "ruling": 6
+      }
+     },
+     "ai": 0.6
+    }
+   ]
+  },
+  {
+   "id": "ruler_ill",
+   "title": "{ruler}의 병",
+   "desc": "{ruler이} 열에 들떠 자리에서 일어나지 못합니다. 궁정은 숨을 죽였고, 벌써 뒤를 잇겠다는 이들이 사람을 모읍니다.",
+   "mtth": 30,
+   "era": [
+    "ancient"
+   ],
+   "conditions": {
+    "min_ruler_age": 56
+   },
+   "options": [
+    {
+     "text": "이름난 의사를 부른다",
+     "effects": {
+      "gold": -15,
+      "stability": 2
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "후계자를 미리 정해 둔다",
+     "effects": {
+      "stability": 5,
+      "support": {
+       "ruling": -2
+      }
+     },
+     "ai": 0.7
+    },
+    {
+     "text": "아무 일 없다고 알린다",
+     "effects": {
+      "stability": -4,
+      "discontent": 4
+     },
+     "ai": 0.3
+    }
+   ]
+  },
+  {
+   "id": "heir_quarrel",
+   "title": "두 왕자",
+   "desc": "맏아들은 성품이 거칠고, 둘째는 영리하지만 어머니의 집안이 약합니다. 대신들이 둘로 갈라섰습니다.",
+   "mtth": 40,
+   "era": [
+    "ancient"
+   ],
+   "conditions": {
+    "ideology": [
+     "monarchy"
+    ],
+    "min_ruler_age": 48
+   },
+   "options": [
+    {
+     "text": "맏아들을 세운다 (전통)",
+     "effects": {
+      "stability": 3,
+      "modifier": {
+       "id": "ev_heir",
+       "name": "정해진 후계",
+       "turns": 6,
+       "stats": {
+        "stability": 2
+       }
+      }
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "둘째를 세운다 (능력)",
+     "effects": {
+      "stability": -6,
+      "modifier": {
+       "id": "ev_heir",
+       "name": "영리한 후계",
+       "turns": 8,
+       "stats": {
+        "research": 0.08,
+        "tax": 0.05
+       }
+      }
+     },
+     "ai": 0.5
+    }
+   ]
+  },
+  {
+   "id": "assassins",
+   "title": "칼을 품은 자들",
+   "desc": "{ruler이} 밤길에 자객의 습격을 받았습니다. 호위병이 막아 냈지만, 뒤에 누가 있는지는 아무도 모릅니다.",
+   "mtth": 35,
+   "era": [
+    "ancient"
+   ],
+   "conditions": {
+    "min_discontent": 40
+   },
+   "options": [
+    {
+     "text": "뒤를 캐서 모두 벌한다",
+     "effects": {
+      "discontent": -8,
+      "stability": -3,
+      "gold": -10
+     },
+     "ai": 0.8
+    },
+    {
+     "text": "너그럽게 덮어 준다",
+     "effects": {
+      "stability": 2,
+      "discontent": 3,
+      "ruler_trait": "beloved"
+     },
+     "ai": 0.5
+    }
+   ]
+  },
+  {
+   "id": "games",
+   "title": "큰 경기 대회",
+   "desc": "도시마다 경기 대회를 열자는 목소리가 높습니다. 달리기와 씨름, 전차 경주에 온 나라가 들썩일 것입니다.",
+   "mtth": 45,
+   "era": [
+    "ancient"
+   ],
+   "conditions": {
+    "culture": [
+     "mediterranean"
+    ]
+   },
+   "options": [
+    {
+     "text": "나라 돈으로 크게 연다",
+     "effects": {
+      "gold": -25,
+      "stability": 6,
+      "modifier": {
+       "id": "ev_games",
+       "name": "경기 대회의 열기",
+       "turns": 3,
+       "stats": {
+        "stability": 3
+       }
+      }
+     },
+     "ai": 0.7
+    },
+    {
+     "text": "부자들에게 맡긴다",
+     "effects": {
+      "stability": 2,
+      "support": {
+       "republic": 3
+      }
+     },
+     "ai": 0.6
+    }
+   ]
+  },
+  {
+   "id": "caravan",
+   "title": "먼 길의 대상",
+   "desc": "비단과 향료를 실은 낙타 행렬이 국경에 닿았습니다. 길을 지켜 주면 해마다 다시 오겠다고 합니다.",
+   "mtth": 45,
+   "era": [
+    "ancient"
+   ],
+   "conditions": {
+    "culture": [
+     "east_asia",
+     "middle_east",
+     "south_asia",
+     "steppe"
+    ]
+   },
+   "options": [
+    {
+     "text": "길을 지키고 세금을 받는다",
+     "effects": {
+      "gold": -10,
+      "modifier": {
+       "id": "ev_caravan",
+       "name": "대상의 길",
+       "turns": 6,
+       "stats": {
+        "tax": 0.12
+       }
+      }
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "짐을 통째로 거둔다",
+     "effects": {
+      "gold": 35,
+      "relations_neighbors": -8
+     },
+     "ai": 0.4
+    }
+   ]
+  },
+  {
+   "id": "flood",
+   "title": "강이 넘쳤다",
+   "desc": "큰비에 강이 넘쳐 들판을 덮었습니다. 물이 빠지면 흙은 기름지겠지만, 올해 곡식은 잃었습니다.",
+   "mtth": 55,
+   "era": [
+    "ancient"
+   ],
+   "options": [
+    {
+     "text": "둑을 새로 쌓는다",
+     "effects": {
+      "gold": -20,
+      "modifier": {
+       "id": "ev_dike",
+       "name": "새 둑",
+       "turns": 0,
+       "stats": {
+        "growth": 0.02
+       }
+      }
+     },
+     "ai": 0.8
+    },
+    {
+     "text": "물이 빠지기를 기다린다",
+     "effects": {
+      "pop_growth": -0.02,
+      "stability": -3
+     },
+     "ai": 0.6
+    }
+   ]
+  },
+  {
+   "id": "pirates",
+   "title": "바다의 도적",
+   "desc": "해적선이 해안 마을을 털고 상선을 붙잡아 몸값을 요구합니다.",
+   "mtth": 55,
+   "era": [
+    "ancient"
+   ],
+   "options": [
+    {
+     "text": "함대를 보내 소탕한다",
+     "effects": {
+      "gold": -15,
+      "war_exhaustion": 3,
+      "modifier": {
+       "id": "ev_pirates",
+       "name": "깨끗한 바다",
+       "turns": 5,
+       "stats": {
+        "tax": 0.06
+       }
+      }
+     },
+     "ai": 0.8
+    },
+    {
+     "text": "몸값을 치른다",
+     "effects": {
+      "gold": -10
+     },
+     "ai": 0.5
+    }
+   ]
+  },
+  {
+   "id": "slave_revolt",
+   "title": "노예들의 봉기",
+   "desc": "검투사 양성소에서 시작된 탈출이 들불처럼 번졌습니다. 농장과 광산의 노예들이 무기를 들고 언덕에 모였습니다.",
+   "mtth": 40,
+   "era": [
+    "ancient"
+   ],
+   "conditions": {
+    "max_stability": 45,
+    "min_provinces": 12
+   },
+   "options": [
+    {
+     "text": "군단을 보내 짓밟는다",
+     "effects": {
+      "war_exhaustion": 6,
+      "manpower": -3,
+      "stability": 2
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "땅을 주고 풀어 준다",
+     "effects": {
+      "stability": -4,
+      "pop_growth": 0.02,
+      "support": {
+       "ruling": -4
+      }
+     },
+     "ai": 0.3
+    }
+   ]
+  },
+  {
+   "id": "census",
+   "title": "호구 조사",
+   "desc": "관리들이 집집마다 사람과 소를 세어 세금 장부를 새로 만들자고 합니다. 백성들은 달가워하지 않습니다.",
+   "mtth": 50,
+   "era": [
+    "ancient"
+   ],
+   "options": [
+    {
+     "text": "조사한다",
+     "effects": {
+      "stability": -3,
+      "modifier": {
+       "id": "ev_census",
+       "name": "새 세금 장부",
+       "turns": 8,
+       "stats": {
+        "tax": 0.08
+       }
+      }
+     },
+     "ai": 0.9
+    },
+    {
+     "text": "미룬다",
+     "effects": {
+      "stability": 1
+     },
+     "ai": 0.4
+    }
+   ]
+  },
+  {
+   "id": "earthquake",
+   "title": "땅이 흔들렸다",
+   "desc": "큰 지진에 신전 기둥이 무너지고 성벽에 금이 갔습니다. 사람들은 신들이 노했다고 수군댑니다.",
+   "mtth": 80,
+   "era": [
+    "ancient"
+   ],
+   "options": [
+    {
+     "text": "다시 세운다",
+     "effects": {
+      "gold": -25,
+      "stability": 3
+     },
+     "ai": 0.8
+    },
+    {
+     "text": "제사부터 올린다",
+     "effects": {
+      "gold": -8,
+      "support": {
+       "theocracy": 5
+      },
+      "stability": -2
+     },
+     "ai": 0.6
+    }
+   ]
+  },
+  {
+   "id": "envoys",
+   "title": "먼 나라의 사절",
+   "desc": "이름도 낯선 먼 나라에서 사절이 진귀한 선물을 들고 왔습니다. 우리 이웃들이 이 소식에 귀를 세웁니다.",
+   "mtth": 55,
+   "era": [
+    "ancient"
+   ],
+   "options": [
+    {
+     "text": "성대하게 맞는다",
+     "effects": {
+      "gold": -10,
+      "relations_neighbors": 6,
+      "stability": 2
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "선물만 받고 돌려보낸다",
+     "effects": {
+      "gold": 15
+     },
+     "ai": 0.5
+    }
+   ]
+  },
+  {
+   "id": "royal_wedding",
+   "title": "왕실 혼인",
+   "desc": "이웃 나라가 왕녀와 우리 왕자의 혼인을 청해 왔습니다. 혼인은 동맹보다 질긴 끈입니다.",
+   "mtth": 45,
+   "era": [
+    "ancient"
+   ],
+   "conditions": {
+    "ideology": [
+     "monarchy"
+    ],
+    "at_war": false
+   },
+   "options": [
+    {
+     "text": "받아들인다",
+     "effects": {
+      "relations_neighbors": 10,
+      "stability": 2,
+      "gold": -10
+     },
+     "ai": 1.0
+    },
+    {
+     "text": "정중히 거절한다",
+     "effects": {
+      "relations_neighbors": -4
+     },
+     "ai": 0.3
+    }
+   ]
+  },
+  {
+   "id": "philosophers",
+   "title": "철학자들의 학당",
+   "desc": "광장에서 젊은이들이 신과 법과 별을 두고 밤새 논쟁합니다. 어떤 이는 이것이 나라를 어지럽힌다고 합니다.",
+   "mtth": 45,
+   "era": [
+    "ancient"
+   ],
+   "conditions": {
+    "has_tech": "philosophy"
+   },
+   "options": [
+    {
+     "text": "학당을 세워 준다",
+     "effects": {
+      "gold": -15,
+      "modifier": {
+       "id": "ev_academy",
+       "name": "학당",
+       "turns": 10,
+       "stats": {
+        "research": 0.12
+       }
+      }
+     },
+     "ai": 0.9
+    },
+    {
+     "text": "불온한 말을 금한다",
+     "effects": {
+      "stability": 3,
+      "support": {
+       "ruling": 3
+      },
+      "research": -20
+     },
+     "ai": 0.4
+    }
+   ]
+  },
+  {
+   "id": "aqueduct_plan",
+   "title": "물길 공사",
+   "desc": "건축가가 먼 산에서 도시까지 돌 물길을 놓자는 설계도를 올렸습니다. 성공하면 도시가 두 배로 커질 것입니다.",
+   "mtth": 50,
+   "era": [
+    "ancient"
+   ],
+   "conditions": {
+    "has_tech": "engineering"
+   },
+   "options": [
+    {
+     "text": "짓는다",
+     "effects": {
+      "gold": -30,
+      "build": "aqueduct",
+      "stability": 2
+     },
+     "ai": 0.8
+    },
+    {
+     "text": "돈이 아깝다",
+     "effects": {},
+     "ai": 0.5
+    }
+   ]
   }
  ]
 }

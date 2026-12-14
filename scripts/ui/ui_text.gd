@@ -104,6 +104,9 @@ static func effects(eff: Dictionary, sim: Simulation) -> String:
 				lines.append("%s 동맹 (관계 20 이상일 때)" % Simulation.jo(a.name if a else str(v), "와"))
 			"tech":
 				lines.append("기술: %s" % sim.rules.tech(v).get("name", v))
+			"ruler_trait":
+				var tr: Dictionary = Rulers.TRAITS.get(String(v), {})
+				lines.append("통치자에게 '%s' 특성" % String(tr.get("name", v)))
 			"build":
 				lines.append("수도에 %s" % sim.rules.building(v).get("name", v))
 			"rival_support":

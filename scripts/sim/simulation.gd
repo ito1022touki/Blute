@@ -31,6 +31,7 @@ var politics: Politics
 var ai: AI
 var cities: Cities
 var officers: Generals
+var rulers: Rulers
 var legacy: Legacy
 
 var scenario_id := ""
@@ -86,6 +87,7 @@ func _init() -> void:
 	ai = AI.new(self)
 	cities = Cities.new(self)
 	officers = Generals.new(self)
+	rulers = Rulers.new(self)
 	legacy = Legacy.new(self)
 
 
@@ -207,6 +209,7 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 		officers.init_all()
 	else:
 		military.spawn_starting_divisions()
+	rulers.init_all()
 	legacy.reset()
 	map_changed.emit()
 	units_changed.emit()
@@ -234,6 +237,7 @@ func end_turn() -> void:
 	diplomacy.watch_player()
 	if era == "ancient":
 		officers.process_turn()
+	rulers.process_turn()
 	_stat_cache.clear()
 	turn += 1
 	year += float(rules.eras[era]["years_per_turn"])
@@ -437,6 +441,8 @@ func apply_effects(n: NationRegistry.Nation, eff: Dictionary) -> void:
 			"tech":
 				if rules.tech_index.has(v):
 					n.techs[v] = true
+			"ruler_trait":
+				rulers.add_trait(n, String(v))
 			"build":
 				var idx: int = rules.building_index.get(v, -1)
 				if idx >= 0 and n.capital > 0:
@@ -509,6 +515,12 @@ func check_conditions(n: NationRegistry.Nation, cond: Dictionary) -> bool:
 					return false
 			"exiled":
 				if n.exiled != bool(v):
+					return false
+			"never":
+				if bool(v):
+					return false
+			"min_ruler_age":
+				if int(n.ruler.get("age", 0)) < int(v):
 					return false
 			"min_warscore":
 				if diplomacy.best_warscore(n.id) < float(v):

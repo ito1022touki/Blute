@@ -422,6 +422,8 @@ var _muted := {}                       ## alert or notice keys the player switch
 var _last_alert_keys := {}
 var _big_queue: Array = []             ## happenings that pause the game and open the scroll
 var _speed_btns := {}
+var _action_btns := {}     ## action bar buttons by label, for the guide
+var guide: Guide
 var _news_filter := ""
 
 
@@ -708,8 +710,11 @@ func show_hud() -> void:
 		b.tooltip_text = a[2]
 		_plate_button(b, 3.0)
 		var target: String = a[3]
+		var which: String = a[1]
+		_action_btns[a[1]] = b
 		b.pressed.connect(func():
 			if target == "build":
+				_prov_open = "모병" if which == "징병" else "짓기"
 				var me := sim.player_nation()
 				if me != null and me.capital > 0:
 					province_requested.emit(me.capital)
@@ -824,6 +829,8 @@ func _has_tab(title: String) -> bool:
 
 
 func open_drawer(title: String) -> void:
+	if title == "목표" and guide != null and is_instance_valid(guide):
+		guide.note_goals_opened()
 	if _tabs == null or not is_instance_valid(_tabs):
 		return
 	var idx := -1
@@ -941,9 +948,8 @@ func _refresh_top() -> void:
 		return
 	_banner.texture = UiFrames.banner(me.color.darkened(0.1), 96)
 	_top_arms.texture = UiIcons.arms(me.tag, me.color, 34)
-	var hat: String = RULER_HAT.get(me.gov, "none")
-	_portrait.texture = UiFrames.portrait(me.color.darkened(0.15), hat, absi(me.tag.hash()) + me.founded_turn, 104)
-	_portrait.tooltip_text = "%s의 %s" % [me.name, RULER_TITLE.get(me.gov, "통치자")]
+	_portrait.texture = _ruler_face(me, 104)
+	_portrait.tooltip_text = "%s의 %s %s" % [me.name, sim.rulers.title_of(me), sim.rulers.display_name(me)]
 	var inc := sim.economy.income(me, true)
 	var parts: Dictionary = inc["parts"]
 	var net := float(inc["net"])
@@ -1033,16 +1039,39 @@ func _refresh_ruler(me: NationRegistry.Nation) -> void:
 		_ruler_box.add_child(UiTheme.label("지켜보는 중", "Heading"))
 		_ruler_box.add_child(UiTheme.label("지도에서 나라를 누르면 그 나라의 사정이 나옵니다.", "Caption", true))
 		return
-	var hat: String = RULER_HAT.get(me.gov, "none")
-	_ruler_pic.texture = UiFrames.portrait(me.color.darkened(0.15), hat, absi(me.tag.hash()) + me.founded_turn, 160)
+	_ruler_pic.texture = _ruler_face(me, 160)
 	var plate := Label.new()
-	plate.text = "%s %s / %s" % [me.name, RULER_TITLE.get(me.gov, "통치자"), sim.rules.ideology_name(me.gov)]
+	if me.ruler.is_empty():
+		plate.text = "%s %s / %s" % [me.name, RULER_TITLE.get(me.gov, "통치자"), sim.rules.ideology_name(me.gov)]
+	else:
+		plate.text = "%s %s / %s" % [sim.rulers.title_of(me), sim.rulers.display_name(me), sim.rules.ideology_name(me.gov)]
 	plate.add_theme_stylebox_override("normal", UiFrames.ribbon())
 	plate.add_theme_font_override("font", UiTheme.display)
 	plate.add_theme_font_size_override("font_size", 16)
 	plate.add_theme_color_override("font_color", Color("fbeccb"))
 	plate.clip_text = true
 	_ruler_box.add_child(plate)
+	if not me.ruler.is_empty():
+		# age and the two traits, each with its effect in the tooltip
+		var tr := _hbox(12)
+		var ag := _hbox(4)
+		ag.add_child(UiTheme.icon_rect("population", 16))
+		ag.add_child(UiTheme.label("%d세" % int(me.ruler["age"]), "Caption"))
+		ag.tooltip_text = "나이 %d세. 한 턴은 10년입니다. 이번 턴을 넘기지 못할 확률 %d%%" % [int(me.ruler["age"]), int(sim.rulers.death_chance(me) * 100.0)]
+		ag.mouse_filter = Control.MOUSE_FILTER_STOP
+		tr.add_child(ag)
+		for t in me.ruler.get("traits", []):
+			var td: Dictionary = Rulers.TRAITS[t]
+			var th := _hbox(4)
+			th.add_child(UiTheme.icon_rect(String(td["icon"]), 16))
+			var good: bool = t in Rulers.GOOD_TRAITS
+			var tl := UiTheme.label(String(td["name"]), "Caption")
+			tl.add_theme_color_override("font_color", UiTheme.GOOD if good else (UiTheme.BAD if t in ["sickly", "timid"] else UiTheme.IVORY))
+			th.add_child(tl)
+			th.tooltip_text = "%s: %s" % [td["name"], UiText.stats(td["stats"], sim)]
+			th.mouse_filter = Control.MOUSE_FILTER_STOP
+			tr.add_child(th)
+		_ruler_box.add_child(tr)
 	var g := GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 14)
@@ -1056,7 +1085,7 @@ func _refresh_ruler(me: NationRegistry.Nation) -> void:
 		["discontent", "군 불만 %d%%" % int(me.discontent), UiTheme.BAD if me.discontent >= 50 else UiTheme.IVORY, "군 불만: 높으면 쿠데타 위험이 커집니다\n전쟁 피로 %d%%" % int(me.war_exhaustion)],
 		["army", "부대 %d" % sim.military.units_of(me.id).size(), UiTheme.IVORY, "지도에서 깃발을 눌러 고르고, 오른쪽 클릭으로 보냅니다"],
 	]
-	g.add_theme_constant_override("v_separation", 8)
+	g.add_theme_constant_override("v_separation", 3)
 	g.add_theme_constant_override("h_separation", 22)
 	for r in rows:
 		var h := _hbox(6)
@@ -1068,6 +1097,12 @@ func _refresh_ruler(me: NationRegistry.Nation) -> void:
 		l.add_theme_color_override("font_color", r[2])
 		h.add_child(l)
 		g.add_child(h)
+
+
+func _ruler_face(n: NationRegistry.Nation, px: int) -> Texture2D:
+	var r: Dictionary = n.ruler
+	return UiFrames.ruler_portrait({"robe": n.color.darkened(0.15), "culture": n.culture, "gov": n.gov,
+		"age": int(r.get("age", 40)), "seed": int(r.get("seed", absi(n.tag.hash())))}, px)
 
 
 ## The command console: what still needs the player before the turn ends,
@@ -1211,6 +1246,30 @@ func _cost_tint(b: Button, why: String) -> void:
 		b.tooltip_text = b.tooltip_text
 
 
+## Which fold of the province card is open: "짓기" or "모병". One at a time keeps the card short.
+var _prov_open := "짓기"
+
+
+## A header that opens and shuts its block; returns whether the block is open.
+func _fold(parent: Control, kind: String, title: String, count: int) -> bool:
+	var open := _prov_open == title
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.icon = UiIcons.tex(kind, 18, UiTheme.cat(kind).lerp(UiTheme.IVORY, 0.35))
+	b.text = "%s  %s" % [title, ("▾" if open else "▸  %d가지" % count)]
+	b.add_theme_color_override("font_color", UiTheme.cat(kind).lerp(UiTheme.IVORY, 0.35))
+	b.add_theme_color_override("font_hover_color", UiTheme.IVORY)
+	b.add_theme_font_size_override("font_size", 17)
+	b.tooltip_text = "눌러서 접거나 펼칩니다"
+	b.pressed.connect(func():
+		_prov_open = "" if open else title
+		_fill_province())
+	parent.add_child(b)
+	return open
+
+
 func _section(parent: Control, kind: String, title: String) -> void:
 	var h := _hbox(6)
 	h.add_child(UiTheme.icon_rect(kind, 18))
@@ -1338,8 +1397,10 @@ func _fill_province() -> void:
 					refresh())
 			tiles.add_child(t)
 		if tiles.get_child_count() > 0:
-			_section(_prov_box, "production", "짓기")
-			_prov_box.add_child(tiles)
+			if _fold(_prov_box, "production", "짓기", tiles.get_child_count()):
+				_prov_box.add_child(tiles)
+			else:
+				tiles.queue_free()
 		if sim.era_rule("war_mode") == "units":
 			var ug := HFlowContainer.new()
 			ug.add_theme_constant_override("h_separation", 6)
@@ -1362,8 +1423,10 @@ func _fill_province() -> void:
 						refresh())
 				ug.add_child(ub)
 			if ug.get_child_count() > 0:
-				_section(_prov_box, "army", "모병")
-				_prov_box.add_child(ug)
+				if _fold(_prov_box, "army", "모병", ug.get_child_count()):
+					_prov_box.add_child(ug)
+				else:
+					ug.queue_free()
 	elif owner == null and sim.era == "ancient":
 		var cc := sim.economy.settle_cost(pid)
 		var why3 := sim.economy.can_settle(me, pid)
@@ -2528,6 +2591,8 @@ func _tech_tile(n: NationRegistry.Nation, tid: String, own: bool, per_turn: floa
 	b.add_child(h)
 	b.pressed.connect(func():
 		n.research_tech = tid
+		if guide != null and is_instance_valid(guide):
+			guide.note_research()
 		refresh())
 	return b
 
@@ -2954,10 +3019,11 @@ func show_event(index: int) -> void:
 	var ev := sim.politics.event_by_id(pe["id"])
 	var opts := []
 	var ev_id: String = pe["id"]
+	var vars: Dictionary = pe.get("vars", {})
 	for i in ev.get("options", []).size():
 		var o: Dictionary = ev["options"][i]
 		var oi: int = i
-		opts.append([o["text"], func():
+		opts.append([_ev_fill(String(o["text"]), vars), func():
 			for j in sim.pending_events.size():
 				if sim.pending_events[j]["id"] == ev_id:
 					sim.politics.choose_event_option(j, oi)
@@ -2968,7 +3034,20 @@ func show_event(index: int) -> void:
 		tint = Color("8a6a52")
 	elif ev_id in ["bumper", "sage", "merchants", "victory_parade"]:
 		tint = Color("c9b26a")
-	dialog(ev.get("title", ""), ev.get("desc", ""), opts, float(hash(ev_id) % 97), tint)
+	dialog(_ev_fill(String(ev.get("title", "")), vars), _ev_fill(String(ev.get("desc", "")), vars), opts, float(hash(ev_id) % 97), tint)
+
+
+## Fills {ruler}, {ruler이}, {title}, {old의} in event text; particles follow the name.
+func _ev_fill(t: String, vars: Dictionary) -> String:
+	var ruler := String(vars.get("ruler", ""))
+	if ruler == "":
+		ruler = "통치자"
+	var old := String(vars.get("old", ""))
+	for p in [["이", "가"], ["가", "가"], ["은", "는"], ["는", "는"], ["을", "를"], ["를", "를"]]:
+		t = t.replace("{ruler%s}" % p[0], Simulation.jo(ruler, p[1]))
+	t = t.replace("{ruler}", ruler).replace("{title}", String(vars.get("title", "통치자")))
+	t = t.replace("{old의}", (old + "의") if old != "" else "앞선 통치자의")
+	return t
 
 
 func show_next_event() -> void:
@@ -3020,8 +3099,19 @@ func show_era_change() -> void:
 		[["계속", func(): pass]], 31.0, Color("7d8a96"))
 
 
+## The first-game guide: seven short steps over the real screen.
+func start_guide() -> void:
+	if _hud == null or not is_instance_valid(_hud) or sim.player_nation() == null:
+		return
+	if guide != null and is_instance_valid(guide):
+		guide.queue_free()
+	guide = Guide.new()
+	guide.setup(self, sim)
+	_hud.add_child(guide)
+
+
 func _show_game_menu() -> void:
-	dialog("메뉴", "스페이스: 턴 넘기기\n1~6: 지도 바꾸기\n왼쪽 클릭: 지역과 내 부대 고르기\n오른쪽 클릭: 고른 부대 보내기\nTab: 장부 접고 펴기\nM: 소리 끄고 켜기\nF5 저장, F9 불러오기", [["계속하기", func(): pass], ["빠른 저장 (F5)", func(): save_requested.emit()],
+	dialog("메뉴", "스페이스: 턴 넘기기\n1~6: 지도 바꾸기\n왼쪽 클릭: 지역과 내 부대 고르기\n오른쪽 클릭: 고른 부대 보내기\nTab: 장부 접고 펴기\nM: 소리 끄고 켜기\nF5 저장, F9 불러오기", [["계속하기", func(): pass], ["길잡이 다시 보기", func(): start_guide()], ["빠른 저장 (F5)", func(): save_requested.emit()],
 		["불러오기 (F9)", func(): load_requested.emit()], ["처음 화면으로", func(): menu_requested.emit()]], -1.0, UiTheme.GILT, _sound_panel())
 
 

@@ -238,6 +238,220 @@ static func portrait(robe: Color, headgear: String, seed_v: int, px_w: int) -> T
 	return _tex("portrait|%s|%s|%d|%d" % [r, headgear, seed_v, px_w], svg, float(px_w) / 120.0, 0.04)
 
 
+## A ruler's portrait, painted from who they are: culture sets the dress,
+## hair and headgear, the government the mark of office, age greys the hair
+## and lines the face, and the seed gives each person their own features.
+## look: {robe: Color, culture, gov, age, seed}
+static func ruler_portrait(look: Dictionary, px_w: int) -> Texture2D:
+	var robe: Color = look.get("robe", Color("6a4a3a"))
+	var culture := String(look.get("culture", "generic"))
+	var gov := String(look.get("gov", "monarchy"))
+	var age := int(look.get("age", 40))
+	var seed_v := int(look.get("seed", 1))
+	var key := "ruler|%s|%s|%s|%d|%d|%d" % [robe.to_html(false), culture, gov, age / 10, seed_v, px_w]
+	var k := "tex|" + key
+	if _cache.has(k):
+		return _cache[k]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var skins_by := {"mediterranean": ["#e2b48c", "#d29f76", "#c48a60"], "european_tribal": ["#efcfb0", "#e6bf9c", "#e0b48e"],
+		"middle_east": ["#c99266", "#b98258", "#d6a37a"], "steppe": ["#d6a67c", "#c89468", "#e0b48e"],
+		"east_asia": ["#e6c39a", "#dcb48a", "#d2a87e"], "south_asia": ["#a8744a", "#96643e", "#b8845a"],
+		"african": ["#7a4a2a", "#6a3e22", "#8a5a36"], "american": ["#a8744a", "#9a6a42", "#b07a50"]}
+	var skins: Array = skins_by.get(culture, ["#e0b48e", "#c99266", "#a8744a"])
+	var skin: String = skins[rng.randi() % skins.size()]
+	var skin_c := Color(skin)
+	var shade := "#" + skin_c.darkened(0.28).to_html(false)
+	var hairs := ["#1a1410", "#2a1c12", "#3b2a1c"]
+	if culture == "european_tribal":
+		hairs = ["#6b4a2a", "#8a5a2a", "#a87a3a", "#3b2a1c"]
+	var hair: String = hairs[rng.randi() % hairs.size()]
+	if age >= 64:
+		hair = "#d8d2c6"
+	elif age >= 50:
+		hair = "#" + Color(hair).lerp(Color("bdb6aa"), 0.55).to_html(false)
+	# features
+	var fw := 16.5 + rng.randf() * 4.0          # half face width
+	var jaw := rng.randf()                      # 0 narrow chin .. 1 square jaw
+	var nose := rng.randi() % 3                 # straight, aquiline, broad
+	var brow := 1.6 + rng.randf() * 1.6
+	var beard_style := rng.randi() % 4          # 0 none, 1 short, 2 full, 3 long
+	match culture:
+		"mediterranean":
+			beard_style = 0 if rng.randf() < 0.55 else 1
+			if gov == "theocracy":
+				beard_style = 2
+		"middle_east", "south_asia":
+			beard_style = 2 + rng.randi() % 2
+		"european_tribal":
+			beard_style = 4 if rng.randf() < 0.6 else 2    # 4 = drooping moustache
+		"east_asia":
+			beard_style = 5 if age >= 30 else 0            # 5 = thin moustache and goatee
+		"steppe":
+			beard_style = 4 if rng.randf() < 0.5 else 1
+		"african", "american":
+			beard_style = 0 if rng.randf() < 0.6 else 1
+	if age < 20:
+		beard_style = 0
+	var r := "#" + robe.to_html(false)
+	var rd := "#" + robe.darkened(0.5).to_html(false)
+	var rl := "#" + robe.lightened(0.18).to_html(false)
+	var cy := 56.0
+	var chin := 80.0 + jaw * 2.0
+	var face := "M%.1f %.1f Q%.1f %.1f %.1f %.1f Q%.1f %.1f 60 %.1f Q%.1f %.1f %.1f %.1f Q%.1f %.1f %.1f %.1f Q60 %.1f %.1f %.1f Z" % [
+		60 - fw, cy - 4, 60 - fw, cy + 14, 60 - fw * (0.55 + jaw * 0.25), chin - 6,
+		60 - fw * 0.35, chin, chin, 60 + fw * 0.35, chin, 60 + fw * (0.55 + jaw * 0.25), chin - 6,
+		60 + fw, cy + 14, 60 + fw, cy - 4, cy - 30, 60 - fw, cy - 4]
+	var body := ""
+	# shoulders and dress by culture
+	match culture:
+		"mediterranean":
+			body += "<path d=\"M10 140 Q14 100 44 92 Q60 100 76 92 Q106 100 110 140 Z\" fill=\"#e8e0cc\"/>"
+			body += "<path d=\"M10 140 Q16 104 46 94 Q52 118 40 140 Z\" fill=\"%s\"/>" % r
+			body += "<path d=\"M46 94 Q60 112 80 96\" fill=\"none\" stroke=\"#b8ad94\" stroke-width=\"2\"/><path d=\"M70 140 Q78 110 92 98\" fill=\"none\" stroke=\"#c8bea6\" stroke-width=\"2\"/>"
+		"european_tribal":
+			body += "<path d=\"M10 140 Q14 98 44 92 Q60 102 76 92 Q106 98 110 140 Z\" fill=\"%s\"/>" % r
+			body += "<path d=\"M22 112 l8 -6 l8 6 l8 -6 l8 6 l8 -6 l8 6 l8 -6 l8 6 l8 -6\" fill=\"none\" stroke=\"%s\" stroke-width=\"2\" opacity=\".7\"/>" % rl
+			body += "<path d=\"M46 92 Q60 102 74 92\" fill=\"none\" stroke=\"url(#b)\" stroke-width=\"4.5\" stroke-linecap=\"round\"/><circle cx=\"46\" cy=\"92\" r=\"3\" fill=\"url(#b)\"/><circle cx=\"74\" cy=\"92\" r=\"3\" fill=\"url(#b)\"/>"
+		"steppe":
+			body += "<path d=\"M10 140 Q14 98 44 92 Q60 102 76 92 Q106 98 110 140 Z\" fill=\"%s\"/>" % r
+			body += "<path d=\"M44 92 Q52 116 60 140 M76 92 Q70 116 66 140\" fill=\"none\" stroke=\"#8a6a4a\" stroke-width=\"7\"/>"
+		"east_asia":
+			body += "<path d=\"M8 140 Q12 98 44 92 L60 112 L76 92 Q108 98 112 140 Z\" fill=\"%s\"/>" % r
+			body += "<path d=\"M44 92 L60 120 L76 92\" fill=\"none\" stroke=\"#e8dcc0\" stroke-width=\"3\"/><path d=\"M60 120 V140\" stroke=\"%s\" stroke-width=\"2\"/>" % rd
+		"south_asia":
+			body += "<path d=\"M10 140 Q14 100 44 92 Q60 98 76 92 Q106 100 110 140 Z\" fill=\"%s\"/>" % r
+			body += "<path d=\"M40 96 Q60 120 80 96\" fill=\"none\" stroke=\"url(#b)\" stroke-width=\"3\"/><path d=\"M44 100 Q60 128 76 100\" fill=\"none\" stroke=\"#e9e2d2\" stroke-width=\"2\" stroke-dasharray=\"2 3\"/>"
+		"african":
+			body += "<path d=\"M10 140 Q14 100 44 92 Q60 98 76 92 Q106 100 110 140 Z\" fill=\"%s\"/>" % r
+			body += "<path d=\"M42 94 Q60 116 78 94\" fill=\"none\" stroke=\"url(#b)\" stroke-width=\"6\"/><path d=\"M42 94 Q60 116 78 94\" fill=\"none\" stroke=\"#3a6a8a\" stroke-width=\"2\" stroke-dasharray=\"3 3\"/>"
+		"american":
+			body += "<path d=\"M10 140 Q14 100 44 92 Q60 98 76 92 Q106 100 110 140 Z\" fill=\"%s\"/>" % r
+			body += "<path d=\"M38 96 Q60 124 82 96 L76 92 Q60 108 44 92 Z\" fill=\"#3f8a6a\" stroke=\"url(#b)\" stroke-width=\"1.5\"/>"
+		_:
+			body += "<path d=\"M10 140 Q14 100 44 92 Q60 102 76 92 Q106 100 110 140 Z\" fill=\"%s\"/>" % r
+			body += "<path d=\"M44 92 Q60 108 76 92\" fill=\"none\" stroke=\"url(#b)\" stroke-width=\"3\"/>"
+	# fold shadows for weight
+	body += "<path d=\"M22 140 Q26 116 36 104 M98 140 Q94 116 84 104\" fill=\"none\" stroke=\"%s\" stroke-width=\"3\" opacity=\".45\"/>" % rd
+	# neck
+	body += "<path d=\"M51 74 L51 94 Q60 99 69 94 L69 74 Z\" fill=\"%s\"/><path d=\"M51 82 Q60 90 69 82 L69 74 L51 74 Z\" fill=\"%s\" opacity=\".6\"/>" % [skin, shade]
+	# hair at the back (long styles)
+	var long_hair := culture in ["european_tribal", "steppe", "american"] or (culture == "middle_east" and rng.randf() < 0.6)
+	if long_hair:
+		body += "<path d=\"M%.1f 46 Q%.1f 84 %.1f 92 L%.1f 92 Q%.1f 84 %.1f 46 Z\" fill=\"%s\"/>" % [60 - fw - 3, 60 - fw - 6, 60 - fw + 2, 60 + fw - 2, 60 + fw + 6, 60 + fw + 3, hair]
+	# ears and face
+	body += "<ellipse cx=\"%.1f\" cy=\"58\" rx=\"3.2\" ry=\"6\" fill=\"%s\"/><ellipse cx=\"%.1f\" cy=\"58\" rx=\"3.2\" ry=\"6\" fill=\"%s\"/>" % [60 - fw, shade, 60 + fw, shade]
+	if culture in ["south_asia", "middle_east", "african"]:
+		body += "<circle cx=\"%.1f\" cy=\"66\" r=\"2\" fill=\"url(#b)\"/><circle cx=\"%.1f\" cy=\"66\" r=\"2\" fill=\"url(#b)\"/>" % [60 - fw, 60 + fw]
+	body += "<path d=\"%s\" fill=\"url(#sk)\"/>" % face
+	# cheek and jaw shading on the side away from the light
+	body += "<path d=\"M%.1f 50 Q%.1f 70 %.1f %.1f Q%.1f 70 %.1f 50 Z\" fill=\"%s\" opacity=\".35\"/>" % [60 + fw * 0.55, 60 + fw * 0.95, 60 + fw * 0.4, chin - 2, 60 + fw * 0.7, 60 + fw * 0.55, shade]
+	# eyes, brows, nose, mouth
+	var ey := 55.0
+	body += "<ellipse cx=\"52.5\" cy=\"%.1f\" rx=\"3.4\" ry=\"1.8\" fill=\"#efe6d6\"/><ellipse cx=\"67.5\" cy=\"%.1f\" rx=\"3.4\" ry=\"1.8\" fill=\"#efe6d6\"/>" % [ey, ey]
+	body += "<circle cx=\"53\" cy=\"%.1f\" r=\"1.6\" fill=\"#20140c\"/><circle cx=\"68\" cy=\"%.1f\" r=\"1.6\" fill=\"#20140c\"/>" % [ey, ey]
+	var bc := "#" + Color(hair).darkened(0.25).to_html(false) if age < 64 else "#a8a296"
+	body += "<path d=\"M47 %.1f Q52 %.1f 57 %.1f M63 %.1f Q68 %.1f 73 %.1f\" fill=\"none\" stroke=\"%s\" stroke-width=\"%.1f\" stroke-linecap=\"round\"/>" % [ey - 4, ey - 6.5, ey - 4.5, ey - 4.5, ey - 6.5, ey - 4, bc, brow]
+	match nose:
+		0: body += "<path d=\"M60 56 L58.5 67 Q60 68.5 62 67\" fill=\"none\" stroke=\"%s\" stroke-width=\"1.4\"/>" % shade
+		1: body += "<path d=\"M60 55 Q63.5 61 61.5 67 Q60 68.5 58 67\" fill=\"none\" stroke=\"%s\" stroke-width=\"1.5\"/>" % shade
+		_: body += "<path d=\"M59.5 56 L57 66 Q60 69.5 63 66\" fill=\"none\" stroke=\"%s\" stroke-width=\"1.6\"/>" % shade
+	body += "<path d=\"M55 73 Q60 75 65 73\" fill=\"none\" stroke=\"#6a3a28\" stroke-width=\"1.5\" stroke-linecap=\"round\"/>"
+	if age >= 45:
+		body += "<path d=\"M47 58.5 l-2 1.5 M73 58.5 l2 1.5 M52 42 q8 -2 16 0\" fill=\"none\" stroke=\"%s\" stroke-width=\".9\" opacity=\".8\"/>" % shade
+	if age >= 58:
+		body += "<path d=\"M54 70 q-3 4 -2 8 M66 70 q3 4 2 8 M51 46 q9 -2 18 0\" fill=\"none\" stroke=\"%s\" stroke-width=\".9\" opacity=\".8\"/>" % shade
+	# beard
+	match beard_style:
+		1: body += "<path d=\"M%.1f 64 Q%.1f %.1f 60 %.1f Q%.1f %.1f %.1f 64 Q66 72 60 72 Q54 72 %.1f 64 Z\" fill=\"%s\" opacity=\".55\"/>" % [60 - fw * 0.9, 60 - fw * 0.6, chin - 2, chin + 1, 60 + fw * 0.6, chin - 2, 60 + fw * 0.9, 60 - fw * 0.9, hair]
+		2: body += "<path d=\"M%.1f 60 Q%.1f %.1f 60 %.1f Q%.1f %.1f %.1f 60 Q68 76 60 75 Q52 76 %.1f 60 Z\" fill=\"%s\"/>" % [60 - fw, 60 - fw * 0.7, chin + 4, chin + 6, 60 + fw * 0.7, chin + 4, 60 + fw, 60 - fw, hair]
+		3: body += "<path d=\"M%.1f 60 Q%.1f %.1f 60 %.1f Q%.1f %.1f %.1f 60 Q68 76 60 75 Q52 76 %.1f 60 Z\" fill=\"%s\"/><path d=\"M52 86 q8 8 16 0 M54 92 q6 6 12 0\" fill=\"none\" stroke=\"%s\" stroke-width=\"1.2\" opacity=\".5\"/>" % [60 - fw, 60 - fw * 0.6, chin + 12, chin + 16, 60 + fw * 0.6, chin + 12, 60 + fw, 60 - fw, hair, shade]
+		4: body += "<path d=\"M52 71.5 Q60 68 68 71.5 Q70 78 68 84 L66 84 Q66 76 60 73.5 Q54 76 54 84 L52 84 Q50 78 52 71.5 Z\" fill=\"%s\"/>" % hair
+		5: body += "<path d=\"M53 71.5 Q60 69 67 71.5\" fill=\"none\" stroke=\"%s\" stroke-width=\"1.6\"/><path d=\"M60 %.1f l-1.5 9 l3 0 z\" fill=\"%s\"/>" % [hair, chin - 1, hair]
+	# hair on top
+	match culture:
+		"east_asia":
+			body += "<path d=\"M%.1f 50 Q%.1f 30 60 29 Q%.1f 30 %.1f 50 Q%.1f 38 60 37 Q%.1f 38 %.1f 50 Z\" fill=\"%s\"/>" % [60 - fw, 60 - fw, 60 + fw, 60 + fw, 60 + fw - 4, 60 - fw + 4, 60 - fw, hair]
+			body += "<ellipse cx=\"60\" cy=\"25\" rx=\"6\" ry=\"5\" fill=\"%s\"/>" % hair
+		"african":
+			body += "<path d=\"M%.1f 48 Q%.1f 28 60 28 Q%.1f 28 %.1f 48 Q%.1f 38 60 38 Q%.1f 38 %.1f 48 Z\" fill=\"%s\"/>" % [60 - fw, 60 - fw, 60 + fw, 60 + fw, 60 + fw - 6, 60 - fw + 6, 60 - fw, hair]
+			for i in 7:
+				body += "<circle cx=\"%.1f\" cy=\"%.1f\" r=\"3.2\" fill=\"%s\"/>" % [60 - fw + 2 + i * (fw * 2 - 4) / 6.0, 34 - sin(i / 6.0 * PI) * 5.0, hair]
+		_:
+			var bald := age >= 55 and rng.randf() < 0.4 and not long_hair
+			if bald:
+				body += "<path d=\"M%.1f 52 Q%.1f 40 %.1f 40 M%.1f 52 Q%.1f 40 %.1f 40\" fill=\"none\" stroke=\"%s\" stroke-width=\"4\"/>" % [60 - fw, 60 - fw, 60 - fw + 6, 60 + fw, 60 + fw, 60 + fw - 6, hair]
+			else:
+				body += "<path d=\"M%.1f 52 Q%.1f 28 60 28 Q%.1f 28 %.1f 52 Q%.1f 38 66 39 Q60 36 54 39 Q%.1f 38 %.1f 52 Z\" fill=\"%s\"/>" % [60 - fw - 1, 60 - fw, 60 + fw, 60 + fw + 1, 60 + fw - 3, 60 - fw + 3, 60 - fw - 1, hair]
+				if culture == "mediterranean":
+					# short curls over the brow
+					for i in 6:
+						body += "<circle cx=\"%.1f\" cy=\"%.1f\" r=\"2.6\" fill=\"%s\"/>" % [48 + i * 4.8, 37.5 + absf(i - 2.5) * 0.8, hair]
+	# headgear: office first, then culture
+	var hat := ""
+	var hk := gov + "|" + culture
+	match gov:
+		"monarchy":
+			match culture:
+				"mediterranean", "african":
+					hat = "<path d=\"M%.1f 43 q5 8 3 20 M%.1f 43 q8 6 9 18\" fill=\"none\" stroke=\"#d8ccb4\" stroke-width=\"2\"/><path d=\"M%.1f 41 Q60 35 %.1f 41\" fill=\"none\" stroke=\"#f4ecdc\" stroke-width=\"2.6\"/>" % [60 + fw - 1, 60 + fw - 1, 60 - fw, 60 + fw]
+				"middle_east":
+					hat = "<path d=\"M%.1f 42 Q%.1f 10 60 8 Q%.1f 10 %.1f 42 Z\" fill=\"%s\" stroke=\"url(#b)\" stroke-width=\"2\"/><path d=\"M%.1f 40 H%.1f\" stroke=\"url(#b)\" stroke-width=\"4\"/><circle cx=\"60\" cy=\"24\" r=\"3\" fill=\"url(#b)\"/><path d=\"M50 30 l4 4 l-4 4 M70 30 l-4 4 l4 4\" fill=\"none\" stroke=\"url(#b)\" stroke-width=\"1.4\"/>" % [60 - fw + 1, 60 - fw, 60 + fw, 60 + fw - 1, rd, 60 - fw, 60 + fw]
+				"east_asia":
+					hat = "<path d=\"M44 30 L76 30 L74 36 L46 36 Z\" fill=\"#1a1410\"/><path d=\"M40 20 H80 L78 25 H42 Z\" fill=\"#1a1410\" stroke=\"url(#b)\" stroke-width=\"1.2\"/><path d=\"M60 25 V30\" stroke=\"#1a1410\" stroke-width=\"6\"/>"
+					for i in 6:
+						hat += "<path d=\"M%d 25 v10\" stroke=\"#c8a03a\" stroke-width=\"1\"/><circle cx=\"%d\" cy=\"36\" r=\"1.4\" fill=\"#b0221c\"/>" % [43 + i * 2, 43 + i * 2]
+						hat += "<path d=\"M%d 25 v10\" stroke=\"#c8a03a\" stroke-width=\"1\"/><circle cx=\"%d\" cy=\"36\" r=\"1.4\" fill=\"#b0221c\"/>" % [67 + i * 2, 67 + i * 2]
+				"south_asia":
+					hat = "<path d=\"M%.1f 44 Q%.1f 22 60 20 Q%.1f 22 %.1f 44 Q60 36 %.1f 44 Z\" fill=\"#e8d8b0\" stroke=\"#a08850\" stroke-width=\"1.5\"/><path d=\"M%.1f 38 Q60 28 %.1f 38\" fill=\"none\" stroke=\"#c8b888\" stroke-width=\"1.5\"/><circle cx=\"60\" cy=\"30\" r=\"3.4\" fill=\"#b0221c\" stroke=\"url(#b)\" stroke-width=\"1.4\"/><path d=\"M60 27 q4 -10 10 -12\" fill=\"none\" stroke=\"#e9e2d2\" stroke-width=\"2\"/>" % [60 - fw - 2, 60 - fw, 60 + fw, 60 + fw + 2, 60 - fw - 2, 60 - fw, 60 + fw]
+				"steppe":
+					hat = "<path d=\"M%.1f 44 Q%.1f 26 60 10 Q%.1f 26 %.1f 44 Z\" fill=\"%s\"/><path d=\"M%.1f 44 H%.1f\" stroke=\"#8a6a4a\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M%.1f 44 H%.1f\" stroke=\"url(#b)\" stroke-width=\"2\"/>" % [60 - fw, 60 - fw + 4, 60 + fw - 4, 60 + fw, r, 60 - fw - 1, 60 + fw + 1, 60 - fw, 60 + fw]
+				_:
+					hat = "<path d=\"M%.1f 38 L%.1f 26 L52 33 L60 22 L68 33 L%.1f 26 L%.1f 38 Z\" fill=\"url(#b)\" stroke=\"#3a2810\" stroke-width=\"1.2\"/><circle cx=\"60\" cy=\"32\" r=\"2.4\" fill=\"#b0221c\"/>" % [60 - fw + 1, 60 - fw + 3, 60 + fw - 3, 60 + fw - 1]
+		"republic":
+			if culture == "mediterranean":
+				hat = ""
+			else:
+				hat = "<path d=\"M%.1f 41 Q60 35 %.1f 41\" fill=\"none\" stroke=\"url(#b)\" stroke-width=\"2\"/>" % [60 - fw, 60 + fw]
+		"theocracy":
+			match culture:
+				"american":
+					hat = "<path d=\"M%.1f 42 Q60 30 %.1f 42 L%.1f 34 Q60 22 %.1f 34 Z\" fill=\"#c8a03a\" stroke=\"#3a2810\"/>" % [60 - fw, 60 + fw, 60 + fw, 60 - fw]
+					for i in 7:
+						var a := -1.2 + i * 0.4
+						hat += "<path d=\"M60 32 L%.1f %.1f\" stroke=\"%s\" stroke-width=\"5\" stroke-linecap=\"round\"/>" % [60 + sin(a) * 34, 32 - cos(a) * 26, ["#3f9a6a", "#2f7a8a", "#3f9a6a", "#c8a03a", "#3f9a6a", "#2f7a8a", "#3f9a6a"][i]]
+				"african":
+					hat = "<path d=\"M%.1f 44 Q%.1f 26 60 24 Q%.1f 26 %.1f 44 Z\" fill=\"#c8a03a\" stroke=\"#3a2810\"/><path d=\"M58 24 q2 -8 4 0 q-2 4 -4 0\" fill=\"#b0221c\"/><path d=\"M%.1f 44 Q%.1f 60 %.1f 74 M%.1f 44 Q%.1f 60 %.1f 74\" fill=\"none\" stroke=\"#3a6a8a\" stroke-width=\"6\"/>" % [60 - fw, 60 - fw, 60 + fw, 60 + fw, 60 - fw, 60 - fw - 3, 60 - fw - 2, 60 + fw, 60 + fw + 3, 60 + fw + 2]
+				"east_asia":
+					hat = "<path d=\"M%.1f 40 Q60 18 %.1f 40 Z\" fill=\"#1a1410\"/><path d=\"M%.1f 40 H%.1f\" stroke=\"url(#b)\" stroke-width=\"2\"/>" % [60 - fw, 60 + fw, 60 - fw, 60 + fw]
+				_:
+					# a veil drawn over the head, as at a sacrifice
+					hat = "<path d=\"M%.1f 92 Q%.1f 60 %.1f 44 Q%.1f 22 60 22 Q%.1f 22 %.1f 44 Q%.1f 60 %.1f 92 L%.1f 88 Q%.1f 62 %.1f 46 Q%.1f 32 60 32 Q%.1f 32 %.1f 46 Q%.1f 62 %.1f 88 Z\" fill=\"%s\"/>" % [60 - fw - 8, 60 - fw - 7, 60 - fw - 3, 60 - fw - 2, 60 + fw + 2, 60 + fw + 3, 60 + fw + 7, 60 + fw + 8, 60 + fw + 2, 60 + fw + 1, 60 + fw, 60 + fw - 2, 60 - fw + 2, 60 - fw, 60 - fw - 1, 60 - fw - 2, rl]
+		"tribal":
+			match culture:
+				"steppe":
+					hat = "<path d=\"M%.1f 44 Q%.1f 26 62 6 Q%.1f 26 %.1f 44 Z\" fill=\"#7a5a3a\"/><path d=\"M%.1f 44 H%.1f\" stroke=\"#c8b08a\" stroke-width=\"5\" stroke-linecap=\"round\"/>" % [60 - fw, 60 - fw + 2, 60 + fw - 2, 60 + fw, 60 - fw - 1, 60 + fw + 1]
+				"european_tribal":
+					hat = "<path d=\"M%.1f 42 Q60 36 %.1f 42\" fill=\"none\" stroke=\"url(#b)\" stroke-width=\"3\"/>" % [60 - fw, 60 + fw]
+				"american":
+					hat = "<path d=\"M%.1f 40 Q60 32 %.1f 40\" fill=\"none\" stroke=\"#3f9a6a\" stroke-width=\"4\"/><path d=\"M70 38 q8 -16 4 -28 q-6 12 -8 26\" fill=\"#3f9a6a\"/>"
+				"east_asia":
+					hat = ""
+				_:
+					hat = "<path d=\"M%.1f 41 Q60 35 %.1f 41\" fill=\"none\" stroke=\"#8a6a3a\" stroke-width=\"3\"/><path d=\"M%.1f 38 q10 -14 6 -30 q-8 14 -10 28\" fill=\"#c8b08a\"/>" % [60 - fw, 60 + fw, 60 + fw - 6]
+	var _unused := hk
+	var svg := """<svg xmlns="http://www.w3.org/2000/svg" width="120" height="140" viewBox="13 8 94 110"><defs>%s
+<radialGradient id="bg" cx="38%%" cy="30%%" r="85%%"><stop offset="0" stop-color="#6a5a42"/><stop offset=".6" stop-color="#3a3024"/><stop offset="1" stop-color="#16120c"/></radialGradient>
+<radialGradient id="sk" cx="40%%" cy="38%%" r="70%%"><stop offset="0" stop-color="%s"/><stop offset=".7" stop-color="%s"/><stop offset="1" stop-color="%s"/></radialGradient></defs>
+<rect width="120" height="140" fill="url(#bg)"/>
+%s%s
+<rect x="13" y="8" width="94" height="110" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="8"/>
+</svg>""" % [_grad(), "#" + skin_c.lightened(0.12).to_html(false), skin, shade, body, hat]
+	var t := ImageTexture.create_from_image(_img(key, svg, float(px_w) / 120.0, 0.05))
+	_cache[k] = t
+	return t
+
+
 ## Speed-control glyphs: pause, play, next.
 static func glyph(kind: String, px: int, col: Color) -> Texture2D:
 	var c := "#" + col.to_html(false)

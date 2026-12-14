@@ -124,7 +124,9 @@ func _draw() -> void:
 			if sp.distance_to(d) < gap:
 				near = true
 				break
-		if near and not great:
+		# at the overview a great city also gives way, so a cluster like the Aegean shows its biggest few
+		var crowd_ok := great and (mine or z >= SHOW_MAIN)
+		if near and not crowd_ok:
 			continue
 		var icon_r := Rect2(sp + Vector2(-isz * 0.42, -isz * 0.62), Vector2(isz * 0.84, isz * 0.66))
 		var icon_clash := false
@@ -132,7 +134,7 @@ func _draw() -> void:
 			if r.intersects(icon_r):
 				icon_clash = true
 				break
-		if icon_clash and not great:
+		if icon_clash and not crowd_ok:
 			continue
 		# an ordinary town gives way to the letters of a nation's name
 		if not great and not (c["main"] and _is_capital(c)):

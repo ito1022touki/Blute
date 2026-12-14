@@ -655,11 +655,12 @@ func _pay_tributes() -> void:
 ## border thin, or a strong neighbour that hates us. One such word every few turns.
 var _watch_cd := {}
 var _watch_last := -10
+var _watch_seen := {}
 
 
 func watch_player() -> void:
 	var me := sim.player_nation()
-	if me == null or not me.is_alive() or sim.turn - _watch_last < 3:
+	if me == null or not me.is_alive() or sim.turn - _watch_last < 5:
 		return
 	var mine := sim.ai.strength_with_allies(me.id)
 	var troubled := {}
@@ -682,7 +683,11 @@ func watch_player() -> void:
 		elif free and is_at_war(o.id) and ratio > 1.1 and relation(me.id, o.id) < 20.0:
 			var foes := at_war_with_list(o.id)
 			var foe := sim.nation(int(foes[0])) if not foes.is_empty() else null
-			pick = {"w": 2.0, "tag": "opportunity", "text": "%s %s 싸우느라 우리 쪽 국경이 비었습니다. 지금 선전포고하면 두 곳에서 싸우게 됩니다 (우리 힘 %.1f배)" % [Simulation.jo(o.name, "는"), Simulation.jo(foe.name if foe != null else "다른 나라", "와"), ratio]}
+			# One heads-up per war: the same pair is not news the second time.
+			var wkey := "%d-%d" % [o.id, foe.id if foe != null else -1]
+			if _watch_seen.has(wkey):
+				continue
+			pick = {"key": wkey, "w": 2.0, "tag": "opportunity", "text": "%s %s 싸우느라 우리 쪽 국경이 비었습니다. 지금 선전포고하면 두 곳에서 싸우게 됩니다 (우리 힘 %.1f배)" % [Simulation.jo(o.name, "는"), Simulation.jo(foe.name if foe != null else "다른 나라", "와"), ratio]}
 		elif not at_war_with(me.id, o.id) and ratio < 0.67 and relation(me.id, o.id) < -20.0:
 			pick = {"w": 1.5, "tag": "threat", "text": "%s 군대가 우리보다 %.1f배 강하고, 우리를 적대합니다. 동맹을 찾거나 국경에 성벽을 쌓을 때입니다" % [o.name + "의", 1.0 / maxf(ratio, 0.01)]}
 		if not pick.is_empty() and float(pick["w"]) > float(best.get("w", 0.0)):
@@ -693,6 +698,8 @@ func watch_player() -> void:
 	var o := sim.nation(int(best["nid"]))
 	_watch_cd[o.id] = sim.turn + 8
 	_watch_last = sim.turn
+	if best.has("key"):
+		_watch_seen[best["key"]] = true
 	sim.notify(best["text"], "diplomacy", [me.id, o.id], o.capital, best["tag"])
 
 

@@ -128,6 +128,11 @@ func _on_nation_chosen(nid: int) -> void:
 		sim.notify("세계를 지켜봅니다. 자동 진행을 누르면 턴이 저절로 넘어갑니다.", "world")
 	ui.show_hud()
 	_set_mode(MapView.Mode.POLITICAL)
+	if n != null and not OS.get_cmdline_user_args().has("--no-guide") and (Guide.should_offer() or OS.get_cmdline_user_args().has("--guide")):
+		ui.start_guide()
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--guide-step="):
+				ui.guide._begin(int(a.get_slice("=", 1)))
 
 
 func _to_menu() -> void:
