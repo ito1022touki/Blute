@@ -432,7 +432,8 @@ func _chip(at: Vector2, u: Dictionary, n: NationRegistry.Nation, zoom: float) ->
 	var r := 8.5 / zoom
 	var sel := selected_ids.has(int(u["id"]))
 	draw_circle(at + Vector2(0.8, 1.2) / zoom, r, Color(0, 0, 0, 0.45))
-	draw_circle(at, r, UiTheme.GILT if sel else Color(0.07, 0.05, 0.03))
+	var foe := not sel and fog_nation > 0 and sim.diplomacy.at_war_with(fog_nation, int(u["n"]))
+	draw_circle(at, r * (1.1 if foe else 1.0), UiTheme.GILT if sel else (UiTheme.BAD if foe else Color(0.07, 0.05, 0.03)))
 	draw_circle(at, r * 0.84, n.color)
 	var tex := UnitArt.tex(String(sim.military.unit_def(u)["id"]))
 	if tex != null:
@@ -454,7 +455,9 @@ func _token(at: Vector2, u: Dictionary, n: NationRegistry.Nation, zoom: float) -
 	# the round stand in the nation colour
 	var foot := at + Vector2(0, 4.0 / zoom)
 	_ellipse(foot + Vector2(1.0, 1.5) / zoom, base_r * 1.08, base_r * 0.5, Color(0, 0, 0, 0.45))
-	_ellipse(foot, base_r * 1.05, base_r * 0.48, UiTheme.GILT if sel else Color(0.07, 0.05, 0.03))
+	var foe := not sel and fog_nation > 0 and sim.diplomacy.at_war_with(fog_nation, int(u["n"]))
+	var rim := UiTheme.GILT if sel else (UiTheme.BAD if foe else Color(0.07, 0.05, 0.03))
+	_ellipse(foot, base_r * (1.12 if foe else 1.05), base_r * (0.53 if foe else 0.48), rim)
 	_ellipse(foot, base_r * 0.92, base_r * 0.40, n.color)
 	_ellipse(foot + Vector2(0, -base_r * 0.06), base_r * 0.70, base_r * 0.24, n.color.lightened(0.18))
 	# the figure stands on it
