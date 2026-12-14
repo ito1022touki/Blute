@@ -456,6 +456,59 @@ func _ibtn(icon: String, text: String, reason: String, cb: Callable, variation :
 	return b
 
 
+## A city taken or lost: a big line across the upper map that swells in and
+## fades, gold for ours, red for theirs. Never blocks a click.
+func triumph(title: String, sub: String, good: bool) -> void:
+	if _hud == null:
+		return
+	var accent := UiTheme.GILT if good else UiTheme.BAD
+	var band := PanelContainer.new()
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.04, 0.02, 0.78)
+	sb.border_color = accent
+	sb.border_width_top = 2
+	sb.border_width_bottom = 2
+	sb.content_margin_left = 40
+	sb.content_margin_right = 40
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 12
+	sb.shadow_color = Color(0, 0, 0, 0.45)
+	sb.shadow_size = 14
+	band.add_theme_stylebox_override("panel", sb)
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 0)
+	band.add_child(box)
+	var t := UiTheme.label(title, "Display")
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_font_size_override("font_size", 52)
+	t.add_theme_color_override("font_color", accent.lightened(0.2))
+	t.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.01))
+	t.add_theme_constant_override("outline_size", 10)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(t)
+	var u := UiTheme.label(sub, "Lead")
+	u.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	u.add_theme_color_override("font_color", UiTheme.IVORY)
+	u.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(u)
+	_place(band, Control.PRESET_CENTER_TOP, -460, TOP_H + 80, 460, TOP_H + 200)
+	_hud.add_child(band)
+	band.pivot_offset = Vector2(460, 60)
+	band.modulate.a = 0.0
+	band.scale = Vector2(0.88, 0.88)
+	var tw := band.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(band, "modulate:a", 1.0, 0.25)
+	tw.tween_property(band, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.set_parallel(false)
+	tw.tween_interval(2.1)
+	tw.tween_property(band, "modulate:a", 0.0, 0.7)
+	tw.tween_callback(band.queue_free)
+
+
 func toast(text: String) -> void:
 	if _toast == null:
 		return

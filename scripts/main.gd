@@ -259,7 +259,19 @@ func _end_turn() -> void:
 	var was_exiled := me != null and me.exiled
 	var era_before := sim.era
 	sim.military.interactive = sim.player != 0 and ui.battle_mode == "ask"
+	var my_cities := {}
+	if sim.civ.on() and me != null:
+		for pid in sim.provinces_of(me.id):
+			if sim.civ.is_city(pid) and sim.controller[pid] == me.id:
+				my_cities[pid] = true
 	sim.end_turn()
+	for pid in my_cities:
+		if sim.controller[pid] != me.id:
+			var taker := sim.nation(sim.controller[pid])
+			Sfx.play("loss")
+			ui.triumph("%s 함락당함" % sim.place_name(pid),
+				"%s에게 빼앗겼습니다. 되찾으려면 성벽을 부수고 근접 부대로 들어가세요" % (taker.name if taker else "적"), false)
+			break
 	_busy = false
 	Sfx.play("turn")
 	if sim.turn % AUTOSAVE_EVERY == 0:
@@ -621,7 +633,12 @@ func _civ_order(pid: int) -> void:
 	if u.is_empty() or int(u["n"]) != sim.player:
 		return
 	var pv: Dictionary = sim.civ.preview(u, pid) if (unit_layer.reach.get("attack", {}) as Dictionary).has(pid) else {}
+	var held_by := sim.controller[pid]
 	var why := sim.civ.command(u, pid)
+	if why == "" and sim.civ.is_city(pid) and held_by != sim.player and sim.controller[pid] == sim.player:
+		var lost := sim.nation(held_by)
+		Sfx.play("win")
+		ui.triumph("%s 함락" % sim.place_name(pid), "%s의 도시가 우리 것이 되었습니다" % (lost.name if lost else "적"), true)
 	if why != "":
 		ui.toast(why)
 	elif not pv.is_empty():
@@ -1004,6 +1021,11 @@ func _save_screenshot(path: String) -> void:
 		if labels._queue.is_empty():
 			break
 		await get_tree().process_frame
+	if opts.has("triumph"):
+		ui.triumph("비잔티온 함락", "오드리사이 트라키아의 도시가 우리 것이 되었습니다", opts["triumph"] == "1")
+		var t_end := Time.get_ticks_msec() + 700
+		while Time.get_ticks_msec() < t_end:
+			await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path)
 	print("screenshot saved: ", path)
