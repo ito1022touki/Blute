@@ -2541,6 +2541,12 @@ func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 		tg.focus_mode = Control.FOCUS_NONE
 		tg.toggled.connect(func(on: bool): battle_mode = "ask" if on else "auto")
 		v.add_child(tg)
+	if own and n.id == sim.player and sim.civ.on():
+		var gb := UiTheme.button("병종 도감: 12 병종의 힘과 상성 보기")
+		gb.focus_mode = Control.FOCUS_NONE
+		gb.tooltip_text = "어떤 부대가 무엇에 강하고 약한지, 무엇을 연구해야 기를 수 있는지 (단축키 U)"
+		gb.pressed.connect(show_unit_guide)
+		v.add_child(gb)
 	if own and n.id == sim.player and sim.civ.on() and not land.is_empty():
 		_civ_roster(v, land)
 	var starving := 0
@@ -3993,6 +3999,104 @@ func _rebuild_log() -> void:
 		_notes.add_child(card)
 
 
+## Every kind of unit side by side, the way a strategy game's encyclopedia does:
+## its figure, what it hits with, what it stands against, what beats it and
+## what the player must research to raise it. Numbers come from the rules, so
+## the page cannot drift from the game.
+const GUIDE_ORDER := ["levy", "spearman", "swordsman", "slinger", "archer", "siege",
+	"chariot", "cavalry", "light_cav", "horse_archer", "elephant", "trireme"]
+const GUIDE_LINES := {
+	"levy": [["▲", "값이 가장 싸서 급할 때 빈 땅을 메웁니다"], ["▼", "힘이 약해 오래 버티지 못합니다"]],
+	"spearman": [["▲", "기병과 전차를 치거나 막을 때 힘 +10"], ["▲", "방어가 높아 성과 길목을 지킵니다"]],
+	"swordsman": [["▲", "근접 공격이 가장 센 보병, 성을 빼앗는 주력"], ["▼", "철기 연구가 필요하고 비쌉니다"]],
+	"slinger": [["▲", "멀리서 쏘아 반격을 받지 않습니다"], ["▼", "붙어 싸우면 약하고 도시를 차지할 수 없습니다"]],
+	"archer": [["▲", "멀리서 쏘아 반격을 받지 않습니다"], ["▼", "도시를 차지할 수 없습니다"]],
+	"siege": [["▲", "도시 성벽에 힘 40으로 쏩니다"], ["▼", "부대에는 힘 15, 한 턴에 한 칸만 움직입니다"]],
+	"chariot": [["▲", "평야에서 빠르고 세게 돌격합니다"], ["▼", "언덕, 산, 늪에서 힘 -8, 창병에 약합니다"]],
+	"cavalry": [["▲", "강한 돌격과 빠른 이동"], ["▼", "늪과 산에서 힘 -5, 창병에 약합니다"]],
+	"light_cav": [["▲", "가장 빠릅니다: 정찰과 빈 땅 차지"], ["▼", "늪과 산에서 힘 -5, 창병에 약합니다"]],
+	"horse_archer": [["▲", "빠르게 다가가 쏘고 빠집니다"], ["▼", "늪과 산에서 힘 -5, 창병에 약합니다"]],
+	"elephant": [["▲", "가장 센 근접 부대, 기병 상대 힘 +5"], ["▼", "몇몇 나라만 기르고 아주 비쌉니다"]],
+	"trireme": [["▲", "바닷길을 막고 적 배를 칩니다"], ["▼", "해안에서만 만들고 땅에 오르지 못합니다"]],
+}
+
+
+func show_unit_guide() -> void:
+	var ink := Color("2b1d10")
+	var me := sim.player_nation()
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(760, 440)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 10)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(grid)
+	var by_id := {}
+	for i in sim.rules.units.size():
+		by_id[String(sim.rules.units[i]["id"])] = i
+	for uid in GUIDE_ORDER:
+		if not by_id.has(uid):
+			continue
+		var t: int = by_id[uid]
+		var d: Dictionary = sim.rules.units[t]
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.36, 0.25, 0.12, 0.10)
+		sb.border_color = Color(0.36, 0.25, 0.12, 0.45)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(6)
+		sb.set_content_margin_all(8)
+		card.add_theme_stylebox_override("panel", sb)
+		var row := _hbox(10)
+		card.add_child(row)
+		var pic := TextureRect.new()
+		pic.texture = UnitArt.tex(uid)
+		pic.custom_minimum_size = Vector2(64, 72)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(pic)
+		var col := _vbox(1)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(col)
+		var nm := UiTheme.label(String(d["name"]), "Lead")
+		nm.add_theme_color_override("font_color", ink)
+		col.add_child(nm)
+		var mp := maxi(1, int(ceil(float(d["moves"]) / 2.0)))
+		var hit := ""
+		if uid == "siege":
+			hit = "원거리 40 (도시) / 15"
+		elif int(d.get("ranged", 0)) > 0:
+			hit = "원거리 %d" % (5 * int(d["ranged"]) + 5)
+		else:
+			hit = "근접 %d" % (5 * int(d["attack"]) + 5)
+		var dfn := 5 * int(d["defense"]) + (0 if int(d.get("ranged", 0)) > 0 or uid == "siege" else 5)
+		var stats := UiTheme.label("%s, 방어 %d, 이동 %d" % [hit, dfn, mp], "Caption")
+		stats.add_theme_color_override("font_color", ink)
+		col.add_child(stats)
+		for ln in GUIDE_LINES.get(uid, []):
+			var good: bool = ln[0] == "▲"
+			var l := UiTheme.label("%s %s" % [ln[0], ln[1]], "Caption", true)
+			l.add_theme_color_override("font_color", Color("2f6b2a") if good else Color("8a2318"))
+			col.add_child(l)
+		var foot := "금 %d, 생산 %d" % [int(d["cost_gold"]), int(d["cost_prod"])]
+		if CivCombat.UPGRADE.has(uid) and by_id.has(String(CivCombat.UPGRADE[uid])):
+			foot += ", %s 개량" % Simulation.jo(String(sim.rules.units[by_id[String(CivCombat.UPGRADE[uid])]]["name"]), "로")
+		var fl := UiTheme.label(foot, "Caption")
+		fl.add_theme_color_override("font_color", Color("5a4630"))
+		col.add_child(fl)
+		if me != null:
+			var why := sim.military.unit_available(me, t)
+			var al := UiTheme.label("우리 나라: 기를 수 있음" if why == "" else "우리 나라: %s" % why, "Caption", true)
+			al.add_theme_color_override("font_color", Color("2f6b2a") if why == "" else Color("7a5a2a"))
+			col.add_child(al)
+		grid.add_child(card)
+	dialog("병종 도감", "힘이 높은 쪽이 더 많은 피해를 줍니다. 창병은 말을, 원거리는 성을 흔들고, 성은 근접 부대만 차지합니다.", [["닫기", func(): pass]], -1.0, UiTheme.GILT, sc)
+
+
 func _show_chronicle() -> void:
 	var recent: Array = sim.log_lines.slice(maxi(0, sim.log_lines.size() - 60))
 	recent.reverse()
@@ -4319,7 +4423,7 @@ func start_guide() -> void:
 
 
 func _show_game_menu() -> void:
-	dialog("메뉴", "스페이스: 턴 넘기기\n1~6: 지도 바꾸기 (두루마리가 떠 있으면 그 번호 고르기)\n왼쪽 클릭: 지역과 내 부대 고르기\n오른쪽 클릭: 고른 부대 보내기\nTab: 장부 접고 펴기\nM: 소리 끄고 켜기\nF5 저장, F9 불러오기\nF11 전체 화면", [["계속하기", func(): pass], ["길잡이 다시 보기", func():
+	dialog("메뉴", "스페이스: 턴 넘기기\n1~6: 지도 바꾸기 (두루마리가 떠 있으면 그 번호 고르기)\n왼쪽 클릭: 지역과 내 부대 고르기\n오른쪽 클릭: 고른 부대 보내기\nTab: 장부 접고 펴기\nU: 병종 도감\nM: 소리 끄고 켜기\nF5 저장, F9 불러오기\nF11 전체 화면", [["계속하기", func(): pass], ["길잡이 다시 보기", func():
 		Hints.reset()
 		start_guide()], ["빠른 저장 (F5)", func(): save_requested.emit()],
 		["빠른 저장 불러오기 (F9)", func(): quickload_requested.emit()], ["만든 이와 사용 허가", func(): show_credits()], ["처음 화면으로", func(): menu_requested.emit()]], -1.0, UiTheme.GILT, _sound_panel())

@@ -541,6 +541,9 @@ func _unhandled_input(event: InputEvent) -> void:
 						fu["path"] = []
 						ui.toast("이 부대는 이번 턴 자리를 지킵니다")
 						_select_next_unit()
+			KEY_U:
+				if in_game and sim.civ.on() and not ui.has_dialog():
+					ui.show_unit_guide()
 			KEY_F5:
 				if in_game:
 					_quick_save()
@@ -1030,6 +1033,8 @@ func _save_screenshot(path: String) -> void:
 		if labels._queue.is_empty():
 			break
 		await get_tree().process_frame
+	if opts.has("guide_units"):
+		ui.show_unit_guide()
 	if opts.has("thinking"):
 		ui.thinking(true)
 	if opts.has("triumph"):
