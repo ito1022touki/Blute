@@ -18,11 +18,15 @@ func _stage(sim: Simulation, foe_id: int) -> bool:
 	var mine := sim.military.land_units_of(me.id)
 	if foe_units.is_empty() or mine.is_empty():
 		return false
-	var target := int(foe_units[0]["p"])
+	var target := 0
 	var from := 0
-	for q in sim.neighbors_of(target):
-		if sim.military.passable(me.id, q) and sim.military.enemy_units_at(me.id, q).is_empty():
-			from = q
+	for fu in foe_units:
+		for q in sim.neighbors_of(int(fu["p"])):
+			if sim.military.passable(me.id, q) and sim.military.enemy_units_at(me.id, q).is_empty():
+				from = q
+				target = int(fu["p"])
+				break
+		if from != 0:
 			break
 	if from == 0:
 		return false

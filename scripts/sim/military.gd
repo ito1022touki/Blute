@@ -159,12 +159,45 @@ func spawn_units(n: NationRegistry.Nation, count: int) -> void:
 func spawn_starting_armies() -> void:
 	for n in sim.alive_nations():
 		var count := clampi(1 + n.province_count / 8, 1, 12)
-		if sim.civ.on():
-			count = mini(count, maxi(1, sim.provinces_of(n.id).size() - 1))
 		var types := best_unit_types(n)
+		if sim.civ.on():
+			# one unit to a province: a small kingdom still needs a few pieces to
+			# play with, a mixed host (foot, bows, horse) rather than one kind
+			count = clampi(2 + n.province_count / 4, 2, 16)
+			count = mini(count, maxi(1, sim.provinces_of(n.id).size() - 1))
+			var mix := _starting_mix(types, count)
+			for t in mix:
+				_new_unit(n.id, t, n.capital)
+			continue
 		for i in count:
 			var t: int = types[i % mini(types.size(), 2)]
 			_new_unit(n.id, t, n.capital)
+
+
+## Foot, bows, foot, horse, then round again: whatever of each this nation has.
+func _starting_mix(types: Array, count: int) -> Array:
+	var groups := {"line": ["spear", "heavy_inf", "levy"], "missile": ["missile"],
+		"horse": ["heavy_cav", "light_cav", "horse_archer", "chariot"]}
+	var pick := {}
+	for g in groups:
+		for cls in groups[g]:
+			for t in types:
+				if String(sim.rules.units[t].get("class", "")) == cls:
+					pick[g] = t
+					break
+			if pick.has(g):
+				break
+	var order := ["line", "missile", "line", "horse", "missile", "line"]
+	var out := []
+	var i := 0
+	while out.size() < count and i < count * 3:
+		var g: String = order[i % order.size()]
+		i += 1
+		if pick.has(g):
+			out.append(pick[g])
+	while out.size() < count and not types.is_empty():
+		out.append(types[out.size() % types.size()])
+	return out
 
 
 func spawn_starting_divisions() -> void:

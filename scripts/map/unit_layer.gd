@@ -271,6 +271,7 @@ func _draw_civ() -> void:
 			continue
 		list.append(u)
 	list.sort_custom(func(a, b): return float(map_data.get_province(int(a["p"]))["center"].y) < float(map_data.get_province(int(b["p"]))["center"].y))
+	var spots := []   # [unit, nation, where drawn, province centre]
 	for u in list:
 		var n := sim.nation(int(u["n"]))
 		if n == null:
@@ -280,12 +281,15 @@ func _draw_civ() -> void:
 			c4 += Vector2(0, 9.0 / zoom)
 		for dx in shifts:
 			var at4 := c4 + Vector2(dx, 0)
-			if not view.has_point(at4):
-				continue
-			if zoom < CHIP_ZOOM:
-				_chip(at4, u, n, zoom)
-			else:
-				_token(at4, u, n, zoom)
+			if view.has_point(at4):
+				spots.append([u, n, at4, at4])
+	_spread(spots, zoom)
+	spots.sort_custom(func(a, b): return (a[2] as Vector2).y < (b[2] as Vector2).y)
+	for e in spots:
+		if zoom < CHIP_ZOOM:
+			_chip(e[2], e[0], e[1], zoom)
+		else:
+			_token(e[2], e[0], e[1], zoom)
 	if not su.is_empty() and not reach.is_empty():
 		for q in reach.get("attack", {}):
 			var c3: Vector2 = map_data.get_province(int(q))["center"]
@@ -294,6 +298,41 @@ func _draw_civ() -> void:
 				if view.has_point(at3):
 					_attack_mark(at3, zoom, int(q) == hover_pid)
 	_draw_fx(zoom, view)
+
+
+## Small provinces (Greece, the Levant) put tokens on top of each other.
+## Nudge touching tokens apart a little, never far from their own province.
+func _spread(spots: Array, zoom: float) -> void:
+	if spots.size() < 2 or spots.size() > 260:
+		return
+	var px := (clampf(24.0 * zoom, 30.0, 60.0) if zoom >= CHIP_ZOOM else 19.0) / zoom
+	var rx := px * 0.8
+	var ry := px * (0.95 if zoom >= CHIP_ZOOM else 0.8)
+	var reach := px * 0.75
+	for _it in 6:
+		var moved := false
+		for i in spots.size():
+			for j in range(i + 1, spots.size()):
+				var a: Vector2 = spots[i][2]
+				var b: Vector2 = spots[j][2]
+				var nx := (b.x - a.x) / rx
+				var ny := (b.y - a.y) / ry
+				var d2 := nx * nx + ny * ny
+				if d2 >= 1.0:
+					continue
+				var dd := sqrt(d2)
+				var dir := Vector2(nx, ny) / dd if dd > 0.001 else Vector2(1.0, 0.0)
+				var off := Vector2(dir.x * rx, dir.y * ry) * (1.0 - dd) * 0.5
+				spots[i][2] = _tether(a - off, spots[i][3], reach)
+				spots[j][2] = _tether(b + off, spots[j][3], reach)
+				moved = true
+		if not moved:
+			break
+
+
+func _tether(p: Vector2, home: Vector2, reach: float) -> Vector2:
+	var v := p - home
+	return home + v.limit_length(reach)
 
 
 ## One blow: a streak (a volley arcs, a charge runs straight), a flash where it
