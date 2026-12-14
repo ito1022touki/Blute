@@ -6,6 +6,7 @@ extends Node2D
 
 const MIN_SCREEN_PX := 13.0      ## smaller than this on screen: hidden (too small to read)
 const IMPORTANT_PX := 15.0       ## our own nation, neighbours and enemies never shrink below this
+const OWN_PX := 21.0             ## the player's own name: big enough to find at a glance, even for a small realm
 const FADE_FROM_PX := 100.0      ## bigger than this on screen: fades out (you are zoomed in)
 const FADE_TO_PX := 170.0
 const BASE_PX := 96             ## glyphs are rasterised once at this size and scaled
@@ -14,6 +15,7 @@ var sim: Simulation
 var map_data: MapData
 var font: Font
 var ink := Color(0.11, 0.065, 0.03, 0.96)       ## iron-gall ink, near black-brown
+var own_ink := Color(0.45, 0.07, 0.05, 0.97)    ## vermilion-brown, the colour of a seal, for the player's own name
 var halo := Color(0.95, 0.89, 0.74, 0.78)       ## a parchment edge, so the name reads on any ground
 var focus := 0                                   ## the player's nation: it and its neighbours are always named
 var _important := {}
@@ -304,6 +306,8 @@ func _place(l: Dictionary, zoom: float) -> void:
 	var owner_of := sim.nations.owner_of
 	var main_pids: Dictionary = l.get("main", {})
 	var floor_px := IMPORTANT_PX * 0.85 if bool(l.get("important", false)) else MIN_SCREEN_PX + 2.0
+	if nid == focus:
+		floor_px = OWN_PX * 0.85
 	for scale in [1.0, 0.86, 0.74, 0.62, 0.5]:
 		var size: float = base_size * float(scale)
 		if scale < 1.0 and size * z < floor_px:
@@ -356,6 +360,8 @@ func _eff_size(l: Dictionary, zoom: float, scaled := true) -> float:
 	var size: float = l["size"]
 	if bool(l.get("important", false)):
 		size = maxf(size, IMPORTANT_PX / maxf(zoom, 0.0001))
+	if int(l.get("nid", 0)) == focus and focus != 0:
+		size = maxf(size, OWN_PX / maxf(zoom, 0.0001))
 	return size * (float(l.get("scale", 1.0)) if scaled else 1.0)
 
 
@@ -381,7 +387,8 @@ func _draw() -> void:
 		var spread := _spread(l, size)
 		var axis := Vector2(cos(l["angle"]), sin(l["angle"]))
 		var normal := Vector2(-axis.y, axis.x)
-		var ink_c := Color(ink, ink.a * alpha)
+		var base_ink := own_ink if int(l.get("nid", 0)) == focus and focus != 0 else ink
+		var ink_c := Color(base_ink, base_ink.a * alpha)
 		var halo_c := Color(halo, halo.a * alpha)
 		var outline := int(BASE_PX * 0.2)
 		for dx in [-w, 0.0, w]:
