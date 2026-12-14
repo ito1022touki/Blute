@@ -4,23 +4,26 @@ extends Node2D
 ## map: spaced capitals that follow the long axis of the country and bend with it.
 ## Size comes from the land's extent, so empires shout and city states whisper.
 
-const MIN_SCREEN_PX := 10.0      ## smaller than this on screen: hidden
-const FADE_FROM_PX := 80.0       ## bigger than this on screen: fades out (you are zoomed in)
-const FADE_TO_PX := 140.0
+const MIN_SCREEN_PX := 13.0      ## smaller than this on screen: hidden (too small to read)
+const IMPORTANT_PX := 15.0       ## our own nation, neighbours and enemies never shrink below this
+const FADE_FROM_PX := 100.0      ## bigger than this on screen: fades out (you are zoomed in)
+const FADE_TO_PX := 170.0
 const BASE_PX := 96             ## glyphs are rasterised once at this size and scaled
 
 var sim: Simulation
 var map_data: MapData
 var font: Font
-var ink := Color(0.18, 0.12, 0.07, 0.58)
-var halo := Color(0.93, 0.86, 0.70, 0.22)
+var ink := Color(0.11, 0.065, 0.03, 0.96)       ## iron-gall ink, near black-brown
+var halo := Color(0.95, 0.89, 0.74, 0.78)       ## a parchment edge, so the name reads on any ground
+var focus := 0                                   ## the player's nation: it and its neighbours are always named
+var _important := {}
 var _labels: Array = []          ## {text, origin, angle, half_len, curve, size}
 
 
 func setup(s: Simulation, data: MapData) -> void:
 	sim = s
 	map_data = data
-	font = UiTheme.display if UiTheme.display != null else ThemeDB.fallback_font
+	font = UiTheme.bold if UiTheme.bold != null else ThemeDB.fallback_font
 	rebuild()
 
 
@@ -28,13 +31,20 @@ func rebuild() -> void:
 	_labels.clear()
 	if sim == null:
 		return
+	_important.clear()
+	if focus != 0 and sim.nation(focus) != null:
+		_important[focus] = true
+		for o in sim.neighbor_nations(focus):
+			_important[int(o)] = true
+		for o in sim.diplomacy.at_war_with_list(focus):
+			_important[int(o)] = true
 	var all := []
 	for n in sim.alive_nations():
 		var l := _layout(n)
 		if not l.is_empty():
 			all.append(l)
 	# Bigger names win; a smaller name that would sit on top of one is left out.
-	all.sort_custom(func(a, b): return a["size"] > b["size"])
+	all.sort_custom(func(a, b): return (1e6 if a["important"] else 0.0) + a["size"] > (1e6 if b["important"] else 0.0) + b["size"])
 	var taken := []          ## [point, radius] of every glyph placed so far
 	for l in all:
 		var pts := _glyph_points(l)
@@ -58,7 +68,7 @@ func rebuild() -> void:
 func visible_glyphs(zoom: float) -> Array:
 	var out := []
 	for l in _labels:
-		var px: float = l["size"] * zoom
+		var px: float = _eff_size(l, zoom) * zoom
 		if px < MIN_SCREEN_PX or px > FADE_TO_PX - 20.0:
 			continue
 		out.append_array(_glyph_points(l))
@@ -194,9 +204,9 @@ func _layout(n: NationRegistry.Nation) -> Dictionary:
 	var text := n.name
 	var chars := text.length()
 	# engraved, not shouted: smaller letters spaced wide along the long axis
-	var size := minf(half_len * 2.0 * 0.72 / maxf(chars * 1.35, 1.0), thick * 0.40) * 0.6
+	var size := minf(half_len * 2.0 * 0.72 / maxf(chars * 1.35, 1.0), thick * 0.40) * 0.85
 	size = clampf(size, 5.0, 150.0)
-	var l := {"text": text, "origin": mean + axis * mid.x, "angle": angle, "vertical": vertical, "half_len": half_len,
+	var l := {"text": text, "origin": mean + axis * mid.x, "angle": angle, "vertical": vertical, "half_len": half_len, "important": _important.has(n.id),
 		"curve": curve, "size": size, "spread": minf(half_len * 0.75, size * maxf(chars - 1, 0) * 1.0)}
 	# Pull the letters in until every one of them sits over the nation's own land
 	# (long thin countries at a steep angle, like Chile, would otherwise spill into the sea).
@@ -218,13 +228,22 @@ func _layout(n: NationRegistry.Nation) -> Dictionary:
 	return l
 
 
+## Size on the map: important names are never drawn smaller than IMPORTANT_PX on screen.
+func _eff_size(l: Dictionary, zoom: float) -> float:
+	var size: float = l["size"]
+	if bool(l.get("important", false)):
+		size = maxf(size, IMPORTANT_PX / maxf(zoom, 0.0001))
+	return size
+
+
 func _draw() -> void:
 	if font == null:
 		return
 	var zoom := get_viewport().get_canvas_transform().get_scale().x
 	var w := float(map_data.width)
 	for l in _labels:
-		var px: float = l["size"] * zoom
+		var size := _eff_size(l, zoom)
+		var px: float = size * zoom
 		if px < MIN_SCREEN_PX:
 			continue
 		var alpha := 1.0 - smoothstep(FADE_FROM_PX, FADE_TO_PX, px)
@@ -232,14 +251,14 @@ func _draw() -> void:
 			continue
 		var text: String = l["text"]
 		var n := text.length()
-		var size: float = l["size"]
 		var k := size / BASE_PX
-		var spread: float = l["spread"]
+		# letters stay apart when an important name is drawn larger than its land
+		var spread: float = maxf(float(l["spread"]), size * maxf(n - 1, 0) * 0.62)
 		var axis := Vector2(cos(l["angle"]), sin(l["angle"]))
 		var normal := Vector2(-axis.y, axis.x)
 		var ink_c := Color(ink, ink.a * alpha)
 		var halo_c := Color(halo, halo.a * alpha)
-		var outline := int(BASE_PX * 0.14)
+		var outline := int(BASE_PX * 0.2)
 		for dx in [-w, 0.0, w]:
 			for i in n:
 				var t := 0.0 if n == 1 else (float(i) / float(n - 1)) * 2.0 - 1.0

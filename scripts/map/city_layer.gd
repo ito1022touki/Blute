@@ -98,7 +98,7 @@ func _draw() -> void:
 		var pid: int = c["pid"]
 		var sc := sim.cities.size_class(pid) if c["main"] else maxi(1, sim.cities.size_class(pid) - 1)
 		var name: String = c["name"]
-		var fs := 13 if not great else 15
+		var fs := 12 if not great else 14
 		var f := bold if great else font
 		var tw := f.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var h := float(fs) + 4.0

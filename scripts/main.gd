@@ -97,6 +97,7 @@ func _on_start(path: String) -> void:
 	map_view.set_selected(0)
 	unit_layer.selected_ids.clear()
 	unit_layer.fog_nation = 0
+	labels.focus = 0
 	unit_layer.visible = sim.era_rule("war_mode") == "units"
 	ui.show_pick()
 	_set_mode(MapView.Mode.POLITICAL)
@@ -112,6 +113,8 @@ func _on_nation_chosen(nid: int) -> void:
 	ui.selected_pid = 0
 	map_view.focus_nation = nid
 	unit_layer.fog_nation = nid
+	labels.focus = nid
+	labels.rebuild()
 	map_view.set_selected(0)
 	var n := sim.nation(nid)
 	if n != null:
@@ -136,6 +139,7 @@ func _switch_player(nid: int) -> void:
 	ui.focus_nation = nid
 	map_view.focus_nation = nid
 	unit_layer.fog_nation = nid
+	labels.focus = nid
 	unit_layer.selected_ids.clear()
 	_refresh_map()
 	ui.refresh()
@@ -197,6 +201,8 @@ func _quick_load() -> void:
 	ui.autoplay = false
 	ui.focus_nation = sim.player
 	map_view.focus_nation = sim.player
+	labels.focus = sim.player
+	unit_layer.fog_nation = sim.player
 	unit_layer.selected_ids.clear()
 	unit_layer.visible = sim.era_rule("war_mode") == "units"
 	ui.show_hud()
@@ -209,7 +215,7 @@ func _quick_load() -> void:
 func _set_mode(mode: int) -> void:
 	map_view.set_mode(mode)
 	ui.set_mode(mode)
-	labels.visible = mode in [MapView.Mode.POLITICAL, MapView.Mode.DIPLOMACY, MapView.Mode.IDEOLOGY]
+	labels.visible = mode in [MapView.Mode.POLITICAL, MapView.Mode.DIPLOMACY, MapView.Mode.IDEOLOGY, MapView.Mode.MILITARY, MapView.Mode.TERRAIN]
 
 
 ## Colours and the engraved names both follow who owns what.
