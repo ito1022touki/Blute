@@ -16,7 +16,7 @@
    "tag": "AFG",
    "name": "아프가니스탄",
    "name_en": "Afghanistan",
-   "color": "#cccc76",
+   "color": "#6ca857",
    "provinces": [
     2,
     3,
@@ -62,11 +62,35 @@
     35,
     36,
     37,
-    38,
+    38
+   ]
+  },
+  {
+   "tag": "AIA",
+   "name": "앵귈라",
+   "name_en": "Anguilla",
+   "color": "#9357a8",
+   "provinces": [
     39,
-    40,
+    40
+   ]
+  },
+  {
+   "tag": "ALB",
+   "name": "알바니아",
+   "name_en": "Albania",
+   "color": "#a86a57",
+   "provinces": [
     41,
-    42,
+    42
+   ]
+  },
+  {
+   "tag": "ALD",
+   "name": "올란드 제도",
+   "name_en": "Åland",
+   "color": "#76cc76",
+   "provinces": [
     43,
     44,
     45,
@@ -77,46 +101,12 @@
    ]
   },
   {
-   "tag": "AIA",
-   "name": "앵귈라",
-   "name_en": "Anguilla",
-   "color": "#9357a8",
-   "provinces": [
-    50,
-    51
-   ]
-  },
-  {
-   "tag": "ALB",
-   "name": "알바니아",
-   "name_en": "Albania",
-   "color": "#cccc76",
-   "provinces": [
-    52
-   ]
-  },
-  {
-   "tag": "ALD",
-   "name": "올란드 제도",
-   "name_en": "Åland",
-   "color": "#76cc76",
-   "provinces": [
-    53,
-    54,
-    55,
-    56,
-    57,
-    58,
-    59
-   ]
-  },
-  {
    "tag": "AND",
    "name": "안도라",
    "name_en": "Andorra",
    "color": "#cccc76",
    "provinces": [
-    60
+    50
    ]
   },
   {
@@ -125,8 +115,9 @@
    "name_en": "United Arab Emirates",
    "color": "#cccc76",
    "provinces": [
-    61,
-    62
+    51,
+    52,
+    53
    ]
   },
   {
@@ -135,6 +126,15 @@
    "name_en": "Argentina",
    "color": "#57a86a",
    "provinces": [
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
     63,
     64,
     65,
@@ -175,20 +175,68 @@
     100,
     101,
     102,
-    103,
-    104,
+    103
+   ]
+  },
+  {
+   "tag": "ARM",
+   "name": "아르메니아",
+   "name_en": "Armenia",
+   "color": "#6ca857",
+   "provinces": [
+    104
+   ]
+  },
+  {
+   "tag": "ASM",
+   "name": "아메리칸사모아",
+   "name_en": "American Samoa",
+   "color": "#9357a8",
+   "provinces": [
     105,
     106,
     107,
-    108,
-    109,
+    108
+   ]
+  },
+  {
+   "tag": "ATC",
+   "name": "애시모어 카르티에 제도",
+   "name_en": "Ashmore and Cartier Is.",
+   "color": "#6a57a8",
+   "provinces": [
+    109
+   ]
+  },
+  {
+   "tag": "ATF",
+   "name": "프랑스령 남방 및 남극",
+   "name_en": "Fr. S. Antarctic Lands",
+   "color": "#6a57a8",
+   "provinces": [
     110,
     111,
     112,
-    113,
+    113
+   ]
+  },
+  {
+   "tag": "ATG",
+   "name": "앤티가 바부다",
+   "name_en": "Antigua and Barb.",
+   "color": "#7676cc",
+   "provinces": [
     114,
     115,
-    116,
+    116
+   ]
+  },
+  {
+   "tag": "AUS",
+   "name": "오스트레일리아",
+   "name_en": "Australia",
+   "color": "#cccc76",
+   "provinces": [
     117,
     118,
     119,
@@ -200,68 +248,20 @@
     125,
     126,
     127,
-    128
-   ]
-  },
-  {
-   "tag": "ARM",
-   "name": "아르메니아",
-   "name_en": "Armenia",
-   "color": "#a86a57",
-   "provinces": [
-    129
-   ]
-  },
-  {
-   "tag": "ASM",
-   "name": "아메리칸사모아",
-   "name_en": "American Samoa",
-   "color": "#9357a8",
-   "provinces": [
+    128,
+    129,
     130,
     131,
     132,
-    133
-   ]
-  },
-  {
-   "tag": "ATC",
-   "name": "애시모어 카르티에 제도",
-   "name_en": "Ashmore and Cartier Is.",
-   "color": "#6a57a8",
-   "provinces": [
-    134
-   ]
-  },
-  {
-   "tag": "ATF",
-   "name": "프랑스령 남방 및 남극",
-   "name_en": "Fr. S. Antarctic Lands",
-   "color": "#6a57a8",
-   "provinces": [
+    133,
+    134,
     135,
     136,
     137,
-    138
-   ]
-  },
-  {
-   "tag": "ATG",
-   "name": "앤티가 바부다",
-   "name_en": "Antigua and Barb.",
-   "color": "#7676cc",
-   "provinces": [
+    138,
     139,
     140,
-    141
-   ]
-  },
-  {
-   "tag": "AUS",
-   "name": "오스트레일리아",
-   "name_en": "Australia",
-   "color": "#cccc76",
-   "provinces": [
+    141,
     142,
     143,
     144,
@@ -309,28 +309,76 @@
     186,
     187,
     188,
-    189,
+    189
+   ]
+  },
+  {
+   "tag": "AUT",
+   "name": "오스트리아",
+   "name_en": "Austria",
+   "color": "#a86a57",
+   "provinces": [
     190,
     191,
     192,
     193,
-    194,
+    194
+   ]
+  },
+  {
+   "tag": "AZE",
+   "name": "아제르바이잔",
+   "name_en": "Azerbaijan",
+   "color": "#6a57a8",
+   "provinces": [
     195,
     196,
     197,
     198,
-    199,
-    200,
+    199
+   ]
+  },
+  {
+   "tag": "BDI",
+   "name": "부룬디",
+   "name_en": "Burundi",
+   "color": "#76cccc",
+   "provinces": [
+    200
+   ]
+  },
+  {
+   "tag": "BEL",
+   "name": "벨기에",
+   "name_en": "Belgium",
+   "color": "#cccc76",
+   "provinces": [
     201,
     202,
     203,
-    204,
+    204
+   ]
+  },
+  {
+   "tag": "BEN",
+   "name": "베냉",
+   "name_en": "Benin",
+   "color": "#76cccc",
+   "provinces": [
     205,
     206,
     207,
     208,
     209,
-    210,
+    210
+   ]
+  },
+  {
+   "tag": "BFA",
+   "name": "부르키나파소",
+   "name_en": "Burkina Faso",
+   "color": "#a8576c",
+   "provinces": [
     211,
     212,
     213,
@@ -338,7 +386,15 @@
     215,
     216,
     217,
-    218,
+    218
+   ]
+  },
+  {
+   "tag": "BGD",
+   "name": "방글라데시",
+   "name_en": "Bangladesh",
+   "color": "#cccc76",
+   "provinces": [
     219,
     220,
     221,
@@ -349,7 +405,15 @@
     226,
     227,
     228,
-    229,
+    229
+   ]
+  },
+  {
+   "tag": "BGR",
+   "name": "불가리아",
+   "name_en": "Bulgaria",
+   "color": "#6a57a8",
+   "provinces": [
     230,
     231,
     232,
@@ -357,8 +421,24 @@
     234,
     235,
     236,
-    237,
-    238,
+    237
+   ]
+  },
+  {
+   "tag": "BHR",
+   "name": "바레인",
+   "name_en": "Bahrain",
+   "color": "#76cc76",
+   "provinces": [
+    238
+   ]
+  },
+  {
+   "tag": "BHS",
+   "name": "바하마",
+   "name_en": "Bahamas",
+   "color": "#76a1cc",
+   "provinces": [
     239,
     240,
     241,
@@ -376,10 +456,34 @@
     253,
     254,
     255,
-    256,
+    256
+   ]
+  },
+  {
+   "tag": "BIH",
+   "name": "보스니아 헤르체고비나",
+   "name_en": "Bosnia and Herz.",
+   "color": "#cccc76",
+   "provinces": [
     257,
-    258,
-    259,
+    258
+   ]
+  },
+  {
+   "tag": "BLM",
+   "name": "생바르텔레미",
+   "name_en": "St-Barthélemy",
+   "color": "#cc76cc",
+   "provinces": [
+    259
+   ]
+  },
+  {
+   "tag": "BLR",
+   "name": "벨라루스",
+   "name_en": "Belarus",
+   "color": "#76cccc",
+   "provinces": [
     260,
     261,
     262,
@@ -388,10 +492,34 @@
     265,
     266,
     267,
-    268,
-    269,
+    268
+   ]
+  },
+  {
+   "tag": "BLZ",
+   "name": "벨리즈",
+   "name_en": "Belize",
+   "color": "#a86a57",
+   "provinces": [
+    269
+   ]
+  },
+  {
+   "tag": "BMU",
+   "name": "버뮤다",
+   "name_en": "Bermuda",
+   "color": "#cc7676",
+   "provinces": [
     270,
-    271,
+    271
+   ]
+  },
+  {
+   "tag": "BOL",
+   "name": "볼리비아",
+   "name_en": "Bolivia",
+   "color": "#76cccc",
+   "provinces": [
     272,
     273,
     274,
@@ -407,7 +535,15 @@
     284,
     285,
     286,
-    287,
+    287
+   ]
+  },
+  {
+   "tag": "BRA",
+   "name": "브라질",
+   "name_en": "Brazil",
+   "color": "#cc76cc",
+   "provinces": [
     288,
     289,
     290,
@@ -436,67 +572,19 @@
     313,
     314,
     315,
-    316
-   ]
-  },
-  {
-   "tag": "AUT",
-   "name": "오스트리아",
-   "name_en": "Austria",
-   "color": "#5794a8",
-   "provinces": [
+    316,
     317,
-    318
-   ]
-  },
-  {
-   "tag": "AZE",
-   "name": "아제르바이잔",
-   "name_en": "Azerbaijan",
-   "color": "#cc76cc",
-   "provinces": [
+    318,
     319,
     320,
-    321
-   ]
-  },
-  {
-   "tag": "BDI",
-   "name": "부룬디",
-   "name_en": "Burundi",
-   "color": "#76cccc",
-   "provinces": [
-    322
-   ]
-  },
-  {
-   "tag": "BEL",
-   "name": "벨기에",
-   "name_en": "Belgium",
-   "color": "#cccc76",
-   "provinces": [
-    323
-   ]
-  },
-  {
-   "tag": "BEN",
-   "name": "베냉",
-   "name_en": "Benin",
-   "color": "#76cccc",
-   "provinces": [
+    321,
+    322,
+    323,
     324,
     325,
     326,
     327,
-    328
-   ]
-  },
-  {
-   "tag": "BFA",
-   "name": "부르키나파소",
-   "name_en": "Burkina Faso",
-   "color": "#cc76cc",
-   "provinces": [
+    328,
     329,
     330,
     331,
@@ -505,48 +593,16 @@
     334,
     335,
     336,
-    337
-   ]
-  },
-  {
-   "tag": "BGD",
-   "name": "방글라데시",
-   "name_en": "Bangladesh",
-   "color": "#a85794",
-   "provinces": [
+    337,
     338,
     339,
     340,
-    341
-   ]
-  },
-  {
-   "tag": "BGR",
-   "name": "불가리아",
-   "name_en": "Bulgaria",
-   "color": "#cc76cc",
-   "provinces": [
+    341,
     342,
     343,
     344,
-    345
-   ]
-  },
-  {
-   "tag": "BHR",
-   "name": "바레인",
-   "name_en": "Bahrain",
-   "color": "#76cc76",
-   "provinces": [
-    346
-   ]
-  },
-  {
-   "tag": "BHS",
-   "name": "바하마",
-   "name_en": "Bahamas",
-   "color": "#76a1cc",
-   "provinces": [
+    345,
+    346,
     347,
     348,
     349,
@@ -564,66 +620,18 @@
     361,
     362,
     363,
-    364
-   ]
-  },
-  {
-   "tag": "BIH",
-   "name": "보스니아 헤르체고비나",
-   "name_en": "Bosnia and Herz.",
-   "color": "#76cccc",
-   "provinces": [
-    365
-   ]
-  },
-  {
-   "tag": "BLM",
-   "name": "생바르텔레미",
-   "name_en": "St-Barthélemy",
-   "color": "#cc76cc",
-   "provinces": [
-    366
-   ]
-  },
-  {
-   "tag": "BLR",
-   "name": "벨라루스",
-   "name_en": "Belarus",
-   "color": "#cc76cc",
-   "provinces": [
+    364,
+    365,
+    366,
     367,
     368,
     369,
     370,
     371,
-    372
-   ]
-  },
-  {
-   "tag": "BLZ",
-   "name": "벨리즈",
-   "name_en": "Belize",
-   "color": "#a86a57",
-   "provinces": [
-    373
-   ]
-  },
-  {
-   "tag": "BMU",
-   "name": "버뮤다",
-   "name_en": "Bermuda",
-   "color": "#cc7676",
-   "provinces": [
+    372,
+    373,
     374,
-    375
-   ]
-  },
-  {
-   "tag": "BOL",
-   "name": "볼리비아",
-   "name_en": "Bolivia",
-   "color": "#76cccc",
-   "provinces": [
+    375,
     376,
     377,
     378,
@@ -646,15 +654,7 @@
     395,
     396,
     397,
-    398
-   ]
-  },
-  {
-   "tag": "BRA",
-   "name": "브라질",
-   "name_en": "Brazil",
-   "color": "#cc76cc",
-   "provinces": [
+    398,
     399,
     400,
     401,
@@ -677,16 +677,56 @@
     418,
     419,
     420,
-    421,
-    422,
+    421
+   ]
+  },
+  {
+   "tag": "BRB",
+   "name": "바베이도스",
+   "name_en": "Barbados",
+   "color": "#6ca857",
+   "provinces": [
+    422
+   ]
+  },
+  {
+   "tag": "BRN",
+   "name": "브루나이",
+   "name_en": "Brunei",
+   "color": "#57a86a",
+   "provinces": [
     423,
-    424,
-    425,
+    424
+   ]
+  },
+  {
+   "tag": "BTN",
+   "name": "부탄",
+   "name_en": "Bhutan",
+   "color": "#76cccc",
+   "provinces": [
+    425
+   ]
+  },
+  {
+   "tag": "BWA",
+   "name": "보츠와나",
+   "name_en": "Botswana",
+   "color": "#76cccc",
+   "provinces": [
     426,
     427,
     428,
     429,
-    430,
+    430
+   ]
+  },
+  {
+   "tag": "CAF",
+   "name": "중앙아프리카 공화국",
+   "name_en": "Central African Rep.",
+   "color": "#76cccc",
+   "provinces": [
     431,
     432,
     433,
@@ -697,7 +737,15 @@
     438,
     439,
     440,
-    441,
+    441
+   ]
+  },
+  {
+   "tag": "CAN",
+   "name": "캐나다",
+   "name_en": "Canada",
+   "color": "#cc76cc",
+   "provinces": [
     442,
     443,
     444,
@@ -743,10 +791,26 @@
     484,
     485,
     486,
-    487,
+    487
+   ]
+  },
+  {
+   "tag": "CHE",
+   "name": "스위스",
+   "name_en": "Switzerland",
+   "color": "#76cccc",
+   "provinces": [
     488,
     489,
-    490,
+    490
+   ]
+  },
+  {
+   "tag": "CHL",
+   "name": "칠레",
+   "name_en": "Chile",
+   "color": "#a85794",
+   "provinces": [
     491,
     492,
     493,
@@ -758,7 +822,15 @@
     499,
     500,
     501,
-    502,
+    502
+   ]
+  },
+  {
+   "tag": "CHN",
+   "name": "중화인민공화국",
+   "name_en": "China",
+   "color": "#cc76a1",
+   "provinces": [
     503,
     504,
     505,
@@ -839,43 +911,11 @@
     580,
     581,
     582,
-    583
-   ]
-  },
-  {
-   "tag": "BRB",
-   "name": "바베이도스",
-   "name_en": "Barbados",
-   "color": "#6ca857",
-   "provinces": [
-    584
-   ]
-  },
-  {
-   "tag": "BRN",
-   "name": "브루나이",
-   "name_en": "Brunei",
-   "color": "#cc76cc",
-   "provinces": [
+    583,
+    584,
     585,
-    586
-   ]
-  },
-  {
-   "tag": "BTN",
-   "name": "부탄",
-   "name_en": "Bhutan",
-   "color": "#cccc76",
-   "provinces": [
-    587
-   ]
-  },
-  {
-   "tag": "BWA",
-   "name": "보츠와나",
-   "name_en": "Botswana",
-   "color": "#76cccc",
-   "provinces": [
+    586,
+    587,
     588,
     589,
     590,
@@ -887,15 +927,7 @@
     596,
     597,
     598,
-    599
-   ]
-  },
-  {
-   "tag": "CAF",
-   "name": "중앙아프리카 공화국",
-   "name_en": "Central African Rep.",
-   "color": "#76cccc",
-   "provinces": [
+    599,
     600,
     601,
     602,
@@ -912,15 +944,7 @@
     613,
     614,
     615,
-    616
-   ]
-  },
-  {
-   "tag": "CAN",
-   "name": "캐나다",
-   "name_en": "Canada",
-   "color": "#cc76cc",
-   "provinces": [
+    616,
     617,
     618,
     619,
@@ -1031,24 +1055,8 @@
     724,
     725,
     726,
-    727
-   ]
-  },
-  {
-   "tag": "CHE",
-   "name": "스위스",
-   "name_en": "Switzerland",
-   "color": "#cccc76",
-   "provinces": [
-    728
-   ]
-  },
-  {
-   "tag": "CHL",
-   "name": "칠레",
-   "name_en": "Chile",
-   "color": "#a85794",
-   "provinces": [
+    727,
+    728,
     729,
     730,
     731,
@@ -1063,15 +1071,7 @@
     740,
     741,
     742,
-    743
-   ]
-  },
-  {
-   "tag": "CHN",
-   "name": "중화인민공화국",
-   "name_en": "China",
-   "color": "#a8576c",
-   "provinces": [
+    743,
     744,
     745,
     746,
@@ -1199,7 +1199,15 @@
     868,
     869,
     870,
-    871,
+    871
+   ]
+  },
+  {
+   "tag": "CIV",
+   "name": "코트디부아르",
+   "name_en": "Côte d'Ivoire",
+   "color": "#a176cc",
+   "provinces": [
     872,
     873,
     874,
@@ -1209,8 +1217,24 @@
     878,
     879,
     880,
-    881,
-    882,
+    881
+   ]
+  },
+  {
+   "tag": "CLP",
+   "name": "클리퍼턴섬",
+   "name_en": "Clipperton I.",
+   "color": "#576ca8",
+   "provinces": [
+    882
+   ]
+  },
+  {
+   "tag": "CMR",
+   "name": "카메룬",
+   "name_en": "Cameroon",
+   "color": "#cc76a1",
+   "provinces": [
     883,
     884,
     885,
@@ -1221,7 +1245,15 @@
     890,
     891,
     892,
-    893,
+    893
+   ]
+  },
+  {
+   "tag": "COD",
+   "name": "콩고 민주 공화국",
+   "name_en": "Dem. Rep. Congo",
+   "color": "#a89357",
+   "provinces": [
     894,
     895,
     896,
@@ -1267,10 +1299,10 @@
    ]
   },
   {
-   "tag": "CIV",
-   "name": "코트디부아르",
-   "name_en": "Côte d'Ivoire",
-   "color": "#a86a57",
+   "tag": "COG",
+   "name": "콩고 공화국",
+   "name_en": "Congo",
+   "color": "#576ca8",
    "provinces": [
     936,
     937,
@@ -1280,26 +1312,18 @@
     941,
     942,
     943,
-    944,
+    944
+   ]
+  },
+  {
+   "tag": "COK",
+   "name": "쿡 제도",
+   "name_en": "Cook Is.",
+   "color": "#a176cc",
+   "provinces": [
     945,
-    946
-   ]
-  },
-  {
-   "tag": "CLP",
-   "name": "클리퍼턴섬",
-   "name_en": "Clipperton I.",
-   "color": "#576ca8",
-   "provinces": [
-    947
-   ]
-  },
-  {
-   "tag": "CMR",
-   "name": "카메룬",
-   "name_en": "Cameroon",
-   "color": "#cc7676",
-   "provinces": [
+    946,
+    947,
     948,
     949,
     950,
@@ -1307,19 +1331,19 @@
     952,
     953,
     954,
-    955,
-    956,
-    957,
-    958,
-    959
+    955
    ]
   },
   {
-   "tag": "COD",
-   "name": "콩고 민주 공화국",
-   "name_en": "Dem. Rep. Congo",
-   "color": "#a89357",
+   "tag": "COL",
+   "name": "콜롬비아",
+   "name_en": "Colombia",
+   "color": "#57a86a",
    "provinces": [
+    956,
+    957,
+    958,
+    959,
     960,
     961,
     962,
@@ -1341,10 +1365,26 @@
     978,
     979,
     980,
-    981,
+    981
+   ]
+  },
+  {
+   "tag": "COM",
+   "name": "코모로",
+   "name_en": "Comoros",
+   "color": "#6ca857",
+   "provinces": [
     982,
     983,
-    984,
+    984
+   ]
+  },
+  {
+   "tag": "CPV",
+   "name": "카보베르데",
+   "name_en": "Cabo Verde",
+   "color": "#76a1cc",
+   "provinces": [
     985,
     986,
     987,
@@ -1353,38 +1393,102 @@
     990,
     991,
     992,
-    993,
+    993
+   ]
+  },
+  {
+   "tag": "CRI",
+   "name": "코스타리카",
+   "name_en": "Costa Rica",
+   "color": "#a1cc76",
+   "provinces": [
     994,
-    995,
-    996,
+    995
+   ]
+  },
+  {
+   "tag": "CSI",
+   "name": "산호해 제도",
+   "name_en": "Coral Sea Is.",
+   "color": "#9357a8",
+   "provinces": [
+    996
+   ]
+  },
+  {
+   "tag": "CUB",
+   "name": "쿠바",
+   "name_en": "Cuba",
+   "color": "#a176cc",
+   "provinces": [
     997,
     998,
     999,
     1000,
     1001,
-    1002,
-    1003,
-    1004,
-    1005,
-    1006,
+    1002
+   ]
+  },
+  {
+   "tag": "CUW",
+   "name": "퀴라소",
+   "name_en": "Curaçao",
+   "color": "#57a86a",
+   "provinces": [
+    1003
+   ]
+  },
+  {
+   "tag": "CYM",
+   "name": "케이맨 제도",
+   "name_en": "Cayman Is.",
+   "color": "#76cccc",
+   "provinces": [
+    1004
+   ]
+  },
+  {
+   "tag": "CYN",
+   "name": "북키프로스",
+   "name_en": "N. Cyprus",
+   "color": "#6a57a8",
+   "provinces": [
+    1005
+   ]
+  },
+  {
+   "tag": "CYP",
+   "name": "키프로스",
+   "name_en": "Cyprus",
+   "color": "#cccc76",
+   "provinces": [
+    1006
+   ]
+  },
+  {
+   "tag": "CZE",
+   "name": "체코",
+   "name_en": "Czechia",
+   "color": "#5794a8",
+   "provinces": [
     1007,
     1008,
     1009,
     1010,
     1011,
     1012,
-    1013,
-    1014,
-    1015,
-    1016
+    1013
    ]
   },
   {
-   "tag": "COG",
-   "name": "콩고 공화국",
-   "name_en": "Congo",
-   "color": "#6a57a8",
+   "tag": "DEU",
+   "name": "독일",
+   "name_en": "Germany",
+   "color": "#cc76cc",
    "provinces": [
+    1014,
+    1015,
+    1016,
     1017,
     1018,
     1019,
@@ -1393,15 +1497,7 @@
     1022,
     1023,
     1024,
-    1025
-   ]
-  },
-  {
-   "tag": "COK",
-   "name": "쿡 제도",
-   "name_en": "Cook Is.",
-   "color": "#a176cc",
-   "provinces": [
+    1025,
     1026,
     1027,
     1028,
@@ -1412,24 +1508,56 @@
     1033,
     1034,
     1035,
-    1036
+    1036,
+    1037,
+    1038
    ]
   },
   {
-   "tag": "COL",
-   "name": "콜롬비아",
-   "name_en": "Colombia",
-   "color": "#57a86a",
+   "tag": "DJI",
+   "name": "지부티",
+   "name_en": "Djibouti",
+   "color": "#a86a57",
    "provinces": [
-    1037,
-    1038,
-    1039,
-    1040,
+    1039
+   ]
+  },
+  {
+   "tag": "DMA",
+   "name": "도미니카 연방",
+   "name_en": "Dominica",
+   "color": "#6a57a8",
+   "provinces": [
+    1040
+   ]
+  },
+  {
+   "tag": "DNK",
+   "name": "덴마크",
+   "name_en": "Denmark",
+   "color": "#76cccc",
+   "provinces": [
     1041,
     1042,
-    1043,
+    1043
+   ]
+  },
+  {
+   "tag": "DOM",
+   "name": "도미니카 공화국",
+   "name_en": "Dominican Rep.",
+   "color": "#cca176",
+   "provinces": [
     1044,
-    1045,
+    1045
+   ]
+  },
+  {
+   "tag": "DZA",
+   "name": "알제리",
+   "name_en": "Algeria",
+   "color": "#a85794",
+   "provinces": [
     1046,
     1047,
     1048,
@@ -1443,7 +1571,15 @@
     1056,
     1057,
     1058,
-    1059,
+    1059
+   ]
+  },
+  {
+   "tag": "ECU",
+   "name": "에콰도르",
+   "name_en": "Ecuador",
+   "color": "#a176cc",
+   "provinces": [
     1060,
     1061,
     1062,
@@ -1454,22 +1590,14 @@
    ]
   },
   {
-   "tag": "COM",
-   "name": "코모로",
-   "name_en": "Comoros",
-   "color": "#6ca857",
+   "tag": "EGY",
+   "name": "이집트",
+   "name_en": "Egypt",
+   "color": "#cccc76",
    "provinces": [
     1067,
     1068,
-    1069
-   ]
-  },
-  {
-   "tag": "CPV",
-   "name": "카보베르데",
-   "name_en": "Cabo Verde",
-   "color": "#76a1cc",
-   "provinces": [
+    1069,
     1070,
     1071,
     1072,
@@ -1478,94 +1606,46 @@
     1075,
     1076,
     1077,
-    1078
-   ]
-  },
-  {
-   "tag": "CRI",
-   "name": "코스타리카",
-   "name_en": "Costa Rica",
-   "color": "#a1cc76",
-   "provinces": [
+    1078,
     1079,
-    1080
-   ]
-  },
-  {
-   "tag": "CSI",
-   "name": "산호해 제도",
-   "name_en": "Coral Sea Is.",
-   "color": "#9357a8",
-   "provinces": [
+    1080,
     1081
    ]
   },
   {
-   "tag": "CUB",
-   "name": "쿠바",
-   "name_en": "Cuba",
-   "color": "#a176cc",
+   "tag": "ERI",
+   "name": "에리트레아",
+   "name_en": "Eritrea",
+   "color": "#cccc76",
    "provinces": [
     1082,
-    1083,
-    1084,
-    1085,
-    1086,
-    1087
+    1083
    ]
   },
   {
-   "tag": "CUW",
-   "name": "퀴라소",
-   "name_en": "Curaçao",
-   "color": "#57a86a",
-   "provinces": [
-    1088
-   ]
-  },
-  {
-   "tag": "CYM",
-   "name": "케이맨 제도",
-   "name_en": "Cayman Is.",
+   "tag": "ESB",
+   "name": "데켈리아 지역",
+   "name_en": "Dhekelia",
    "color": "#76cccc",
    "provinces": [
-    1089
+    1084
    ]
   },
   {
-   "tag": "CYN",
-   "name": "북키프로스",
-   "name_en": "N. Cyprus",
-   "color": "#6a57a8",
-   "provinces": [
-    1090
-   ]
-  },
-  {
-   "tag": "CYP",
-   "name": "키프로스",
-   "name_en": "Cyprus",
-   "color": "#cccc76",
-   "provinces": [
-    1091
-   ]
-  },
-  {
-   "tag": "CZE",
-   "name": "체코",
-   "name_en": "Czechia",
-   "color": "#cccc76",
-   "provinces": [
-    1092,
-    1093
-   ]
-  },
-  {
-   "tag": "DEU",
-   "name": "독일",
-   "name_en": "Germany",
+   "tag": "ESP",
+   "name": "스페인",
+   "name_en": "Spain",
    "color": "#cc76cc",
    "provinces": [
+    1085,
+    1086,
+    1087,
+    1088,
+    1089,
+    1090,
+    1091,
+    1092,
+    1093,
     1094,
     1095,
     1096,
@@ -1577,53 +1657,13 @@
     1102,
     1103,
     1104,
-    1105
-   ]
-  },
-  {
-   "tag": "DJI",
-   "name": "지부티",
-   "name_en": "Djibouti",
-   "color": "#a86a57",
-   "provinces": [
-    1106
-   ]
-  },
-  {
-   "tag": "DMA",
-   "name": "도미니카 연방",
-   "name_en": "Dominica",
-   "color": "#6a57a8",
-   "provinces": [
-    1107
-   ]
-  },
-  {
-   "tag": "DNK",
-   "name": "덴마크",
-   "name_en": "Denmark",
-   "color": "#76cccc",
-   "provinces": [
+    1105,
+    1106,
+    1107,
     1108,
-    1109
-   ]
-  },
-  {
-   "tag": "DOM",
-   "name": "도미니카 공화국",
-   "name_en": "Dominican Rep.",
-   "color": "#cca176",
-   "provinces": [
+    1109,
     1110,
-    1111
-   ]
-  },
-  {
-   "tag": "DZA",
-   "name": "알제리",
-   "name_en": "Algeria",
-   "color": "#a85794",
-   "provinces": [
+    1111,
     1112,
     1113,
     1114,
@@ -1631,10 +1671,26 @@
     1116,
     1117,
     1118,
-    1119,
+    1119
+   ]
+  },
+  {
+   "tag": "EST",
+   "name": "에스토니아",
+   "name_en": "Estonia",
+   "color": "#cc76cc",
+   "provinces": [
     1120,
     1121,
-    1122,
+    1122
+   ]
+  },
+  {
+   "tag": "ETH",
+   "name": "에티오피아",
+   "name_en": "Ethiopia",
+   "color": "#57a893",
+   "provinces": [
     1123,
     1124,
     1125,
@@ -1647,30 +1703,46 @@
     1132,
     1133,
     1134,
-    1135,
-    1136,
-    1137
+    1135
    ]
   },
   {
-   "tag": "ECU",
-   "name": "에콰도르",
-   "name_en": "Ecuador",
-   "color": "#a176cc",
+   "tag": "FIN",
+   "name": "핀란드",
+   "name_en": "Finland",
+   "color": "#76cccc",
    "provinces": [
-    1138,
+    1136,
+    1137,
+    1138
+   ]
+  },
+  {
+   "tag": "FJI",
+   "name": "피지",
+   "name_en": "Fiji",
+   "color": "#76cccc",
+   "provinces": [
     1139,
     1140,
     1141,
-    1142,
+    1142
+   ]
+  },
+  {
+   "tag": "FLK",
+   "name": "포클랜드 제도",
+   "name_en": "Falkland Is.",
+   "color": "#76a1cc",
+   "provinces": [
     1143
    ]
   },
   {
-   "tag": "EGY",
-   "name": "이집트",
-   "name_en": "Egypt",
-   "color": "#6ca857",
+   "tag": "FRA",
+   "name": "프랑스",
+   "name_en": "France",
+   "color": "#57a86a",
    "provinces": [
     1144,
     1145,
@@ -1684,34 +1756,10 @@
     1153,
     1154,
     1155,
-    1156
-   ]
-  },
-  {
-   "tag": "ERI",
-   "name": "에리트레아",
-   "name_en": "Eritrea",
-   "color": "#a176cc",
-   "provinces": [
+    1156,
     1157,
-    1158
-   ]
-  },
-  {
-   "tag": "ESB",
-   "name": "데켈리아 지역",
-   "name_en": "Dhekelia",
-   "color": "#76cccc",
-   "provinces": [
-    1159
-   ]
-  },
-  {
-   "tag": "ESP",
-   "name": "스페인",
-   "name_en": "Spain",
-   "color": "#cc76cc",
-   "provinces": [
+    1158,
+    1159,
     1160,
     1161,
     1162,
@@ -1731,26 +1779,10 @@
     1176,
     1177,
     1178,
-    1179
-   ]
-  },
-  {
-   "tag": "EST",
-   "name": "에스토니아",
-   "name_en": "Estonia",
-   "color": "#a8576c",
-   "provinces": [
+    1179,
     1180,
     1181,
-    1182
-   ]
-  },
-  {
-   "tag": "ETH",
-   "name": "에티오피아",
-   "name_en": "Ethiopia",
-   "color": "#57a893",
-   "provinces": [
+    1182,
     1183,
     1184,
     1185,
@@ -1765,56 +1797,56 @@
     1194,
     1195,
     1196,
-    1197,
-    1198,
+    1197
+   ]
+  },
+  {
+   "tag": "FRO",
+   "name": "페로 제도",
+   "name_en": "Faeroe Is.",
+   "color": "#57a893",
+   "provinces": [
+    1198
+   ]
+  },
+  {
+   "tag": "FSM",
+   "name": "미크로네시아 연방",
+   "name_en": "Micronesia",
+   "color": "#576ca8",
+   "provinces": [
     1199,
     1200,
     1201,
-    1202,
-    1203,
-    1204
+    1202
    ]
   },
   {
-   "tag": "FIN",
-   "name": "핀란드",
-   "name_en": "Finland",
-   "color": "#6a57a8",
+   "tag": "GAB",
+   "name": "가봉",
+   "name_en": "Gabon",
+   "color": "#76cc76",
    "provinces": [
+    1203,
+    1204,
     1205,
     1206,
     1207,
-    1208,
-    1209
+    1208
    ]
   },
   {
-   "tag": "FJI",
-   "name": "피지",
-   "name_en": "Fiji",
-   "color": "#76cccc",
+   "tag": "GBR",
+   "name": "영국",
+   "name_en": "United Kingdom",
+   "color": "#a176cc",
    "provinces": [
+    1209,
     1210,
     1211,
     1212,
-    1213
-   ]
-  },
-  {
-   "tag": "FLK",
-   "name": "포클랜드 제도",
-   "name_en": "Falkland Is.",
-   "color": "#76a1cc",
-   "provinces": [
-    1214
-   ]
-  },
-  {
-   "tag": "FRA",
-   "name": "프랑스",
-   "name_en": "France",
-   "color": "#57a86a",
-   "provinces": [
+    1213,
+    1214,
     1215,
     1216,
     1217,
@@ -1843,32 +1875,32 @@
    ]
   },
   {
-   "tag": "FRO",
-   "name": "페로 제도",
-   "name_en": "Faeroe Is.",
-   "color": "#57a893",
-   "provinces": [
-    1240
-   ]
-  },
-  {
-   "tag": "FSM",
-   "name": "미크로네시아 연방",
-   "name_en": "Micronesia",
-   "color": "#576ca8",
-   "provinces": [
-    1241,
-    1242,
-    1243,
-    1244
-   ]
-  },
-  {
-   "tag": "GAB",
-   "name": "가봉",
-   "name_en": "Gabon",
+   "tag": "GEO",
+   "name": "조지아",
+   "name_en": "Georgia",
    "color": "#76cccc",
    "provinces": [
+    1240,
+    1241
+   ]
+  },
+  {
+   "tag": "GGY",
+   "name": "건지섬",
+   "name_en": "Guernsey",
+   "color": "#cc76a1",
+   "provinces": [
+    1242
+   ]
+  },
+  {
+   "tag": "GHA",
+   "name": "가나",
+   "name_en": "Ghana",
+   "color": "#6ca857",
+   "provinces": [
+    1243,
+    1244,
     1245,
     1246,
     1247,
@@ -1879,127 +1911,74 @@
    ]
   },
   {
-   "tag": "GBR",
-   "name": "영국",
-   "name_en": "United Kingdom",
-   "color": "#a176cc",
-   "provinces": [
-    1252,
-    1253,
-    1254,
-    1255,
-    1256,
-    1257,
-    1258,
-    1259,
-    1260,
-    1261,
-    1262,
-    1263,
-    1264
-   ]
-  },
-  {
-   "tag": "GEO",
-   "name": "조지아",
-   "name_en": "Georgia",
-   "color": "#6a57a8",
-   "provinces": [
-    1265
-   ]
-  },
-  {
-   "tag": "GGY",
-   "name": "건지섬",
-   "name_en": "Guernsey",
-   "color": "#cc76a1",
-   "provinces": [
-    1266
-   ]
-  },
-  {
-   "tag": "GHA",
-   "name": "가나",
-   "name_en": "Ghana",
-   "color": "#76cca1",
-   "provinces": [
-    1267,
-    1268,
-    1269,
-    1270,
-    1271,
-    1272,
-    1273
-   ]
-  },
-  {
    "tag": "GIB",
    "name": "지브롤터",
    "name_en": "Gibraltar",
    "color": "#57a86a",
    "provinces": [
-    1274
+    1252
    ]
   },
   {
    "tag": "GIN",
    "name": "기니",
    "name_en": "Guinea",
-   "color": "#cc76cc",
+   "color": "#a86a57",
    "provinces": [
-    1275,
-    1276,
-    1277,
-    1278,
-    1279,
-    1280,
-    1281,
-    1282
+    1253,
+    1254,
+    1255,
+    1256,
+    1257,
+    1258,
+    1259
    ]
   },
   {
    "tag": "GMB",
    "name": "감비아",
    "name_en": "Gambia",
-   "color": "#cccc76",
+   "color": "#57a86a",
    "provinces": [
-    1283
+    1260
    ]
   },
   {
    "tag": "GNB",
    "name": "기니비사우",
    "name_en": "Guinea-Bissau",
-   "color": "#a1cc76",
+   "color": "#76cca1",
    "provinces": [
-    1284,
-    1285
+    1261
    ]
   },
   {
    "tag": "GNQ",
    "name": "적도 기니",
    "name_en": "Eq. Guinea",
-   "color": "#6a57a8",
+   "color": "#576ca8",
    "provinces": [
-    1286,
-    1287,
-    1288
+    1262,
+    1263,
+    1264
    ]
   },
   {
    "tag": "GRC",
    "name": "그리스",
    "name_en": "Greece",
-   "color": "#6a57a8",
+   "color": "#76cccc",
    "provinces": [
-    1289,
-    1290,
-    1291,
-    1292,
-    1293,
-    1294,
-    1295
+    1265,
+    1266,
+    1267,
+    1268,
+    1269,
+    1270,
+    1271,
+    1272,
+    1273,
+    1274
    ]
   },
   {
@@ -2008,8 +1987,8 @@
    "name_en": "Grenada",
    "color": "#a86a57",
    "provinces": [
-    1296,
-    1297
+    1275,
+    1276
    ]
   },
   {
@@ -2018,11 +1997,7 @@
    "name_en": "Greenland",
    "color": "#a8576c",
    "provinces": [
-    1298,
-    1299,
-    1300,
-    1301,
-    1302
+    1277
    ]
   },
   {
@@ -2031,10 +2006,11 @@
    "name_en": "Guatemala",
    "color": "#5794a8",
    "provinces": [
-    1303,
-    1304,
-    1305,
-    1306
+    1278,
+    1279,
+    1280,
+    1281,
+    1282
    ]
   },
   {
@@ -2043,7 +2019,7 @@
    "name_en": "Guam",
    "color": "#5794a8",
    "provinces": [
-    1307
+    1283
    ]
   },
   {
@@ -2052,20 +2028,17 @@
    "name_en": "Guyana",
    "color": "#5794a8",
    "provinces": [
-    1308,
-    1309,
-    1310,
-    1311,
-    1312
+    1284,
+    1285
    ]
   },
   {
    "tag": "HKG",
    "name": "홍콩",
    "name_en": "Hong Kong",
-   "color": "#76cccc",
+   "color": "#57a86a",
    "provinces": [
-    1313
+    1286
    ]
   },
   {
@@ -2074,7 +2047,7 @@
    "name_en": "Heard I. and McDonald Is.",
    "color": "#cc76a1",
    "provinces": [
-    1314
+    1287
    ]
   },
   {
@@ -2083,22 +2056,23 @@
    "name_en": "Honduras",
    "color": "#cca176",
    "provinces": [
-    1315,
-    1316,
-    1317,
-    1318,
-    1319,
-    1320
+    1288,
+    1289,
+    1290,
+    1291,
+    1292,
+    1293
    ]
   },
   {
    "tag": "HRV",
    "name": "크로아티아",
    "name_en": "Croatia",
-   "color": "#6a57a8",
+   "color": "#a85794",
    "provinces": [
-    1321,
-    1322
+    1294,
+    1295,
+    1296
    ]
   },
   {
@@ -2107,7 +2081,7 @@
    "name_en": "Haiti",
    "color": "#576ca8",
    "provinces": [
-    1323
+    1297
    ]
   },
   {
@@ -2116,9 +2090,14 @@
    "name_en": "Hungary",
    "color": "#cccc76",
    "provinces": [
-    1324,
-    1325,
-    1326
+    1298,
+    1299,
+    1300,
+    1301,
+    1302,
+    1303,
+    1304,
+    1305
    ]
   },
   {
@@ -2127,6 +2106,27 @@
    "name_en": "Indonesia",
    "color": "#a8576c",
    "provinces": [
+    1306,
+    1307,
+    1308,
+    1309,
+    1310,
+    1311,
+    1312,
+    1313,
+    1314,
+    1315,
+    1316,
+    1317,
+    1318,
+    1319,
+    1320,
+    1321,
+    1322,
+    1323,
+    1324,
+    1325,
+    1326,
     1327,
     1328,
     1329,
@@ -2148,8 +2148,24 @@
     1345,
     1346,
     1347,
-    1348,
-    1349,
+    1348
+   ]
+  },
+  {
+   "tag": "IMN",
+   "name": "맨섬",
+   "name_en": "Isle of Man",
+   "color": "#7676cc",
+   "provinces": [
+    1349
+   ]
+  },
+  {
+   "tag": "IND",
+   "name": "인도",
+   "name_en": "India",
+   "color": "#57a86a",
+   "provinces": [
     1350,
     1351,
     1352,
@@ -2177,24 +2193,8 @@
     1374,
     1375,
     1376,
-    1377
-   ]
-  },
-  {
-   "tag": "IMN",
-   "name": "맨섬",
-   "name_en": "Isle of Man",
-   "color": "#7676cc",
-   "provinces": [
-    1378
-   ]
-  },
-  {
-   "tag": "IND",
-   "name": "인도",
-   "name_en": "India",
-   "color": "#76cccc",
-   "provinces": [
+    1377,
+    1378,
     1379,
     1380,
     1381,
@@ -2263,44 +2263,12 @@
     1444,
     1445,
     1446,
-    1447
-   ]
-  },
-  {
-   "tag": "IOA",
-   "name": "호주령 인도양 지역",
-   "name_en": "Indian Ocean Ter.",
-   "color": "#a89357",
-   "provinces": [
+    1447,
     1448,
-    1449
-   ]
-  },
-  {
-   "tag": "IOT",
-   "name": "영국령 인도양 지역",
-   "name_en": "Br. Indian Ocean Ter.",
-   "color": "#cc76a1",
-   "provinces": [
-    1450
-   ]
-  },
-  {
-   "tag": "IRL",
-   "name": "아일랜드",
-   "name_en": "Ireland",
-   "color": "#6ca857",
-   "provinces": [
+    1449,
+    1450,
     1451,
-    1452
-   ]
-  },
-  {
-   "tag": "IRN",
-   "name": "이란",
-   "name_en": "Iran",
-   "color": "#576ca8",
-   "provinces": [
+    1452,
     1453,
     1454,
     1455,
@@ -2337,15 +2305,7 @@
     1486,
     1487,
     1488,
-    1489
-   ]
-  },
-  {
-   "tag": "IRQ",
-   "name": "이라크",
-   "name_en": "Iraq",
-   "color": "#a86a57",
-   "provinces": [
+    1489,
     1490,
     1491,
     1492,
@@ -2355,81 +2315,57 @@
     1496,
     1497,
     1498,
-    1499,
+    1499
+   ]
+  },
+  {
+   "tag": "IOA",
+   "name": "호주령 인도양 지역",
+   "name_en": "Indian Ocean Ter.",
+   "color": "#a89357",
+   "provinces": [
     1500,
     1501
    ]
   },
   {
-   "tag": "ISL",
-   "name": "아이슬란드",
-   "name_en": "Iceland",
-   "color": "#cca176",
+   "tag": "IOT",
+   "name": "영국령 인도양 지역",
+   "name_en": "Br. Indian Ocean Ter.",
+   "color": "#cc76a1",
    "provinces": [
-    1502,
-    1503
+    1502
    ]
   },
   {
-   "tag": "ISR",
-   "name": "이스라엘",
-   "name_en": "Israel",
-   "color": "#a8576c",
+   "tag": "IRL",
+   "name": "아일랜드",
+   "name_en": "Ireland",
+   "color": "#6ca857",
    "provinces": [
-    1504
-   ]
-  },
-  {
-   "tag": "ITA",
-   "name": "이탈리아",
-   "name_en": "Italy",
-   "color": "#cc76cc",
-   "provinces": [
+    1503,
+    1504,
     1505,
-    1506,
+    1506
+   ]
+  },
+  {
+   "tag": "IRN",
+   "name": "이란",
+   "name_en": "Iran",
+   "color": "#76cccc",
+   "provinces": [
     1507,
     1508,
     1509,
     1510,
     1511,
     1512,
-    1513
-   ]
-  },
-  {
-   "tag": "JAM",
-   "name": "자메이카",
-   "name_en": "Jamaica",
-   "color": "#cc76a1",
-   "provinces": [
-    1514
-   ]
-  },
-  {
-   "tag": "JEY",
-   "name": "저지섬",
-   "name_en": "Jersey",
-   "color": "#6a57a8",
-   "provinces": [
-    1515
-   ]
-  },
-  {
-   "tag": "JOR",
-   "name": "요르단",
-   "name_en": "Jordan",
-   "color": "#cccc76",
-   "provinces": [
+    1513,
+    1514,
+    1515,
     1516,
-    1517
-   ]
-  },
-  {
-   "tag": "JPN",
-   "name": "일본",
-   "name_en": "Japan",
-   "color": "#76cc76",
-   "provinces": [
+    1517,
     1518,
     1519,
     1520,
@@ -2443,33 +2379,9 @@
     1528,
     1529,
     1530,
-    1531
-   ]
-  },
-  {
-   "tag": "KAB",
-   "name": "바이코누르",
-   "name_en": "Baikonur",
-   "color": "#57a86a",
-   "provinces": [
-    1532
-   ]
-  },
-  {
-   "tag": "KAS",
-   "name": "시아첸 빙하",
-   "name_en": "Siachen Glacier",
-   "color": "#cccc76",
-   "provinces": [
-    1533
-   ]
-  },
-  {
-   "tag": "KAZ",
-   "name": "카자흐스탄",
-   "name_en": "Kazakhstan",
-   "color": "#cc76cc",
-   "provinces": [
+    1531,
+    1532,
+    1533,
     1534,
     1535,
     1536,
@@ -2498,7 +2410,15 @@
     1559,
     1560,
     1561,
-    1562,
+    1562
+   ]
+  },
+  {
+   "tag": "IRQ",
+   "name": "이라크",
+   "name_en": "Iraq",
+   "color": "#6ca857",
+   "provinces": [
     1563,
     1564,
     1565,
@@ -2521,21 +2441,37 @@
     1582,
     1583,
     1584,
-    1585,
-    1586,
-    1587,
-    1588,
-    1589,
-    1590,
-    1591
+    1585
    ]
   },
   {
-   "tag": "KEN",
-   "name": "케냐",
-   "name_en": "Kenya",
-   "color": "#a1cc76",
+   "tag": "ISL",
+   "name": "아이슬란드",
+   "name_en": "Iceland",
+   "color": "#cca176",
    "provinces": [
+    1586
+   ]
+  },
+  {
+   "tag": "ISR",
+   "name": "이스라엘",
+   "name_en": "Israel",
+   "color": "#a176cc",
+   "provinces": [
+    1587
+   ]
+  },
+  {
+   "tag": "ITA",
+   "name": "이탈리아",
+   "name_en": "Italy",
+   "color": "#cc76cc",
+   "provinces": [
+    1588,
+    1589,
+    1590,
+    1591,
     1592,
     1593,
     1594,
@@ -2548,127 +2484,71 @@
     1601,
     1602,
     1603,
-    1604
+    1604,
+    1605,
+    1606,
+    1607
    ]
   },
   {
-   "tag": "KGZ",
-   "name": "키르기스스탄",
-   "name_en": "Kyrgyzstan",
-   "color": "#cccc76",
+   "tag": "JAM",
+   "name": "자메이카",
+   "name_en": "Jamaica",
+   "color": "#cc76a1",
    "provinces": [
-    1605,
-    1606,
-    1607,
-    1608,
+    1608
+   ]
+  },
+  {
+   "tag": "JEY",
+   "name": "저지섬",
+   "name_en": "Jersey",
+   "color": "#6a57a8",
+   "provinces": [
     1609
    ]
   },
   {
-   "tag": "KHM",
-   "name": "캄보디아",
-   "name_en": "Cambodia",
-   "color": "#94a857",
+   "tag": "JOR",
+   "name": "요르단",
+   "name_en": "Jordan",
+   "color": "#cc7676",
    "provinces": [
     1610,
     1611,
     1612,
     1613,
-    1614
+    1614,
+    1615
    ]
   },
   {
-   "tag": "KIR",
-   "name": "키리바시",
-   "name_en": "Kiribati",
-   "color": "#6ca857",
+   "tag": "JPN",
+   "name": "일본",
+   "name_en": "Japan",
+   "color": "#76cc76",
    "provinces": [
-    1615,
-    1616
-   ]
-  },
-  {
-   "tag": "KNA",
-   "name": "세인트키츠 네비스",
-   "name_en": "St. Kitts and Nevis",
-   "color": "#a176cc",
-   "provinces": [
+    1616,
     1617,
-    1618
-   ]
-  },
-  {
-   "tag": "KOR",
-   "name": "대한민국",
-   "name_en": "South Korea",
-   "color": "#cc7676",
-   "provinces": [
+    1618,
     1619,
     1620,
     1621,
     1622,
-    1623
-   ]
-  },
-  {
-   "tag": "KOS",
-   "name": "코소보",
-   "name_en": "Kosovo",
-   "color": "#a176cc",
-   "provinces": [
-    1624
-   ]
-  },
-  {
-   "tag": "KWT",
-   "name": "쿠웨이트",
-   "name_en": "Kuwait",
-   "color": "#76cc76",
-   "provinces": [
-    1625
-   ]
-  },
-  {
-   "tag": "LAO",
-   "name": "라오스",
-   "name_en": "Laos",
-   "color": "#cc76cc",
-   "provinces": [
+    1623,
+    1624,
+    1625,
     1626,
     1627,
     1628,
     1629,
     1630,
-    1631
-   ]
-  },
-  {
-   "tag": "LBN",
-   "name": "레바논",
-   "name_en": "Lebanon",
-   "color": "#cccc76",
-   "provinces": [
-    1632
-   ]
-  },
-  {
-   "tag": "LBR",
-   "name": "라이베리아",
-   "name_en": "Liberia",
-   "color": "#76cca1",
-   "provinces": [
+    1631,
+    1632,
     1633,
     1634,
     1635,
-    1636
-   ]
-  },
-  {
-   "tag": "LBY",
-   "name": "리비아",
-   "name_en": "Libya",
-   "color": "#76cccc",
-   "provinces": [
+    1636,
     1637,
     1638,
     1639,
@@ -2687,101 +2567,45 @@
     1652,
     1653,
     1654,
-    1655
-   ]
-  },
-  {
-   "tag": "LCA",
-   "name": "세인트루시아",
-   "name_en": "Saint Lucia",
-   "color": "#6a57a8",
-   "provinces": [
-    1656
-   ]
-  },
-  {
-   "tag": "LIE",
-   "name": "리히텐슈타인",
-   "name_en": "Liechtenstein",
-   "color": "#cc76cc",
-   "provinces": [
-    1657
-   ]
-  },
-  {
-   "tag": "LKA",
-   "name": "스리랑카",
-   "name_en": "Sri Lanka",
-   "color": "#76cca1",
-   "provinces": [
+    1655,
+    1656,
+    1657,
     1658,
     1659,
     1660
    ]
   },
   {
-   "tag": "LSO",
-   "name": "레소토",
-   "name_en": "Lesotho",
-   "color": "#576ca8",
+   "tag": "KAB",
+   "name": "바이코누르",
+   "name_en": "Baikonur",
+   "color": "#a86a57",
    "provinces": [
     1661
    ]
   },
   {
-   "tag": "LTU",
-   "name": "리투아니아",
-   "name_en": "Lithuania",
-   "color": "#a86a57",
-   "provinces": [
-    1662,
-    1663
-   ]
-  },
-  {
-   "tag": "LUX",
-   "name": "룩셈부르크",
-   "name_en": "Luxembourg",
+   "tag": "KAS",
+   "name": "시아첸 빙하",
+   "name_en": "Siachen Glacier",
    "color": "#76cccc",
    "provinces": [
-    1664
+    1662
    ]
   },
   {
-   "tag": "LVA",
-   "name": "라트비아",
-   "name_en": "Latvia",
-   "color": "#576ca8",
+   "tag": "KAZ",
+   "name": "카자흐스탄",
+   "name_en": "Kazakhstan",
+   "color": "#76cccc",
    "provinces": [
+    1663,
+    1664,
     1665,
     1666,
-    1667
-   ]
-  },
-  {
-   "tag": "MAC",
-   "name": "마카오",
-   "name_en": "Macao",
-   "color": "#76cccc",
-   "provinces": [
-    1668
-   ]
-  },
-  {
-   "tag": "MAF",
-   "name": "생마르탱",
-   "name_en": "St-Martin",
-   "color": "#576ca8",
-   "provinces": [
-    1669
-   ]
-  },
-  {
-   "tag": "MAR",
-   "name": "모로코",
-   "name_en": "Morocco",
-   "color": "#57a86a",
-   "provinces": [
+    1667,
+    1668,
+    1669,
     1670,
     1671,
     1672,
@@ -2791,33 +2615,9 @@
     1676,
     1677,
     1678,
-    1679
-   ]
-  },
-  {
-   "tag": "MCO",
-   "name": "모나코",
-   "name_en": "Monaco",
-   "color": "#cc76cc",
-   "provinces": [
-    1680
-   ]
-  },
-  {
-   "tag": "MDA",
-   "name": "몰도바",
-   "name_en": "Moldova",
-   "color": "#cccc76",
-   "provinces": [
-    1681
-   ]
-  },
-  {
-   "tag": "MDG",
-   "name": "마다가스카르",
-   "name_en": "Madagascar",
-   "color": "#a85794",
-   "provinces": [
+    1679,
+    1680,
+    1681,
     1682,
     1683,
     1684,
@@ -2831,31 +2631,47 @@
     1692,
     1693,
     1694,
-    1695,
+    1695
+   ]
+  },
+  {
+   "tag": "KEN",
+   "name": "케냐",
+   "name_en": "Kenya",
+   "color": "#a176cc",
+   "provinces": [
     1696,
     1697,
     1698,
     1699,
-    1700
-   ]
-  },
-  {
-   "tag": "MDV",
-   "name": "몰디브",
-   "name_en": "Maldives",
-   "color": "#a176cc",
-   "provinces": [
+    1700,
     1701,
     1702,
     1703,
     1704,
     1705,
-    1706,
+    1706
+   ]
+  },
+  {
+   "tag": "KGZ",
+   "name": "키르기스스탄",
+   "name_en": "Kyrgyzstan",
+   "color": "#6ca857",
+   "provinces": [
     1707,
     1708,
     1709,
     1710,
-    1711,
+    1711
+   ]
+  },
+  {
+   "tag": "KHM",
+   "name": "캄보디아",
+   "name_en": "Cambodia",
+   "color": "#cc76cc",
+   "provinces": [
     1712,
     1713,
     1714,
@@ -2864,19 +2680,35 @@
     1717,
     1718,
     1719,
-    1720,
-    1721
+    1720
    ]
   },
   {
-   "tag": "MEX",
-   "name": "멕시코",
-   "name_en": "Mexico",
-   "color": "#cc76cc",
+   "tag": "KIR",
+   "name": "키리바시",
+   "name_en": "Kiribati",
+   "color": "#6ca857",
    "provinces": [
-    1722,
+    1721,
+    1722
+   ]
+  },
+  {
+   "tag": "KNA",
+   "name": "세인트키츠 네비스",
+   "name_en": "St. Kitts and Nevis",
+   "color": "#a176cc",
+   "provinces": [
     1723,
-    1724,
+    1724
+   ]
+  },
+  {
+   "tag": "KOR",
+   "name": "대한민국",
+   "name_en": "South Korea",
+   "color": "#cc7676",
+   "provinces": [
     1725,
     1726,
     1727,
@@ -2888,19 +2720,67 @@
     1733,
     1734,
     1735,
-    1736,
-    1737,
-    1738,
+    1736
+   ]
+  },
+  {
+   "tag": "KOS",
+   "name": "코소보",
+   "name_en": "Kosovo",
+   "color": "#cc76cc",
+   "provinces": [
+    1737
+   ]
+  },
+  {
+   "tag": "KWT",
+   "name": "쿠웨이트",
+   "name_en": "Kuwait",
+   "color": "#cc7676",
+   "provinces": [
+    1738
+   ]
+  },
+  {
+   "tag": "LAO",
+   "name": "라오스",
+   "name_en": "Laos",
+   "color": "#cccc76",
+   "provinces": [
     1739,
     1740,
     1741,
     1742,
     1743,
-    1744,
-    1745,
+    1744
+   ]
+  },
+  {
+   "tag": "LBN",
+   "name": "레바논",
+   "name_en": "Lebanon",
+   "color": "#94a857",
+   "provinces": [
+    1745
+   ]
+  },
+  {
+   "tag": "LBR",
+   "name": "라이베리아",
+   "name_en": "Liberia",
+   "color": "#76cc76",
+   "provinces": [
     1746,
     1747,
-    1748,
+    1748
+   ]
+  },
+  {
+   "tag": "LBY",
+   "name": "리비아",
+   "name_en": "Libya",
+   "color": "#57a86a",
+   "provinces": [
     1749,
     1750,
     1751,
@@ -2910,75 +2790,139 @@
     1755,
     1756,
     1757,
-    1758,
-    1759,
-    1760,
-    1761,
-    1762
+    1758
    ]
   },
   {
-   "tag": "MHL",
-   "name": "마셜 제도",
-   "name_en": "Marshall Is.",
-   "color": "#9357a8",
+   "tag": "LCA",
+   "name": "세인트루시아",
+   "name_en": "Saint Lucia",
+   "color": "#6a57a8",
    "provinces": [
-    1763,
+    1759
+   ]
+  },
+  {
+   "tag": "LIE",
+   "name": "리히텐슈타인",
+   "name_en": "Liechtenstein",
+   "color": "#cc76cc",
+   "provinces": [
+    1760
+   ]
+  },
+  {
+   "tag": "LKA",
+   "name": "스리랑카",
+   "name_en": "Sri Lanka",
+   "color": "#76cca1",
+   "provinces": [
+    1761,
+    1762,
+    1763
+   ]
+  },
+  {
+   "tag": "LSO",
+   "name": "레소토",
+   "name_en": "Lesotho",
+   "color": "#576ca8",
+   "provinces": [
     1764
    ]
   },
   {
-   "tag": "MKD",
-   "name": "북마케도니아",
-   "name_en": "North Macedonia",
-   "color": "#76cccc",
+   "tag": "LTU",
+   "name": "리투아니아",
+   "name_en": "Lithuania",
+   "color": "#a85794",
    "provinces": [
-    1765
-   ]
-  },
-  {
-   "tag": "MLI",
-   "name": "말리",
-   "name_en": "Mali",
-   "color": "#76cccc",
-   "provinces": [
+    1765,
     1766,
     1767,
     1768,
-    1769,
-    1770,
+    1769
+   ]
+  },
+  {
+   "tag": "LUX",
+   "name": "룩셈부르크",
+   "name_en": "Luxembourg",
+   "color": "#76cccc",
+   "provinces": [
+    1770
+   ]
+  },
+  {
+   "tag": "LVA",
+   "name": "라트비아",
+   "name_en": "Latvia",
+   "color": "#cccc76",
+   "provinces": [
     1771,
     1772,
-    1773,
-    1774,
-    1775,
+    1773
+   ]
+  },
+  {
+   "tag": "MAC",
+   "name": "마카오",
+   "name_en": "Macao",
+   "color": "#57a86a",
+   "provinces": [
+    1774
+   ]
+  },
+  {
+   "tag": "MAF",
+   "name": "생마르탱",
+   "name_en": "St-Martin",
+   "color": "#576ca8",
+   "provinces": [
+    1775
+   ]
+  },
+  {
+   "tag": "MAR",
+   "name": "모로코",
+   "name_en": "Morocco",
+   "color": "#76cc76",
+   "provinces": [
     1776,
     1777,
     1778,
     1779,
     1780,
-    1781
+    1781,
+    1782,
+    1783
    ]
   },
   {
-   "tag": "MLT",
-   "name": "몰타",
-   "name_en": "Malta",
-   "color": "#76cca1",
+   "tag": "MCO",
+   "name": "모나코",
+   "name_en": "Monaco",
+   "color": "#cc76cc",
    "provinces": [
-    1782
+    1784
    ]
   },
   {
-   "tag": "MMR",
-   "name": "미얀마",
-   "name_en": "Myanmar",
+   "tag": "MDA",
+   "name": "몰도바",
+   "name_en": "Moldova",
    "color": "#cccc76",
    "provinces": [
-    1783,
-    1784,
     1785,
-    1786,
+    1786
+   ]
+  },
+  {
+   "tag": "MDG",
+   "name": "마다가스카르",
+   "name_en": "Madagascar",
+   "color": "#a85794",
+   "provinces": [
     1787,
     1788,
     1789,
@@ -2994,20 +2938,12 @@
    ]
   },
   {
-   "tag": "MNE",
-   "name": "몬테네그로",
-   "name_en": "Montenegro",
-   "color": "#a8576c",
+   "tag": "MDV",
+   "name": "몰디브",
+   "name_en": "Maldives",
+   "color": "#a176cc",
    "provinces": [
-    1799
-   ]
-  },
-  {
-   "tag": "MNG",
-   "name": "몽골",
-   "name_en": "Mongolia",
-   "color": "#cc76cc",
-   "provinces": [
+    1799,
     1800,
     1801,
     1802,
@@ -3027,7 +2963,15 @@
     1816,
     1817,
     1818,
-    1819,
+    1819
+   ]
+  },
+  {
+   "tag": "MEX",
+   "name": "멕시코",
+   "name_en": "Mexico",
+   "color": "#cc76cc",
+   "provinces": [
     1820,
     1821,
     1822,
@@ -3038,27 +2982,11 @@
     1827,
     1828,
     1829,
-    1830
-   ]
-  },
-  {
-   "tag": "MNP",
-   "name": "북마리아나 제도",
-   "name_en": "N. Mariana Is.",
-   "color": "#a86a57",
-   "provinces": [
+    1830,
     1831,
     1832,
     1833,
-    1834
-   ]
-  },
-  {
-   "tag": "MOZ",
-   "name": "모잠비크",
-   "name_en": "Mozambique",
-   "color": "#76cccc",
-   "provinces": [
+    1834,
     1835,
     1836,
     1837,
@@ -3079,15 +3007,7 @@
     1852,
     1853,
     1854,
-    1855
-   ]
-  },
-  {
-   "tag": "MRT",
-   "name": "모리타니",
-   "name_en": "Mauritania",
-   "color": "#cccc76",
-   "provinces": [
+    1855,
     1856,
     1857,
     1858,
@@ -3098,46 +3018,38 @@
     1863,
     1864,
     1865,
-    1866
-   ]
-  },
-  {
-   "tag": "MSR",
-   "name": "몬트세랫",
-   "name_en": "Montserrat",
-   "color": "#76cc76",
-   "provinces": [
-    1867
-   ]
-  },
-  {
-   "tag": "MUS",
-   "name": "모리셔스",
-   "name_en": "Mauritius",
-   "color": "#a1cc76",
-   "provinces": [
+    1866,
+    1867,
     1868,
     1869,
-    1870
+    1870,
+    1871
    ]
   },
   {
-   "tag": "MWI",
-   "name": "말라위",
-   "name_en": "Malawi",
-   "color": "#6ca857",
+   "tag": "MHL",
+   "name": "마셜 제도",
+   "name_en": "Marshall Is.",
+   "color": "#9357a8",
    "provinces": [
-    1871,
     1872,
-    1873,
+    1873
+   ]
+  },
+  {
+   "tag": "MKD",
+   "name": "북마케도니아",
+   "name_en": "North Macedonia",
+   "color": "#cccc76",
+   "provinces": [
     1874,
     1875
    ]
   },
   {
-   "tag": "MYS",
-   "name": "말레이시아",
-   "name_en": "Malaysia",
+   "tag": "MLI",
+   "name": "말리",
+   "name_en": "Mali",
    "color": "#76cc76",
    "provinces": [
     1876,
@@ -3153,12 +3065,20 @@
    ]
   },
   {
-   "tag": "NAM",
-   "name": "나미비아",
-   "name_en": "Namibia",
-   "color": "#57a86a",
+   "tag": "MLT",
+   "name": "몰타",
+   "name_en": "Malta",
+   "color": "#76cca1",
    "provinces": [
-    1886,
+    1886
+   ]
+  },
+  {
+   "tag": "MMR",
+   "name": "미얀마",
+   "name_en": "Myanmar",
+   "color": "#6a57a8",
+   "provinces": [
     1887,
     1888,
     1889,
@@ -3177,21 +3097,21 @@
    ]
   },
   {
-   "tag": "NCL",
-   "name": "누벨칼레도니",
-   "name_en": "New Caledonia",
-   "color": "#76cccc",
+   "tag": "MNE",
+   "name": "몬테네그로",
+   "name_en": "Montenegro",
+   "color": "#576ca8",
    "provinces": [
-    1902,
-    1903
+    1902
    ]
   },
   {
-   "tag": "NER",
-   "name": "니제르",
-   "name_en": "Niger",
-   "color": "#cccc76",
+   "tag": "MNG",
+   "name": "몽골",
+   "name_en": "Mongolia",
+   "color": "#76cccc",
    "provinces": [
+    1903,
     1904,
     1905,
     1906,
@@ -3202,32 +3122,32 @@
     1911,
     1912,
     1913,
-    1914
-   ]
-  },
-  {
-   "tag": "NFK",
-   "name": "노퍽섬",
-   "name_en": "Norfolk Island",
-   "color": "#57a893",
-   "provinces": [
-    1915
-   ]
-  },
-  {
-   "tag": "NGA",
-   "name": "나이지리아",
-   "name_en": "Nigeria",
-   "color": "#6ca857",
-   "provinces": [
+    1914,
+    1915,
     1916,
     1917,
     1918,
-    1919,
+    1919
+   ]
+  },
+  {
+   "tag": "MNP",
+   "name": "북마리아나 제도",
+   "name_en": "N. Mariana Is.",
+   "color": "#a86a57",
+   "provinces": [
     1920,
     1921,
     1922,
-    1923,
+    1923
+   ]
+  },
+  {
+   "tag": "MOZ",
+   "name": "모잠비크",
+   "name_en": "Mozambique",
+   "color": "#76cccc",
+   "provinces": [
     1924,
     1925,
     1926,
@@ -3240,112 +3160,128 @@
     1933,
     1934,
     1935,
-    1936,
+    1936
+   ]
+  },
+  {
+   "tag": "MRT",
+   "name": "모리타니",
+   "name_en": "Mauritania",
+   "color": "#76a1cc",
+   "provinces": [
     1937,
     1938,
-    1939,
-    1940,
-    1941,
-    1942
+    1939
    ]
   },
   {
-   "tag": "NIC",
-   "name": "니카라과",
-   "name_en": "Nicaragua",
-   "color": "#576ca8",
+   "tag": "MSR",
+   "name": "몬트세랫",
+   "name_en": "Montserrat",
+   "color": "#76cc76",
    "provinces": [
-    1943,
+    1940
+   ]
+  },
+  {
+   "tag": "MUS",
+   "name": "모리셔스",
+   "name_en": "Mauritius",
+   "color": "#a1cc76",
+   "provinces": [
+    1941,
+    1942,
+    1943
+   ]
+  },
+  {
+   "tag": "MWI",
+   "name": "말라위",
+   "name_en": "Malawi",
+   "color": "#6ca857",
+   "provinces": [
     1944,
     1945,
-    1946
-   ]
-  },
-  {
-   "tag": "NIU",
-   "name": "니우에",
-   "name_en": "Niue",
-   "color": "#cc76cc",
-   "provinces": [
+    1946,
     1947
    ]
   },
   {
-   "tag": "NLD",
-   "name": "네덜란드",
-   "name_en": "Netherlands",
-   "color": "#57a86a",
+   "tag": "MYS",
+   "name": "말레이시아",
+   "name_en": "Malaysia",
+   "color": "#cc76cc",
    "provinces": [
     1948,
     1949,
     1950,
-    1951
-   ]
-  },
-  {
-   "tag": "NOR",
-   "name": "노르웨이",
-   "name_en": "Norway",
-   "color": "#cc76cc",
-   "provinces": [
+    1951,
     1952,
     1953,
     1954,
     1955,
     1956,
-    1957
-   ]
-  },
-  {
-   "tag": "NPL",
-   "name": "네팔",
-   "name_en": "Nepal",
-   "color": "#cccc76",
-   "provinces": [
+    1957,
     1958,
-    1959
-   ]
-  },
-  {
-   "tag": "NRU",
-   "name": "나우루",
-   "name_en": "Nauru",
-   "color": "#cca176",
-   "provinces": [
+    1959,
     1960
    ]
   },
   {
-   "tag": "NZL",
-   "name": "뉴질랜드",
-   "name_en": "New Zealand",
-   "color": "#cc7676",
+   "tag": "NAM",
+   "name": "나미비아",
+   "name_en": "Namibia",
+   "color": "#57a86a",
    "provinces": [
     1961,
     1962,
     1963,
     1964,
     1965,
-    1966,
+    1966
+   ]
+  },
+  {
+   "tag": "NCL",
+   "name": "누벨칼레도니",
+   "name_en": "New Caledonia",
+   "color": "#76cccc",
+   "provinces": [
     1967,
-    1968,
+    1968
+   ]
+  },
+  {
+   "tag": "NER",
+   "name": "니제르",
+   "name_en": "Niger",
+   "color": "#cccc76",
+   "provinces": [
     1969,
     1970,
     1971,
     1972,
-    1973,
-    1974,
-    1975,
-    1976,
-    1977
+    1973
    ]
   },
   {
-   "tag": "OMN",
-   "name": "오만",
-   "name_en": "Oman",
-   "color": "#57a86a",
+   "tag": "NFK",
+   "name": "노퍽섬",
+   "name_en": "Norfolk Island",
+   "color": "#57a893",
    "provinces": [
+    1974
+   ]
+  },
+  {
+   "tag": "NGA",
+   "name": "나이지리아",
+   "name_en": "Nigeria",
+   "color": "#6ca857",
+   "provinces": [
+    1975,
+    1976,
+    1977,
     1978,
     1979,
     1980,
@@ -3354,15 +3290,7 @@
     1983,
     1984,
     1985,
-    1986
-   ]
-  },
-  {
-   "tag": "PAK",
-   "name": "파키스탄",
-   "name_en": "Pakistan",
-   "color": "#cc76cc",
-   "provinces": [
+    1986,
     1987,
     1988,
     1989,
@@ -3378,43 +3306,43 @@
     1999,
     2000,
     2001,
-    2002
-   ]
-  },
-  {
-   "tag": "PAN",
-   "name": "파나마",
-   "name_en": "Panama",
-   "color": "#cc76cc",
-   "provinces": [
+    2002,
     2003,
     2004,
-    2005
-   ]
-  },
-  {
-   "tag": "PCN",
-   "name": "핏케언 제도",
-   "name_en": "Pitcairn Is.",
-   "color": "#a86a57",
-   "provinces": [
-    2006
-   ]
-  },
-  {
-   "tag": "PER",
-   "name": "페루",
-   "name_en": "Peru",
-   "color": "#cccc76",
-   "provinces": [
+    2005,
+    2006,
     2007,
-    2008,
+    2008
+   ]
+  },
+  {
+   "tag": "NIC",
+   "name": "니카라과",
+   "name_en": "Nicaragua",
+   "color": "#576ca8",
+   "provinces": [
     2009,
     2010,
     2011,
     2012,
-    2013,
-    2014,
+    2013
+   ]
+  },
+  {
+   "tag": "NIU",
+   "name": "니우에",
+   "name_en": "Niue",
+   "color": "#cc76cc",
+   "provinces": [
+    2014
+   ]
+  },
+  {
+   "tag": "NLD",
+   "name": "네덜란드",
+   "name_en": "Netherlands",
+   "color": "#57a86a",
+   "provinces": [
     2015,
     2016,
     2017,
@@ -3422,35 +3350,51 @@
     2019,
     2020,
     2021,
-    2022,
+    2022
+   ]
+  },
+  {
+   "tag": "NOR",
+   "name": "노르웨이",
+   "name_en": "Norway",
+   "color": "#cc76cc",
+   "provinces": [
     2023,
     2024,
     2025,
-    2026,
+    2026
+   ]
+  },
+  {
+   "tag": "NPL",
+   "name": "네팔",
+   "name_en": "Nepal",
+   "color": "#76cccc",
+   "provinces": [
     2027,
     2028,
     2029,
     2030,
-    2031,
-    2032,
-    2033
+    2031
    ]
   },
   {
-   "tag": "PGA",
-   "name": "웨이크섬",
-   "name_en": "Spratly Is.",
+   "tag": "NRU",
+   "name": "나우루",
+   "name_en": "Nauru",
+   "color": "#cca176",
+   "provinces": [
+    2032
+   ]
+  },
+  {
+   "tag": "NZL",
+   "name": "뉴질랜드",
+   "name_en": "New Zealand",
    "color": "#cc7676",
    "provinces": [
-    2034
-   ]
-  },
-  {
-   "tag": "PHL",
-   "name": "필리핀",
-   "name_en": "Philippines",
-   "color": "#cccc76",
-   "provinces": [
+    2033,
+    2034,
     2035,
     2036,
     2037,
@@ -3462,40 +3406,40 @@
     2043,
     2044,
     2045,
-    2046,
+    2046
+   ]
+  },
+  {
+   "tag": "OMN",
+   "name": "오만",
+   "name_en": "Oman",
+   "color": "#57a86a",
+   "provinces": [
     2047,
     2048,
     2049,
     2050,
     2051,
-    2052,
+    2052
+   ]
+  },
+  {
+   "tag": "PAK",
+   "name": "파키스탄",
+   "name_en": "Pakistan",
+   "color": "#6a57a8",
+   "provinces": [
     2053,
     2054,
     2055,
     2056,
-    2057
-   ]
-  },
-  {
-   "tag": "PLW",
-   "name": "팔라우",
-   "name_en": "Palau",
-   "color": "#76cccc",
-   "provinces": [
+    2057,
     2058,
     2059,
     2060,
     2061,
     2062,
-    2063
-   ]
-  },
-  {
-   "tag": "PNG",
-   "name": "파푸아뉴기니",
-   "name_en": "Papua New Guinea",
-   "color": "#76cccc",
-   "provinces": [
+    2063,
     2064,
     2065,
     2066,
@@ -3505,21 +3449,37 @@
     2070,
     2071,
     2072,
-    2073,
-    2074,
-    2075,
-    2076,
-    2077,
-    2078,
-    2079
+    2073
    ]
   },
   {
-   "tag": "POL",
-   "name": "폴란드",
-   "name_en": "Poland",
-   "color": "#576ca8",
+   "tag": "PAN",
+   "name": "파나마",
+   "name_en": "Panama",
+   "color": "#cc76cc",
    "provinces": [
+    2074,
+    2075,
+    2076
+   ]
+  },
+  {
+   "tag": "PCN",
+   "name": "핏케언 제도",
+   "name_en": "Pitcairn Is.",
+   "color": "#a86a57",
+   "provinces": [
+    2077
+   ]
+  },
+  {
+   "tag": "PER",
+   "name": "페루",
+   "name_en": "Peru",
+   "color": "#cccc76",
+   "provinces": [
+    2078,
+    2079,
     2080,
     2081,
     2082,
@@ -3531,24 +3491,8 @@
     2088,
     2089,
     2090,
-    2091
-   ]
-  },
-  {
-   "tag": "PRI",
-   "name": "푸에르토리코",
-   "name_en": "Puerto Rico",
-   "color": "#cc7676",
-   "provinces": [
-    2092
-   ]
-  },
-  {
-   "tag": "PRK",
-   "name": "조선민주주의인민공화국",
-   "name_en": "North Korea",
-   "color": "#576ca8",
-   "provinces": [
+    2091,
+    2092,
     2093,
     2094,
     2095,
@@ -3556,23 +3500,23 @@
    ]
   },
   {
-   "tag": "PRT",
-   "name": "포르투갈",
-   "name_en": "Portugal",
-   "color": "#57a86a",
+   "tag": "PGA",
+   "name": "웨이크섬",
+   "name_en": "Spratly Is.",
+   "color": "#cc7676",
    "provinces": [
-    2097,
-    2098,
-    2099,
-    2100
+    2097
    ]
   },
   {
-   "tag": "PRY",
-   "name": "파라과이",
-   "name_en": "Paraguay",
+   "tag": "PHL",
+   "name": "필리핀",
+   "name_en": "Philippines",
    "color": "#cccc76",
    "provinces": [
+    2098,
+    2099,
+    2100,
     2101,
     2102,
     2103,
@@ -3583,47 +3527,15 @@
     2108,
     2109,
     2110,
-    2111
-   ]
-  },
-  {
-   "tag": "PSX",
-   "name": "팔레스타인",
-   "name_en": "Palestine",
-   "color": "#a176cc",
-   "provinces": [
+    2111,
     2112,
-    2113
-   ]
-  },
-  {
-   "tag": "PYF",
-   "name": "프랑스령 폴리네시아",
-   "name_en": "Fr. Polynesia",
-   "color": "#576ca8",
-   "provinces": [
+    2113,
     2114,
     2115,
     2116,
     2117,
-    2118
-   ]
-  },
-  {
-   "tag": "QAT",
-   "name": "카타르",
-   "name_en": "Qatar",
-   "color": "#cccc76",
-   "provinces": [
-    2119
-   ]
-  },
-  {
-   "tag": "ROU",
-   "name": "루마니아",
-   "name_en": "Romania",
-   "color": "#76cccc",
-   "provinces": [
+    2118,
+    2119,
     2120,
     2121,
     2122,
@@ -3633,17 +3545,25 @@
    ]
   },
   {
-   "tag": "RUS",
-   "name": "러시아",
-   "name_en": "Russia",
-   "color": "#76cca1",
+   "tag": "PLW",
+   "name": "팔라우",
+   "name_en": "Palau",
+   "color": "#76cccc",
    "provinces": [
     2126,
     2127,
     2128,
     2129,
     2130,
-    2131,
+    2131
+   ]
+  },
+  {
+   "tag": "PNG",
+   "name": "파푸아뉴기니",
+   "name_en": "Papua New Guinea",
+   "color": "#76cccc",
+   "provinces": [
     2132,
     2133,
     2134,
@@ -3651,7 +3571,15 @@
     2136,
     2137,
     2138,
-    2139,
+    2139
+   ]
+  },
+  {
+   "tag": "POL",
+   "name": "폴란드",
+   "name_en": "Poland",
+   "color": "#cccc76",
+   "provinces": [
     2140,
     2141,
     2142,
@@ -3669,8 +3597,24 @@
     2154,
     2155,
     2156,
-    2157,
-    2158,
+    2157
+   ]
+  },
+  {
+   "tag": "PRI",
+   "name": "푸에르토리코",
+   "name_en": "Puerto Rico",
+   "color": "#cc7676",
+   "provinces": [
+    2158
+   ]
+  },
+  {
+   "tag": "PRK",
+   "name": "조선민주주의인민공화국",
+   "name_en": "North Korea",
+   "color": "#76cccc",
+   "provinces": [
     2159,
     2160,
     2161,
@@ -3679,7 +3623,15 @@
     2164,
     2165,
     2166,
-    2167,
+    2167
+   ]
+  },
+  {
+   "tag": "PRT",
+   "name": "포르투갈",
+   "name_en": "Portugal",
+   "color": "#57a86a",
+   "provinces": [
     2168,
     2169,
     2170,
@@ -3687,7 +3639,15 @@
     2172,
     2173,
     2174,
-    2175,
+    2175
+   ]
+  },
+  {
+   "tag": "PRY",
+   "name": "파라과이",
+   "name_en": "Paraguay",
+   "color": "#cccc76",
+   "provinces": [
     2176,
     2177,
     2178,
@@ -3697,15 +3657,47 @@
     2182,
     2183,
     2184,
-    2185,
+    2185
+   ]
+  },
+  {
+   "tag": "PSX",
+   "name": "팔레스타인",
+   "name_en": "Palestine",
+   "color": "#5794a8",
+   "provinces": [
     2186,
-    2187,
+    2187
+   ]
+  },
+  {
+   "tag": "PYF",
+   "name": "프랑스령 폴리네시아",
+   "name_en": "Fr. Polynesia",
+   "color": "#576ca8",
+   "provinces": [
     2188,
     2189,
     2190,
     2191,
-    2192,
-    2193,
+    2192
+   ]
+  },
+  {
+   "tag": "QAT",
+   "name": "카타르",
+   "name_en": "Qatar",
+   "color": "#cccc76",
+   "provinces": [
+    2193
+   ]
+  },
+  {
+   "tag": "ROU",
+   "name": "루마니아",
+   "name_en": "Romania",
+   "color": "#57a86a",
+   "provinces": [
     2194,
     2195,
     2196,
@@ -3719,7 +3711,15 @@
     2204,
     2205,
     2206,
-    2207,
+    2207
+   ]
+  },
+  {
+   "tag": "RUS",
+   "name": "러시아",
+   "name_en": "Russia",
+   "color": "#57a86a",
+   "provinces": [
     2208,
     2209,
     2210,
@@ -3882,9 +3882,33 @@
     2367,
     2368,
     2369,
-    2370,
-    2371,
-    2372,
+    2370
+   ]
+  },
+  {
+   "tag": "RWA",
+   "name": "르완다",
+   "name_en": "Rwanda",
+   "color": "#6a57a8",
+   "provinces": [
+    2371
+   ]
+  },
+  {
+   "tag": "SAH",
+   "name": "서사하라",
+   "name_en": "W. Sahara",
+   "color": "#a8576c",
+   "provinces": [
+    2372
+   ]
+  },
+  {
+   "tag": "SAU",
+   "name": "사우디아라비아",
+   "name_en": "Saudi Arabia",
+   "color": "#7676cc",
+   "provinces": [
     2373,
     2374,
     2375,
@@ -3895,33 +3919,9 @@
     2380,
     2381,
     2382,
-    2383
-   ]
-  },
-  {
-   "tag": "RWA",
-   "name": "르완다",
-   "name_en": "Rwanda",
-   "color": "#6a57a8",
-   "provinces": [
-    2384
-   ]
-  },
-  {
-   "tag": "SAH",
-   "name": "서사하라",
-   "name_en": "W. Sahara",
-   "color": "#a176cc",
-   "provinces": [
-    2385
-   ]
-  },
-  {
-   "tag": "SAU",
-   "name": "사우디아라비아",
-   "name_en": "Saudi Arabia",
-   "color": "#7676cc",
-   "provinces": [
+    2383,
+    2384,
+    2385,
     2386,
     2387,
     2388,
@@ -3951,26 +3951,34 @@
     2412,
     2413,
     2414,
-    2415,
-    2416,
-    2417,
-    2418,
-    2419,
-    2420,
-    2421,
-    2422
+    2415
    ]
   },
   {
    "tag": "SDN",
    "name": "수단",
    "name_en": "Sudan",
-   "color": "#cc7676",
+   "color": "#cc76cc",
    "provinces": [
+    2416,
+    2417,
+    2418,
+    2419,
+    2420,
+    2421,
+    2422,
     2423,
     2424,
     2425,
-    2426,
+    2426
+   ]
+  },
+  {
+   "tag": "SDS",
+   "name": "남수단",
+   "name_en": "S. Sudan",
+   "color": "#cccc76",
+   "provinces": [
     2427,
     2428,
     2429,
@@ -3978,59 +3986,28 @@
     2431,
     2432,
     2433,
-    2434,
-    2435,
-    2436,
-    2437,
-    2438,
-    2439,
-    2440,
-    2441
-   ]
-  },
-  {
-   "tag": "SDS",
-   "name": "남수단",
-   "name_en": "S. Sudan",
-   "color": "#a176cc",
-   "provinces": [
-    2442,
-    2443,
-    2444,
-    2445,
-    2446,
-    2447,
-    2448,
-    2449,
-    2450,
-    2451,
-    2452,
-    2453,
-    2454,
-    2455,
-    2456
+    2434
    ]
   },
   {
    "tag": "SEN",
    "name": "세네갈",
    "name_en": "Senegal",
-   "color": "#6a57a8",
+   "color": "#cc76cc",
    "provinces": [
-    2457,
-    2458,
-    2459,
-    2460,
-    2461
+    2435,
+    2436,
+    2437,
+    2438
    ]
   },
   {
    "tag": "SGP",
    "name": "싱가포르",
    "name_en": "Singapore",
-   "color": "#cc76cc",
+   "color": "#57a86a",
    "provinces": [
-    2462
+    2439
    ]
   },
   {
@@ -4039,7 +4016,7 @@
    "name_en": "S. Geo. and the Is.",
    "color": "#5794a8",
    "provinces": [
-    2463
+    2440
    ]
   },
   {
@@ -4048,9 +4025,9 @@
    "name_en": "Saint Helena",
    "color": "#cc76a1",
    "provinces": [
-    2464,
-    2465,
-    2466
+    2441,
+    2442,
+    2443
    ]
   },
   {
@@ -4059,25 +4036,25 @@
    "name_en": "Solomon Is.",
    "color": "#cccc76",
    "provinces": [
-    2467,
-    2468,
-    2469,
-    2470,
-    2471,
-    2472,
-    2473,
-    2474,
-    2475
+    2444,
+    2445,
+    2446,
+    2447,
+    2448,
+    2449,
+    2450,
+    2451,
+    2452
    ]
   },
   {
    "tag": "SLE",
    "name": "시에라리온",
    "name_en": "Sierra Leone",
-   "color": "#a86a57",
+   "color": "#cc76cc",
    "provinces": [
-    2476,
-    2477
+    2453,
+    2454
    ]
   },
   {
@@ -4086,7 +4063,7 @@
    "name_en": "El Salvador",
    "color": "#cc76cc",
    "provinces": [
-    2478
+    2455
    ]
   },
   {
@@ -4095,41 +4072,33 @@
    "name_en": "San Marino",
    "color": "#57a86a",
    "provinces": [
-    2479
+    2456
    ]
   },
   {
    "tag": "SOL",
    "name": "소말릴란드",
    "name_en": "Somaliland",
-   "color": "#cccc76",
+   "color": "#cc76cc",
    "provinces": [
-    2480,
-    2481,
-    2482,
-    2483
+    2457,
+    2458
    ]
   },
   {
    "tag": "SOM",
    "name": "소말리아",
    "name_en": "Somalia",
-   "color": "#cc76cc",
+   "color": "#cccc76",
    "provinces": [
-    2484,
-    2485,
-    2486,
-    2487,
-    2488,
-    2489,
-    2490,
-    2491,
-    2492,
-    2493,
-    2494,
-    2495,
-    2496,
-    2497
+    2459,
+    2460,
+    2461,
+    2462,
+    2463,
+    2464,
+    2465,
+    2466
    ]
   },
   {
@@ -4138,18 +4107,22 @@
    "name_en": "St. Pierre and Miquelon",
    "color": "#9357a8",
    "provinces": [
-    2498,
-    2499
+    2467,
+    2468
    ]
   },
   {
    "tag": "SRB",
    "name": "세르비아",
    "name_en": "Serbia",
-   "color": "#6ca857",
+   "color": "#76cccc",
    "provinces": [
-    2500,
-    2501
+    2469,
+    2470,
+    2471,
+    2472,
+    2473,
+    2474
    ]
   },
   {
@@ -4158,8 +4131,8 @@
    "name_en": "São Tomé and Principe",
    "color": "#76cccc",
    "provinces": [
-    2502,
-    2503
+    2475,
+    2476
    ]
   },
   {
@@ -4168,27 +4141,27 @@
    "name_en": "Suriname",
    "color": "#cccc76",
    "provinces": [
-    2504,
-    2505,
-    2506
+    2477
    ]
   },
   {
    "tag": "SVK",
    "name": "슬로바키아",
    "name_en": "Slovakia",
-   "color": "#cc76cc",
+   "color": "#6ca857",
    "provinces": [
-    2507
+    2478,
+    2479,
+    2480
    ]
   },
   {
    "tag": "SVN",
    "name": "슬로베니아",
    "name_en": "Slovenia",
-   "color": "#a86a57",
+   "color": "#76cccc",
    "provinces": [
-    2508
+    2481
    ]
   },
   {
@@ -4197,7 +4170,82 @@
    "name_en": "Sweden",
    "color": "#6ca857",
    "provinces": [
-    2509,
+    2482,
+    2483,
+    2484,
+    2485,
+    2486,
+    2487,
+    2488
+   ]
+  },
+  {
+   "tag": "SWZ",
+   "name": "에스와티니",
+   "name_en": "eSwatini",
+   "color": "#6a57a8",
+   "provinces": [
+    2489
+   ]
+  },
+  {
+   "tag": "SXM",
+   "name": "신트마르턴",
+   "name_en": "Sint Maarten",
+   "color": "#cccc76",
+   "provinces": [
+    2490
+   ]
+  },
+  {
+   "tag": "SYC",
+   "name": "세이셸",
+   "name_en": "Seychelles",
+   "color": "#7676cc",
+   "provinces": [
+    2491,
+    2492,
+    2493,
+    2494
+   ]
+  },
+  {
+   "tag": "SYR",
+   "name": "시리아",
+   "name_en": "Syria",
+   "color": "#76cccc",
+   "provinces": [
+    2495,
+    2496,
+    2497,
+    2498,
+    2499,
+    2500,
+    2501,
+    2502,
+    2503,
+    2504,
+    2505
+   ]
+  },
+  {
+   "tag": "TCA",
+   "name": "터크스 케이커스 제도",
+   "name_en": "Turks and Caicos Is.",
+   "color": "#a8576c",
+   "provinces": [
+    2506,
+    2507,
+    2508,
+    2509
+   ]
+  },
+  {
+   "tag": "TCD",
+   "name": "차드",
+   "name_en": "Chad",
+   "color": "#6a57a8",
+   "provinces": [
     2510,
     2511,
     2512,
@@ -4209,145 +4257,65 @@
    ]
   },
   {
-   "tag": "SWZ",
-   "name": "에스와티니",
-   "name_en": "eSwatini",
-   "color": "#6a57a8",
-   "provinces": [
-    2518
-   ]
-  },
-  {
-   "tag": "SXM",
-   "name": "신트마르턴",
-   "name_en": "Sint Maarten",
-   "color": "#cccc76",
-   "provinces": [
-    2519
-   ]
-  },
-  {
-   "tag": "SYC",
-   "name": "세이셸",
-   "name_en": "Seychelles",
-   "color": "#7676cc",
-   "provinces": [
-    2520,
-    2521,
-    2522,
-    2523
-   ]
-  },
-  {
-   "tag": "SYR",
-   "name": "시리아",
-   "name_en": "Syria",
-   "color": "#76a1cc",
-   "provinces": [
-    2524,
-    2525,
-    2526,
-    2527,
-    2528,
-    2529
-   ]
-  },
-  {
-   "tag": "TCA",
-   "name": "터크스 케이커스 제도",
-   "name_en": "Turks and Caicos Is.",
-   "color": "#a8576c",
-   "provinces": [
-    2530,
-    2531,
-    2532,
-    2533
-   ]
-  },
-  {
-   "tag": "TCD",
-   "name": "차드",
-   "name_en": "Chad",
-   "color": "#6a57a8",
-   "provinces": [
-    2534,
-    2535,
-    2536,
-    2537,
-    2538,
-    2539,
-    2540,
-    2541,
-    2542,
-    2543,
-    2544,
-    2545,
-    2546,
-    2547,
-    2548,
-    2549,
-    2550
-   ]
-  },
-  {
    "tag": "TGO",
    "name": "토고",
    "name_en": "Togo",
-   "color": "#a86a57",
+   "color": "#cccc76",
    "provinces": [
-    2551,
-    2552
+    2518,
+    2519
    ]
   },
   {
    "tag": "THA",
    "name": "태국",
    "name_en": "Thailand",
-   "color": "#6a57a8",
+   "color": "#76cca1",
    "provinces": [
-    2553,
-    2554,
-    2555,
-    2556,
-    2557,
-    2558,
-    2559,
-    2560,
-    2561,
-    2562,
-    2563,
-    2564,
-    2565,
-    2566,
-    2567,
-    2568
+    2520,
+    2521,
+    2522,
+    2523,
+    2524,
+    2525,
+    2526,
+    2527,
+    2528,
+    2529,
+    2530,
+    2531,
+    2532,
+    2533,
+    2534,
+    2535,
+    2536,
+    2537,
+    2538
    ]
   },
   {
    "tag": "TJK",
    "name": "타지키스탄",
    "name_en": "Tajikistan",
-   "color": "#cc76cc",
+   "color": "#76cccc",
    "provinces": [
-    2569,
-    2570,
-    2571,
-    2572
+    2539,
+    2540,
+    2541,
+    2542
    ]
   },
   {
    "tag": "TKM",
    "name": "투르크메니스탄",
    "name_en": "Turkmenistan",
-   "color": "#a86a57",
+   "color": "#576ca8",
    "provinces": [
-    2573,
-    2574,
-    2575,
-    2576,
-    2577,
-    2578,
-    2579
+    2543,
+    2544,
+    2545,
+    2546,
+    2547
    ]
   },
   {
@@ -4356,7 +4324,7 @@
    "name_en": "Timor-Leste",
    "color": "#a89357",
    "provinces": [
-    2580
+    2548
    ]
   },
   {
@@ -4365,11 +4333,11 @@
    "name_en": "Tonga",
    "color": "#cc76a1",
    "provinces": [
-    2581,
-    2582,
-    2583,
-    2584,
-    2585
+    2549,
+    2550,
+    2551,
+    2552,
+    2553
    ]
   },
   {
@@ -4378,8 +4346,8 @@
    "name_en": "Trinidad and Tobago",
    "color": "#a8576c",
    "provinces": [
-    2586,
-    2587
+    2554,
+    2555
    ]
   },
   {
@@ -4388,17 +4356,49 @@
    "name_en": "Tunisia",
    "color": "#cccc76",
    "provinces": [
-    2588,
-    2589,
-    2590
+    2556,
+    2557,
+    2558,
+    2559
    ]
   },
   {
    "tag": "TUR",
    "name": "터키",
    "name_en": "Turkey",
-   "color": "#cccc76",
+   "color": "#cc7676",
    "provinces": [
+    2560,
+    2561,
+    2562,
+    2563,
+    2564,
+    2565,
+    2566,
+    2567,
+    2568,
+    2569,
+    2570,
+    2571,
+    2572,
+    2573,
+    2574,
+    2575,
+    2576,
+    2577,
+    2578,
+    2579,
+    2580,
+    2581,
+    2582,
+    2583,
+    2584,
+    2585,
+    2586,
+    2587,
+    2588,
+    2589,
+    2590,
     2591,
     2592,
     2593,
@@ -4424,10 +4424,7 @@
     2613,
     2614,
     2615,
-    2616,
-    2617,
-    2618,
-    2619
+    2616
    ]
   },
   {
@@ -4436,7 +4433,7 @@
    "name_en": "Tuvalu",
    "color": "#6a57a8",
    "provinces": [
-    2620
+    2617
    ]
   },
   {
@@ -4445,9 +4442,14 @@
    "name_en": "Taiwan",
    "color": "#cc7676",
    "provinces": [
+    2618,
+    2619,
+    2620,
     2621,
     2622,
-    2623
+    2623,
+    2624,
+    2625
    ]
   },
   {
@@ -4456,8 +4458,6 @@
    "name_en": "Tanzania",
    "color": "#cc7676",
    "provinces": [
-    2624,
-    2625,
     2626,
     2627,
     2628,
@@ -4479,36 +4479,36 @@
     2644,
     2645,
     2646,
-    2647,
-    2648,
-    2649,
-    2650,
-    2651
+    2647
    ]
   },
   {
    "tag": "UGA",
    "name": "우간다",
    "name_en": "Uganda",
-   "color": "#76cccc",
+   "color": "#76cca1",
    "provinces": [
+    2648,
+    2649,
+    2650,
+    2651,
     2652,
     2653,
     2654,
     2655,
-    2656,
-    2657,
-    2658,
-    2659,
-    2660
+    2656
    ]
   },
   {
    "tag": "UKR",
    "name": "우크라이나",
    "name_en": "Ukraine",
-   "color": "#a8576c",
+   "color": "#cc76cc",
    "provinces": [
+    2657,
+    2658,
+    2659,
+    2660,
     2661,
     2662,
     2663,
@@ -4529,7 +4529,11 @@
     2678,
     2679,
     2680,
-    2681
+    2681,
+    2682,
+    2683,
+    2684,
+    2685
    ]
   },
   {
@@ -4538,14 +4542,14 @@
    "name_en": "U.S. Minor Outlying Is.",
    "color": "#7676cc",
    "provinces": [
-    2682,
-    2683,
-    2684,
-    2685,
     2686,
     2687,
     2688,
-    2689
+    2689,
+    2690,
+    2691,
+    2692,
+    2693
    ]
   },
   {
@@ -4554,12 +4558,13 @@
    "name_en": "Uruguay",
    "color": "#cccc76",
    "provinces": [
-    2690,
-    2691,
-    2692,
-    2693,
     2694,
-    2695
+    2695,
+    2696,
+    2697,
+    2698,
+    2699,
+    2700
    ]
   },
   {
@@ -4568,11 +4573,6 @@
    "name_en": "United States of America",
    "color": "#94a857",
    "provinces": [
-    2696,
-    2697,
-    2698,
-    2699,
-    2700,
     2701,
     2702,
     2703,
@@ -4755,7 +4755,12 @@
     2880,
     2881,
     2882,
-    2883
+    2883,
+    2884,
+    2885,
+    2886,
+    2887,
+    2888
    ]
   },
   {
@@ -4764,22 +4769,22 @@
    "name_en": "USNB Guantanamo Bay",
    "color": "#6ca857",
    "provinces": [
-    2884
+    2889
    ]
   },
   {
    "tag": "UZB",
    "name": "우즈베키스탄",
    "name_en": "Uzbekistan",
-   "color": "#5794a8",
+   "color": "#cc76a1",
    "provinces": [
-    2885,
-    2886,
-    2887,
-    2888,
-    2889,
     2890,
-    2891
+    2891,
+    2892,
+    2893,
+    2894,
+    2895,
+    2896
    ]
   },
   {
@@ -4788,8 +4793,8 @@
    "name_en": "St. Vin. and Gren.",
    "color": "#76cc76",
    "provinces": [
-    2892,
-    2893
+    2897,
+    2898
    ]
   },
   {
@@ -4798,11 +4803,6 @@
    "name_en": "Venezuela",
    "color": "#cccc76",
    "provinces": [
-    2894,
-    2895,
-    2896,
-    2897,
-    2898,
     2899,
     2900,
     2901,
@@ -4819,7 +4819,10 @@
     2912,
     2913,
     2914,
-    2915
+    2915,
+    2916,
+    2917,
+    2918
    ]
   },
   {
@@ -4828,7 +4831,7 @@
    "name_en": "British Virgin Is.",
    "color": "#a8576c",
    "provinces": [
-    2916
+    2919
    ]
   },
   {
@@ -4837,26 +4840,32 @@
    "name_en": "U.S. Virgin Is.",
    "color": "#76cca1",
    "provinces": [
-    2917,
-    2918
+    2920,
+    2921
    ]
   },
   {
    "tag": "VNM",
    "name": "베트남",
    "name_en": "Vietnam",
-   "color": "#76cccc",
+   "color": "#57a86a",
    "provinces": [
-    2919,
-    2920,
-    2921,
     2922,
     2923,
     2924,
     2925,
     2926,
     2927,
-    2928
+    2928,
+    2929,
+    2930,
+    2931,
+    2932,
+    2933,
+    2934,
+    2935,
+    2936,
+    2937
    ]
   },
   {
@@ -4865,12 +4874,12 @@
    "name_en": "Vanuatu",
    "color": "#94a857",
    "provinces": [
-    2929,
-    2930,
-    2931,
-    2932,
-    2933,
-    2934
+    2938,
+    2939,
+    2940,
+    2941,
+    2942,
+    2943
    ]
   },
   {
@@ -4879,8 +4888,8 @@
    "name_en": "Wallis and Futuna Is.",
    "color": "#76cccc",
    "provinces": [
-    2935,
-    2936
+    2944,
+    2945
    ]
   },
   {
@@ -4889,7 +4898,7 @@
    "name_en": "Akrotiri",
    "color": "#6a57a8",
    "provinces": [
-    2937
+    2946
    ]
   },
   {
@@ -4898,8 +4907,8 @@
    "name_en": "Samoa",
    "color": "#cca176",
    "provinces": [
-    2938,
-    2939
+    2947,
+    2948
    ]
   },
   {
@@ -4908,17 +4917,15 @@
    "name_en": "Yemen",
    "color": "#cccc76",
    "provinces": [
-    2940,
-    2941,
-    2942,
-    2943,
-    2944,
-    2945,
-    2946,
-    2947,
-    2948,
     2949,
-    2950
+    2950,
+    2951,
+    2952,
+    2953,
+    2954,
+    2955,
+    2956,
+    2957
    ]
   },
   {
@@ -4927,13 +4934,6 @@
    "name_en": "South Africa",
    "color": "#cca176",
    "provinces": [
-    2951,
-    2952,
-    2953,
-    2954,
-    2955,
-    2956,
-    2957,
     2958,
     2959,
     2960,
@@ -4951,7 +4951,12 @@
     2972,
     2973,
     2974,
-    2975
+    2975,
+    2976,
+    2977,
+    2978,
+    2979,
+    2980
    ]
   },
   {
@@ -4960,11 +4965,6 @@
    "name_en": "Zambia",
    "color": "#6a57a8",
    "provinces": [
-    2976,
-    2977,
-    2978,
-    2979,
-    2980,
     2981,
     2982,
     2983,
@@ -4975,8 +4975,7 @@
     2988,
     2989,
     2990,
-    2991,
-    2992
+    2991
    ]
   },
   {
@@ -4985,15 +4984,14 @@
    "name_en": "Zimbabwe",
    "color": "#57a86a",
    "provinces": [
+    2992,
     2993,
     2994,
     2995,
     2996,
     2997,
     2998,
-    2999,
-    3000,
-    3001
+    2999
    ]
   }
  ]

@@ -12,15 +12,50 @@
   "kmeans_iterations": 25,
   "seed": 20261214,
   "high_lat_threshold": 58.0,
-  "high_lat_weight": 0.55,
+  "high_lat_weight": 0.4,
   "terrain": [
-    {"key": "plains",    "name": "평야", "color": "#a9b87a", "density": 1.0},
-    {"key": "hills",     "name": "구릉", "color": "#b8a46a", "density": 0.85},
-    {"key": "mountains", "name": "산악", "color": "#8c7b63", "density": 0.55},
-    {"key": "desert",    "name": "사막", "color": "#e0c98f", "density": 0.3},
-    {"key": "tundra",    "name": "툰드라", "color": "#a7b3ad", "density": 0.3},
-    {"key": "marsh",     "name": "습지", "color": "#7f9a78", "density": 0.8},
-    {"key": "ice",       "name": "빙하", "color": "#eef2f4", "density": 0.08}
+    {
+      "key": "plains",
+      "name": "평야",
+      "color": "#a9b87a",
+      "density": 1.0
+    },
+    {
+      "key": "hills",
+      "name": "구릉",
+      "color": "#b8a46a",
+      "density": 0.85
+    },
+    {
+      "key": "mountains",
+      "name": "산악",
+      "color": "#8c7b63",
+      "density": 0.5
+    },
+    {
+      "key": "desert",
+      "name": "사막",
+      "color": "#e0c98f",
+      "density": 0.18
+    },
+    {
+      "key": "tundra",
+      "name": "툰드라",
+      "color": "#a7b3ad",
+      "density": 0.15
+    },
+    {
+      "key": "marsh",
+      "name": "습지",
+      "color": "#7f9a78",
+      "density": 0.7
+    },
+    {
+      "key": "ice",
+      "name": "빙하",
+      "color": "#eef2f4",
+      "density": 0.05
+    }
   ],
   "geography_classes": {
     "Plain": "plains",
@@ -36,6 +71,83 @@
     "Delta": "marsh",
     "Range/mtn": "mountains"
   },
-  "geography_draw_order": ["plains", "desert", "tundra", "hills", "marsh", "mountains"],
-  "polar_tundra_lat": 66.0
+  "geography_draw_order": [
+    "plains",
+    "desert",
+    "tundra",
+    "hills",
+    "marsh",
+    "mountains"
+  ],
+  "polar_tundra_lat": 66.0,
+  "population": {
+    "_comment": "Province density follows population (Natural Earth populated places, smoothed). factor = clamp((density / land average) ^ gamma, min, max)",
+    "grid_width": 1024,
+    "smooth_km": 160,
+    "gamma": 0.4,
+    "min_factor": 0.35,
+    "max_factor": 3.0
+  },
+  "historical_cores": [
+    {
+      "name": "Europe",
+      "box": [
+        -10,
+        36,
+        40,
+        60
+      ],
+      "weight": 1.5
+    },
+    {
+      "name": "Mediterranean, Egypt, Mesopotamia, Persia",
+      "box": [
+        25,
+        22,
+        62,
+        42
+      ],
+      "weight": 1.6
+    },
+    {
+      "name": "Indian subcontinent",
+      "box": [
+        66,
+        6,
+        92,
+        32
+      ],
+      "weight": 1.3
+    },
+    {
+      "name": "China, Korea, Japan",
+      "box": [
+        100,
+        20,
+        146,
+        45
+      ],
+      "weight": 1.7
+    },
+    {
+      "name": "Mesoamerica",
+      "box": [
+        -105,
+        13,
+        -86,
+        22
+      ],
+      "weight": 1.3
+    },
+    {
+      "name": "Andes",
+      "box": [
+        -80,
+        -18,
+        -68,
+        -5
+      ],
+      "weight": 1.2
+    }
+  ]
 }

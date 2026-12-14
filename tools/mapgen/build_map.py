@@ -233,6 +233,45 @@ def kmeans_sphere(pts, k, rng, iters):
     return centers
 
 
+def population_factor(places, grid: Grid, water: np.ndarray, pc: dict) -> np.ndarray:
+    """Smoothed population density from populated places, as a per-pixel multiplier."""
+    gw = pc["grid_width"]
+    scale = grid.w // gw
+    gh = int(math.ceil(grid.h / scale))
+    pop = np.zeros((gh, gw))
+    for f in places:
+        lon, lat = f["geometry"]["coordinates"][:2]
+        x = int((lon + 180.0) / grid.dpp) % grid.w // scale
+        y = int((grid.lat_top - lat) / grid.dpp) // scale
+        if 0 <= y < gh:
+            pop[y, x] += f["properties"].get("POP_MAX") or 0
+    cell_km = grid.dpp * scale * 111.32
+    sigma = pc["smooth_km"] / cell_km
+    pop = ndimage.gaussian_filter(pop, sigma=(sigma, sigma), mode=("nearest", "wrap"))
+    lat = grid.lat_top - (np.arange(gh) + 0.5) * grid.dpp * scale
+    area = (cell_km ** 2) * np.maximum(np.cos(np.radians(lat)), 0.05)
+    dens = pop / area[:, None]
+    land = ~water[::scale, ::scale][:gh, :gw]
+    ref = dens[land].mean()
+    fac = np.clip((dens / ref) ** pc["gamma"], pc["min_factor"], pc["max_factor"])
+    full = np.repeat(np.repeat(fac, scale, axis=0), scale, axis=1)[: grid.h, : grid.w]
+    return full
+
+
+def core_factor(grid: Grid, cores: list) -> np.ndarray:
+    """Extra density in historically populous regions (soft-edged boxes)."""
+    out = np.ones((grid.h, grid.w))
+    lon = (np.arange(grid.w) + 0.5) * grid.dpp - 180.0
+    lat = grid.row_lat
+    for c in cores:
+        x0, y0, x1, y1 = c["box"]
+        fx = np.clip(np.minimum(lon - x0, x1 - lon) / 3.0, 0, 1)
+        fy = np.clip(np.minimum(lat - y0, y1 - lat) / 3.0, 0, 1)
+        m = fy[:, None] * fx[None, :]
+        out = np.maximum(out, 1.0 + (c["weight"] - 1.0) * m)
+    return out
+
+
 # ---------------------------------------------------------------- helpers
 
 def nation_palette():
@@ -338,6 +377,8 @@ def main() -> None:
     density = np.array([t["density"] for t in cfg["terrain"]])
     row_w = grid.row_area * np.where(np.abs(grid.row_lat) >= cfg["high_lat_threshold"], cfg["high_lat_weight"], 1.0)
     weight = row_w[:, None] * density[terrain]
+    weight *= population_factor(layers["places"], grid, water, cfg["population"])
+    weight *= core_factor(grid, cfg.get("historical_cores", []))
     weight[water] = 0.0
     area = np.broadcast_to(grid.row_area[:, None], (H, W))
 
@@ -558,6 +599,8 @@ def main() -> None:
         pid = int(prov[y, x])
         if pid == 0:
             continue
+        if pr.get("ADM0_A3") and pr.get("ADM0_A3") != info[pid - 1]["country"]:
+            continue  # a border city that falls just inside a neighbour's province
         pop = pr.get("POP_MAX") or 0
         if pid not in best_place or pop > best_place[pid][0]:
             best_place[pid] = (pop, pr.get("NAME_KO") or pr.get("NAME"), pr.get("NAME"))
