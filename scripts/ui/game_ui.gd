@@ -1706,9 +1706,14 @@ func _refresh_ruler(me: NationRegistry.Nation) -> void:
 		plate.text = "%s %s / %s" % [sim.rulers.title_of(me), sim.rulers.display_name(me), sim.rules.ideology_name(me.gov)]
 	plate.add_theme_stylebox_override("normal", UiFrames.ribbon())
 	plate.add_theme_font_override("font", UiTheme.display)
-	plate.add_theme_font_size_override("font_size", 16)
+	# a consul with three names ran off the ribbon: long titles step down a size,
+	# and anything still too long ends in … with the whole name on hover
+	plate.add_theme_font_size_override("font_size", 16 if plate.text.length() <= 18 else 14)
 	plate.add_theme_color_override("font_color", Color("fbeccb"))
 	plate.clip_text = true
+	plate.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	plate.tooltip_text = plate.text
+	plate.mouse_filter = Control.MOUSE_FILTER_PASS
 	_ruler_box.add_child(plate)
 	if not me.ruler.is_empty():
 		# age and the two traits, each with its effect in the tooltip
