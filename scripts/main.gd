@@ -40,8 +40,28 @@ var _bench_quit := false
 var _bench_path: Array[Vector3] = []
 
 
+## Builds before 0.3 kept saves under Godot's own folder; bring them over once.
+func _carry_old_saves() -> void:
+	if FileAccess.file_exists("user://settings.cfg") or DirAccess.dir_exists_absolute("user://saves"):
+		return
+	for nm in ["Blüte", "Blute"]:
+		for top in ["Godot", "godot"]:
+			var old := OS.get_data_dir().path_join(top).path_join("app_userdata").path_join(nm)
+			if not DirAccess.dir_exists_absolute(old):
+				continue
+			if FileAccess.file_exists(old.path_join("settings.cfg")):
+				DirAccess.copy_absolute(old.path_join("settings.cfg"), "user://settings.cfg")
+			var sd := old.path_join("saves")
+			if DirAccess.dir_exists_absolute(sd):
+				DirAccess.make_dir_recursive_absolute("user://saves")
+				for f in DirAccess.get_files_at(sd):
+					DirAccess.copy_absolute(sd.path_join(f), "user://saves".path_join(f))
+			return
+
+
 func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
+	_carry_old_saves()
 	add_child(Sfx.new())
 	if map_data.load_from(PROVINCES_JSON, PROVINCE_IDS) != OK:
 		push_error("지도 데이터를 읽지 못했습니다.")
@@ -573,6 +593,8 @@ func _save_screenshot(path: String) -> void:
 					view._refresh()
 			elif opts.get("dialog", "") == "menu":
 				ui._show_game_menu()
+			elif opts.get("dialog", "") == "credits":
+				ui.show_credits()
 			elif opts.get("dialog", "") == "epilogue":
 				sim.year = Legacy.END_YEAR
 				ui.show_epilogue("time")

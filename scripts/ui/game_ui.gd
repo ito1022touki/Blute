@@ -3308,7 +3308,32 @@ func start_guide() -> void:
 
 func _show_game_menu() -> void:
 	dialog("메뉴", "스페이스: 턴 넘기기\n1~6: 지도 바꾸기\n왼쪽 클릭: 지역과 내 부대 고르기\n오른쪽 클릭: 고른 부대 보내기\nTab: 장부 접고 펴기\nM: 소리 끄고 켜기\nF5 저장, F9 불러오기", [["계속하기", func(): pass], ["길잡이 다시 보기", func(): start_guide()], ["빠른 저장 (F5)", func(): save_requested.emit()],
-		["가장 최근 저장 불러오기 (F9)", func(): load_requested.emit()], ["처음 화면으로", func(): menu_requested.emit()]], -1.0, UiTheme.GILT, _sound_panel())
+		["가장 최근 저장 불러오기 (F9)", func(): load_requested.emit()], ["만든 이와 사용 허가", func(): show_credits()], ["처음 화면으로", func(): menu_requested.emit()]], -1.0, UiTheme.GILT, _sound_panel())
+
+
+## Who made what, and the licences that come with the fonts, the data and the engine.
+func show_credits() -> void:
+	var t := "[b]Blüte (블뤼테)[/b]\n설계, 코드, 그림, 소리: Blüte 제작진. 소리와 음악은 모두 숫자로 합성해 만들었습니다 (녹음이나 남의 소리 없음).\n\n"
+	t += "[b]지도와 자료[/b]\n지도: Natural Earth (퍼블릭 도메인).\n고대 정착지: Pleiades (pleiades.stoa.org), CC BY 3.0. 이름과 위치 일부를 이 게임에 맞게 고르고 고쳤습니다.\n\n"
+	t += "[b]글꼴[/b] (SIL Open Font License 1.1)\n나눔명조: Copyright (c) 2010, NHN Corporation\n송명: Copyright 2018 The SongMyung Project Authors\nCinzel: Copyright 2020 The Cinzel Project Authors\n\n"
+	t += "[b]엔진[/b]\nGodot Engine (godotengine.org), MIT 사용 허가.\n\n" + Engine.get_license_text().replace("[", "[lb]") + "\n\n"
+	var parts := []
+	for c in Engine.get_copyright_info():
+		parts.append(String(c["name"]))
+	t += "[b]엔진 안의 다른 구성 요소[/b]\n" + ", ".join(parts) + "\n각 구성 요소의 사용 허가는 함께 배포된 LICENSES.txt에 있습니다."
+	var rt := RichTextLabel.new()
+	rt.bbcode_enabled = true
+	rt.text = t
+	rt.custom_minimum_size = Vector2(620, 380)
+	rt.scroll_active = true
+	rt.add_theme_color_override("default_color", SCROLL_INK)
+	rt.add_theme_font_size_override("normal_font_size", 14)
+	rt.add_theme_font_size_override("bold_font_size", 16)
+	if UiTheme.regular:
+		rt.add_theme_font_override("normal_font", UiTheme.regular)
+	if UiTheme.bold:
+		rt.add_theme_font_override("bold_font", UiTheme.bold)
+	dialog("만든 이와 사용 허가", "", [["닫기", func(): pass]], -1.0, UiTheme.GILT, rt)
 
 
 const SCROLL_INK := Color("2b1d10")
