@@ -372,29 +372,48 @@ func _draw_civ() -> void:
 ## Small provinces (Greece, the Levant) put tokens on top of each other.
 ## Nudge touching tokens apart a little, never far from their own province.
 func _spread(spots: Array, zoom: float) -> void:
-	if spots.size() < 2 or spots.size() > 260:
+	if spots.size() < 2 or spots.size() > 400:
 		return
 	var px := (clampf(24.0 * zoom, 30.0, 60.0) if zoom >= CHIP_ZOOM else 19.0) / zoom
 	var rx := px * 0.8
 	var ry := px * (0.95 if zoom >= CHIP_ZOOM else 0.8)
 	var reach := px * 0.75
+	var cell := maxf(rx, ry)
 	for _it in 6:
+		# only tokens in the same or a touching grid cell can overlap
+		var grid := {}
+		for i in spots.size():
+			var c: Vector2 = spots[i][2]
+			var key := Vector2i(floori(c.x / cell), floori(c.y / cell))
+			if grid.has(key):
+				(grid[key] as Array).append(i)
+			else:
+				grid[key] = [i]
 		var moved := false
 		for i in spots.size():
-			for j in range(i + 1, spots.size()):
-				var a: Vector2 = spots[i][2]
-				var b: Vector2 = spots[j][2]
-				var nx := (b.x - a.x) / rx
-				var ny := (b.y - a.y) / ry
-				var d2 := nx * nx + ny * ny
-				if d2 >= 1.0:
-					continue
-				var dd := sqrt(d2)
-				var dir := Vector2(nx, ny) / dd if dd > 0.001 else Vector2(1.0, 0.0)
-				var off := Vector2(dir.x * rx, dir.y * ry) * (1.0 - dd) * 0.5
-				spots[i][2] = _tether(a - off, spots[i][3], reach)
-				spots[j][2] = _tether(b + off, spots[j][3], reach)
-				moved = true
+			var ci: Vector2 = spots[i][2]
+			var k0 := Vector2i(floori(ci.x / cell), floori(ci.y / cell))
+			for gx in range(k0.x - 1, k0.x + 2):
+				for gy in range(k0.y - 1, k0.y + 2):
+					var bucket = grid.get(Vector2i(gx, gy))
+					if bucket == null:
+						continue
+					for j in bucket:
+						if j <= i:
+							continue
+						var a: Vector2 = spots[i][2]
+						var b: Vector2 = spots[j][2]
+						var nx := (b.x - a.x) / rx
+						var ny := (b.y - a.y) / ry
+						var d2 := nx * nx + ny * ny
+						if d2 >= 1.0:
+							continue
+						var dd := sqrt(d2)
+						var dir := Vector2(nx, ny) / dd if dd > 0.001 else Vector2(1.0, 0.0)
+						var off := Vector2(dir.x * rx, dir.y * ry) * (1.0 - dd) * 0.5
+						spots[i][2] = _tether(a - off, spots[i][3], reach)
+						spots[j][2] = _tether(b + off, spots[j][3], reach)
+						moved = true
 		if not moved:
 			break
 
