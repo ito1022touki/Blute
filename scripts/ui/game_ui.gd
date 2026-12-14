@@ -205,6 +205,31 @@ func _hbox(sep := 8) -> HBoxContainer:
 	return h
 
 
+## A figure where more is worse (0..100): icon, name, a thin bar and the number,
+## all quiet until the figure passes `warn`, then red.
+func _worse_meter(icon: String, title: String, value: float, warn: float, tip: String) -> HBoxContainer:
+	var h := _hbox(6)
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.tooltip_text = tip
+	h.mouse_filter = Control.MOUSE_FILTER_PASS
+	var hot := value >= warn
+	h.add_child(UiTheme.icon_rect(icon, 20))
+	var l := UiTheme.label(title, "Caption")
+	l.add_theme_color_override("font_color", UiTheme.IVORY_DIM)
+	h.add_child(l)
+	var b := _bar(value, "", UiTheme.BAD.darkened(0.25) if hot else UiTheme.GILT_DARK)
+	b.custom_minimum_size = Vector2(40, 8)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.tooltip_text = tip
+	h.add_child(b)
+	var num := UiTheme.label(str(int(value)), "Caption")
+	num.add_theme_font_override("font", UiTheme.bold)
+	num.add_theme_color_override("font_color", UiTheme.BAD if hot else UiTheme.IVORY)
+	h.add_child(num)
+	return h
+
+
 func _bar(value: float, text: String, col: Color) -> ProgressBar:
 	var p := ProgressBar.new()
 	p.max_value = 100.0
@@ -2622,18 +2647,13 @@ func _tab_overview(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 		var d := UiDial.make(float(r[k]), names[k])
 		d.tooltip_text = "%s 위험 %d. 65를 넘으면 언제든 터질 수 있습니다.\n%s" % [names[k], int(r[k]), tips[k]]
 		dials.add_child(d)
+	# two figures where more is worse: name, a bare bar, the number; red only once it bites
 	var low := _hbox(10)
 	v.add_child(low)
-	low.add_child(UiTheme.icon_rect("discontent", 22))
-	var b1 := _bar(n.discontent, "군 불만 %d" % int(n.discontent), (UiTheme.BAD if n.discontent >= 50.0 else UiTheme.GOOD).darkened(0.45))
-	b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b1.tooltip_text = "군 불만: 높으면 쿠데타 위험이 커집니다. 군 처우 개선으로 낮춥니다."
-	low.add_child(b1)
-	low.add_child(UiTheme.icon_rect("exhaustion", 22))
-	var b2 := _bar(n.war_exhaustion, "전쟁 피로 %d" % int(n.war_exhaustion), (UiTheme.BAD if n.war_exhaustion >= 30.0 else UiTheme.GOOD).darkened(0.45))
-	b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b2.tooltip_text = "전쟁 피로: 전쟁이 길어지고 큰 도시를 잃을수록 쌓입니다. 안정을 깎습니다."
-	low.add_child(b2)
+	low.add_child(_worse_meter("discontent", "군 불만", n.discontent, 50.0,
+		"군 불만: 높으면 쿠데타 위험이 커집니다. 군 처우 개선으로 낮춥니다."))
+	low.add_child(_worse_meter("exhaustion", "전쟁 피로", n.war_exhaustion, 30.0,
+		"전쟁 피로: 전쟁이 길어지고 큰 도시를 잃을수록 쌓입니다. 안정을 깎습니다."))
 	if n.big_event_cooldown > 0:
 		v.add_child(UiTheme.label("큰 위기를 겪은 지 얼마 안 되어 %d턴 동안은 잠잠합니다." % n.big_event_cooldown, "Caption", true))
 	if own and not n.exiled:
