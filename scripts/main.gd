@@ -148,6 +148,7 @@ func _on_start(path: String) -> void:
 	ui.pick_nation = 0
 	ui.selected_pid = 0
 	map_view.set_selected(0)
+	map_view.set_player(0)
 	unit_layer.selected_ids.clear()
 	unit_layer.fog_nation = 0
 	labels.focus = 0
@@ -432,6 +433,7 @@ func _click(pid: int) -> void:
 	if picking:
 		ui.pick_nation = owner
 		map_view.focus_nation = owner
+		map_view.set_player(owner)      # the gilt band shows the whole realm being considered
 		ui.refresh_pick()
 		return
 	if not in_game:
