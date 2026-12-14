@@ -803,6 +803,7 @@ func _fill_panel() -> void:
 				var fl := UiTheme.label("%s, %s: %s" % [TacticalBattle.SECTOR_NAME[s], tb.feature_name(String(tb.field[s])), tb.feature_desc(String(tb.field[s]))], "", true)
 				fl.add_theme_font_size_override("font_size", 13)
 				panel_box.add_child(fl)
+		_fill_odds()
 		return
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 8)
@@ -872,6 +873,67 @@ func _fill_panel() -> void:
 			tb.move_general(b)
 			_refresh())
 		panel_box.add_child(gb)
+
+
+## Power on the field: strength times the soldiers' quality, morale counted in.
+func _power(side: String) -> float:
+	var t := 0.0
+	for b in tb.side_blocks(side):
+		if bool(b["gone"]) or bool(b["routed"]):
+			continue
+		t += float(b["str"]) * (float(b["att"]) + float(b["def"])) * 0.5 * (0.5 + float(b["morale"]) / 200.0)
+	return t
+
+
+## With nothing picked, the panel shows how the fight stands and lists our units to pick.
+func _fill_odds() -> void:
+	panel_box.add_child(_section("판세"))
+	var ours := _power(me)
+	var theirs := maxf(_power(foe), 1.0)
+	var r := ours / theirs
+	var line := ""
+	var col := UiTheme.IVORY
+	if r >= 1.25:
+		line = "▲ 우리가 앞섭니다 (%d 대 %d)" % [int(ours / 10.0), int(theirs / 10.0)]
+		col = UiTheme.GOOD
+	elif r <= 0.8:
+		line = "▼ 적이 앞섭니다 (%d 대 %d). 땅의 이점과 대형으로 버티거나 물러나세요" % [int(ours / 10.0), int(theirs / 10.0)]
+		col = UiTheme.BAD
+	else:
+		line = "엇비슷합니다 (%d 대 %d). 측면과 땅이 승부를 가릅니다" % [int(ours / 10.0), int(theirs / 10.0)]
+	var ol := UiTheme.label(line, "", true)
+	ol.add_theme_color_override("font_color", col)
+	ol.tooltip_text = "병력 × 공격과 방어 × 사기로 어림한 전투력입니다."
+	ol.mouse_filter = Control.MOUSE_FILTER_PASS
+	panel_box.add_child(ol)
+	var mix := HBoxContainer.new()
+	mix.custom_minimum_size = Vector2(0, 10)
+	var a := ProgressBar.new()
+	a.show_percentage = false
+	a.max_value = 1.0
+	a.value = ours / (ours + theirs)
+	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	a.custom_minimum_size = Vector2(0, 10)
+	a.add_theme_stylebox_override("background", UiFrames.bar_fill("#" + UiTheme.BAD.to_html(false)))
+	a.add_theme_stylebox_override("fill", UiFrames.bar_fill("#" + UiTheme.GOOD.to_html(false)))
+	mix.add_child(a)
+	panel_box.add_child(mix)
+	panel_box.add_child(_section("우리 부대"))
+	for b in tb.side_blocks(me):
+		if bool(b["gone"]):
+			continue
+		var bid := int(b["id"])
+		var where: String = TacticalBattle.SECTOR_NAME[int(b["sector"])]
+		var state := "무너짐" if bool(b["routed"]) else "병력 %d, 사기 %d" % [int(b["str"]), int(b["morale"])]
+		var btn := UiTheme.icon_button(String(UNIT_ICON.get(String(b["type"]), "army")), "%s%s  %s  %s" % [b["name"], " (장군)" if bool(b["gen"]) else "", where, state], 18)
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.focus_mode = Control.FOCUS_NONE
+		if bool(b["routed"]) or float(b["morale"]) < 35.0:
+			btn.add_theme_color_override("font_color", UiTheme.BAD)
+		btn.pressed.connect(func():
+			sel = bid
+			_refresh())
+		panel_box.add_child(btn)
 
 
 func _section(text: String) -> Label:
