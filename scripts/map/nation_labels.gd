@@ -407,9 +407,9 @@ func _place(l: Dictionary, zoom: float) -> void:
 	l["plate"] = false
 	# A name pushed far from the capital is read as a neighbour's (Rome written by Sicily).
 	var cap_pos: Vector2 = map_data.get_province(me.capital)["center"] if me != null and me.capital > 0 else Vector2.ZERO
-	var far := (best[0] as Vector2).distance_to(cap_pos) * z > 70.0
+	var far := (best[0] as Vector2).distance_to(cap_pos) * z > 60.0
 	# a big realm's name spans its land and may stand far from the capital (Han)
-	var small := base_size * z < OWN_PX * 1.6
+	var small := base_size * float(best[1]) * z < OWN_PX * 1.6
 	if small and nid == focus and me != null and me.capital > 0 and (int(best[2]) > 2 or adrift or far):
 		l["plate"] = true
 		l["angle"] = 0.0
