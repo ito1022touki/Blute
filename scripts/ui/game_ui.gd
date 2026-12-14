@@ -589,20 +589,63 @@ func _difficulty_row(parent: Control) -> void:
 
 
 func _nation_summary(parent: Control, n: NationRegistry.Nation) -> void:
+	# the ruler and the arms first: choosing a nation is choosing who to be
+	var head := _hbox(10)
+	var face := TextureRect.new()
+	face.texture = _ruler_face(n, 72)
+	face.custom_minimum_size = Vector2(72, 86)
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.tooltip_text = "%s %s" % [sim.rulers.title_of(n), sim.rulers.display_name(n)]
+	head.add_child(face)
+	var hv := _vbox(2)
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var nrow := _hbox(6)
+	var arms := TextureRect.new()
+	arms.texture = UiIcons.arms(n.tag, n.color, 28)
+	arms.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	nrow.add_child(arms)
 	var h := UiTheme.label(n.name, "Heading", true)
 	h.add_theme_color_override("font_color", n.color.lightened(0.35))
-	parent.add_child(h)
-	if n.name_en != "":
-		parent.add_child(UiTheme.label(n.name_en, "Caption"))
-	var lines := [
-		"체제: %s" % sim.rules.ideology_name(n.gov),
-		"땅: 지역 %d개, 인구 %s" % [n.province_count, UiText.pop(sim.total_pop(n.id))],
-		"수도: %s" % sim.place_name(n.capital),
-		"안정: %d" % int(n.stability),
-		"이웃 나라: %d" % sim.neighbor_nations(n.id).size(),
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nrow.add_child(h)
+	hv.add_child(nrow)
+	hv.add_child(UiTheme.label("%s %s" % [sim.rulers.title_of(n), sim.rulers.display_name(n)], "", true))
+	for st in PICK_STARTS:
+		if String(st[0]) == n.tag:
+			var blurb := UiTheme.label(String(st[1]), "Caption", true)
+			blurb.add_theme_color_override("font_color", UiTheme.GILT)
+			hv.add_child(blurb)
+	head.add_child(hv)
+	parent.add_child(head)
+	# the facts as a grid of icons, two to a row
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 4)
+	var stab := int(n.stability)
+	var stab_c := UiTheme.GOOD if stab >= 60 else (UiTheme.BAD if stab < 40 else UiTheme.IVORY)
+	var facts := [
+		["politics", sim.rules.ideology_name(n.gov), UiTheme.IVORY, "체제"],
+		["city", sim.place_name(n.capital), UiTheme.IVORY, "수도"],
+		["land", "땅 %d곳" % n.province_count, UiTheme.IVORY, "다스리는 땅"],
+		["population", UiText.pop(sim.total_pop(n.id)), UiTheme.IVORY, "인구"],
+		["stability", "안정 %d" % stab, stab_c, "안정: 60 이상이면 든든하고 40 아래면 반란이 일어나기 쉽습니다"],
+		["diplomacy", "이웃 %d나라" % sim.neighbor_nations(n.id).size(), UiTheme.IVORY, "땅이 맞닿은 나라"],
 	]
-	for l in lines:
-		parent.add_child(UiTheme.label(l, "", true))
+	for f in facts:
+		var row := _hbox(5)
+		var ic := TextureRect.new()
+		ic.texture = UiIcons.tex(String(f[0]), 16, UiTheme.CAT.get(String(f[0]), UiTheme.GILT))
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		row.add_child(ic)
+		var fl := UiTheme.label(String(f[1]))
+		fl.add_theme_color_override("font_color", f[2])
+		row.add_child(fl)
+		row.tooltip_text = String(f[3])
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
+		grid.add_child(row)
+	parent.add_child(grid)
 	if sim.rules.routes.has(n.tag):
 		parent.add_child(UiTheme.label("이 나라만의 노선: %s" % sim.rules.routes[n.tag]["name"], "", true))
 	var dif := _difficulty(n)
