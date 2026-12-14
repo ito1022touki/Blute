@@ -84,6 +84,9 @@ func _ready() -> void:
 	_carry_old_saves()
 	if not Array(OS.get_cmdline_user_args()).any(func(a): return String(a).begins_with("--screenshot")):
 		DisplayPrefs.apply_saved()
+	for a in OS.get_cmdline_user_args():
+		if String(a).begins_with("--scale="):
+			get_tree().root.content_scale_factor = clampf(String(a).get_slice("=", 1).to_float(), 0.8, 1.5)
 	add_child(Sfx.new())
 	if map_data.load_from(PROVINCES_JSON, PROVINCE_IDS) != OK:
 		push_error("지도 데이터를 읽지 못했습니다.")

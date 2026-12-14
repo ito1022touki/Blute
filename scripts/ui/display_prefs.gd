@@ -1,6 +1,7 @@
 class_name DisplayPrefs
 extends RefCounted
-## Full screen or a window, remembered in user://settings.cfg.
+## Full screen or a window, and how large the interface is drawn,
+## remembered in user://settings.cfg.
 
 const SETTINGS := "user://settings.cfg"
 
@@ -19,10 +20,38 @@ static func set_fullscreen(on: bool) -> void:
 	c.save(SETTINGS)
 
 
+const SCALES := [[0.9, "작게"], [1.0, "보통"], [1.1, "크게"]]
+
+
+static func ui_scale() -> float:
+	var c := ConfigFile.new()
+	if c.load(SETTINGS) != OK:
+		return 1.0
+	return float(c.get_value("display", "ui_scale", 1.0))
+
+
+## Draws everything larger or smaller: on a small laptop screen the captions
+## get hard to read at the default size, on a big one there is room to spare.
+static func set_ui_scale(s: float, tree: SceneTree = null) -> void:
+	s = clampf(s, 0.85, 1.1)
+	if tree == null:
+		tree = Engine.get_main_loop() as SceneTree
+	if tree != null and tree.root != null:
+		tree.root.content_scale_factor = s
+	var c := ConfigFile.new()
+	c.load(SETTINGS)
+	c.set_value("display", "ui_scale", s)
+	c.save(SETTINGS)
+
+
 ## At start: put the window back the way the player left it.
 static func apply_saved() -> void:
 	var c := ConfigFile.new()
 	if c.load(SETTINGS) != OK:
 		return
+	var s := float(c.get_value("display", "ui_scale", 1.0))
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and tree.root != null and absf(s - 1.0) > 0.01:
+		tree.root.content_scale_factor = clampf(s, 0.85, 1.1)
 	if bool(c.get_value("display", "fullscreen", false)) and DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)

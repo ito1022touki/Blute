@@ -498,6 +498,8 @@ var _portrait: TextureRect
 var _ruler_box: VBoxContainer
 var _ruler_pic: TextureRect
 var _console: VBoxContainer
+var _console_frame: Control
+var _console_tab: Control
 var _alert_row: HBoxContainer          ## standing alerts under the top bar
 var _notice_col: VBoxContainer         ## one-off notices, a column of tokens on the right edge
 var _notices: Array = []               ## [{line, count, turn, sev}]
@@ -828,6 +830,11 @@ func show_hud() -> void:
 	_place(tab, Control.PRESET_BOTTOM_LEFT, 1120, -BOTTOM_H + 2, 1248, -BOTTOM_H + 34)
 	_hud.add_child(tab)
 	_attention = _console
+	_console_frame = cc
+	_console_tab = tab
+	if not get_viewport().size_changed.is_connected(_fit_bottom):
+		get_viewport().size_changed.connect(_fit_bottom)
+	_fit_bottom.call_deferred()
 
 	# --- bottom right: news
 	var nw := _framed(false)
@@ -2860,6 +2867,18 @@ func _note_sound(l: Dictionary) -> void:
 		Sfx.play("alert")
 
 
+## The bottom bar is laid out for a screen 1600 wide. When the player draws
+## the interface larger, the command console would slide under the news, so
+## it steps aside; what it says also shows in the alerts under the treasury.
+func _fit_bottom() -> void:
+	if _console_frame == null or not is_instance_valid(_console_frame):
+		return
+	var room := get_viewport().get_visible_rect().size.x >= 1590.0
+	_console_frame.visible = room
+	if _console_tab != null and is_instance_valid(_console_tab):
+		_console_tab.visible = room
+
+
 # ================================================================== alerts and notices
 
 const SEV_COL := [Color("b8a77e"), Color("e0a93a"), Color("ff5b50")]
@@ -3499,6 +3518,27 @@ func _sound_panel() -> Control:
 	fs.focus_mode = Control.FOCUS_NONE
 	fs.toggled.connect(func(on: bool): DisplayPrefs.set_fullscreen(on))
 	box.add_child(fs)
+	var sh := _hbox(6)
+	var sl2 := UiTheme.label("화면 크기", "Small")
+	sl2.add_theme_color_override("font_color", SCROLL_INK)
+	sl2.custom_minimum_size.x = 70
+	sh.add_child(sl2)
+	var now := DisplayPrefs.ui_scale()
+	var group := ButtonGroup.new()
+	for opt in DisplayPrefs.SCALES:
+		var b := Button.new()
+		b.text = opt[1]
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = absf(float(opt[0]) - now) < 0.01
+		b.focus_mode = Control.FOCUS_NONE
+		b.tooltip_text = "글자와 화면을 %d%% 크기로 그립니다" % int(round(float(opt[0]) * 100))
+		var f: float = opt[0]
+		b.pressed.connect(func():
+			Sfx.play("click")
+			DisplayPrefs.set_ui_scale(f, get_tree()))
+		sh.add_child(b)
+	box.add_child(sh)
 	return box
 
 
