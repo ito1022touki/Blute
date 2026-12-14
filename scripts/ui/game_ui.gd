@@ -1064,6 +1064,16 @@ func _refresh_top() -> void:
 	_top_arms.texture = UiIcons.arms(me.tag, me.color, 34)
 	_portrait.texture = _ruler_face(me, 104)
 	_portrait.tooltip_text = "%s의 %s %s" % [me.name, sim.rulers.title_of(me), sim.rulers.display_name(me)]
+	if me.exiled:
+		# no land: food, production and stability mean nothing, and a red 0%
+		# would only alarm; say plainly where things stand
+		_stat("nation", "망명", ["땅 없음", UiTheme.BAD], "마지막 땅을 잃어 망명 중입니다.\n옛 땅을 되찾으면 나라가 다시 일어섭니다.", UiTheme.BAD)
+		_stat("gold", UiText.num(me.gold), [], "금: 망명 중에도 남은 금고")
+		if sim.era == "ancient":
+			_stat("laurel", UiText.num(sim.legacy.score(me.id)), ["%d위" % sim.legacy.rank_of(me.id), UiTheme.IVORY_DIM],
+				"명성: 나라를 잃어도 지금까지 쌓은 명성은 남습니다.")
+		_refresh_ruler(me)
+		return
 	var inc := sim.economy.income(me, true)
 	var parts: Dictionary = inc["parts"]
 	var net := float(inc["net"])
