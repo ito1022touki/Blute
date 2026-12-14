@@ -230,6 +230,11 @@ func player_nation() -> NationRegistry.Nation:
 func years_label(y: float = INF) -> String:
 	if y == INF:
 		y = year
+	if era == "modern":
+		# quarterly turns: show the month the quarter starts in
+		var yf := floori(y + 0.001)
+		var month := int(round((y - yf) * 12.0)) + 1
+		return "%d년 %d월" % [yf, clampi(month, 1, 12)]
 	var yi := int(round(y))
 	if yi < 0:
 		return "기원전 %d년" % -yi

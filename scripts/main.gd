@@ -1,20 +1,32 @@
 extends Node2D
-## Stage 1 entry point: loads the map, wires view, camera and HUD,
-## and runs the built-in benchmark (F3, or `-- --benchmark` on the command line).
+## Game controller: loads the map once, runs the simulation and connects it to
+## the map view, the unit banners and the UI.
+##
+## Command line (after `--`):
+##   --benchmark                      camera fly-through, prints FPS, quits
+##   --screenshot=out.png             saves one frame and quits, with optional
+##     --screen=menu|pick|game  --scen=ancient|modern  --nation=TAG  --turns=N
+##     --mode=N  --view=x,y,zoom  --select=pid  --tab=N  --dialog=event|era
 
 const PROVINCES_JSON := "res://data/map/provinces.json"
 const PROVINCE_IDS := "res://data/map/province_ids.png"
-const SCENARIO := "res://data/scenarios/stage1_test.json"
+const QUICKSAVE := "user://saves/quick.json"
 const BENCH_SECONDS := 20.0
+const AUTOPLAY_DELAY := 0.6
 
 @onready var map_view: MapView = $MapView
+@onready var unit_layer: UnitLayer = $UnitLayer
 @onready var camera: MapCamera = $MapCamera
-@onready var hud: Hud = $Hud
+@onready var ui: GameUI = $GameUI
 
 var map_data := MapData.new()
-var nations := NationRegistry.new()
-var _split_count := 0
-var _fps_timer := 0.0
+var sim := Simulation.new()
+var in_game := false
+var picking := false
+var scenario_path := ""
+var _auto_timer := 0.0
+var _right_press := Vector2.ZERO
+var _busy := false
 
 # benchmark state
 var _bench_active := false
@@ -27,17 +39,34 @@ var _bench_path: Array[Vector3] = []
 func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	if map_data.load_from(PROVINCES_JSON, PROVINCE_IDS) != OK:
-		hud.set_status("지도 데이터를 읽지 못했습니다. 출력 창의 오류를 확인하세요.")
+		push_error("지도 데이터를 읽지 못했습니다.")
 		return
-	nations.setup(map_data.max_id)
-	nations.load_scenario(SCENARIO)
-	map_view.setup(map_data, nations)
+	if sim.setup(map_data) != OK:
+		push_error("규칙 데이터를 읽지 못했습니다.")
+		return
+	# The menu sits on the ancient world, nobody playing.
+	sim.new_game("res://data/scenarios/ancient.json", "", 1)
+	map_view.sim = sim
+	map_view.setup(map_data, sim.nations)
+	unit_layer.setup(sim, map_data)
+	unit_layer.visible = false
 	camera.setup(Vector2(map_data.width, map_data.height))
-	hud.mode_requested.connect(_set_mode)
+	ui.bind(sim)
+	ui.mode_requested.connect(_set_mode)
+	ui.start_requested.connect(_on_start)
+	ui.nation_chosen.connect(_on_nation_chosen)
+	ui.load_requested.connect(_quick_load)
+	ui.save_requested.connect(_quick_save)
+	ui.menu_requested.connect(_to_menu)
+	ui.end_turn_requested.connect(_end_turn)
+	ui.select_units_requested.connect(_select_units_at)
+	ui.player_switch_requested.connect(_switch_player)
+	sim.civil_war_started.connect(_on_civil_war)
 	_set_mode(MapView.Mode.POLITICAL)
-	print("Blüte stage 1: %d provinces, %d nations, map %dx%d, loaded in %d ms" % [
-		map_data.province_count(), nations.alive_count(), map_data.width, map_data.height,
-		Time.get_ticks_msec() - t0])
+	ui.show_menu(FileAccess.file_exists(QUICKSAVE))
+	print("Blüte: %d provinces, map %dx%d, loaded in %d ms" % [
+		map_data.province_count(), map_data.width, map_data.height, Time.get_ticks_msec() - t0])
+
 	var args := OS.get_cmdline_user_args()
 	if "--benchmark" in args:
 		_bench_quit = true
@@ -47,19 +76,282 @@ func _ready() -> void:
 			_save_screenshot(a.trim_prefix("--screenshot="))
 
 
-## Debug helper: `-- --screenshot=out.png [--mode=1] [--view=x,y,zoom]` saves one frame and quits.
+# ================================================================== flow
+
+func _on_start(path: String) -> void:
+	scenario_path = path
+	sim.new_game(path, "", 0)
+	picking = true
+	in_game = false
+	ui.pick_nation = 0
+	ui.selected_pid = 0
+	map_view.set_selected(0)
+	unit_layer.selected_ids.clear()
+	unit_layer.visible = sim.era_rule("war_mode") == "units"
+	ui.show_pick()
+	_set_mode(MapView.Mode.POLITICAL)
+	_after_world_change()
+
+
+func _on_nation_chosen(nid: int) -> void:
+	sim.player = nid
+	picking = false
+	in_game = true
+	ui.autoplay = false
+	ui.focus_nation = nid
+	ui.selected_pid = 0
+	map_view.focus_nation = nid
+	map_view.set_selected(0)
+	var n := sim.nation(nid)
+	if n != null:
+		sim.notify("%s 이끌게 되었습니다." % Simulation.jo(n.name, "를"), "world")
+		_center_on(n.capital)
+	else:
+		sim.notify("세계를 지켜봅니다. 자동 진행을 누르면 턴이 저절로 넘어갑니다.", "world")
+	ui.show_hud()
+	_set_mode(MapView.Mode.POLITICAL)
+
+
+func _to_menu() -> void:
+	in_game = false
+	picking = false
+	ui.autoplay = false
+	unit_layer.selected_ids.clear()
+	ui.show_menu(FileAccess.file_exists(QUICKSAVE))
+
+
+func _switch_player(nid: int) -> void:
+	sim.player = nid
+	ui.focus_nation = nid
+	map_view.focus_nation = nid
+	unit_layer.selected_ids.clear()
+	map_view.refresh_all()
+	ui.refresh()
+
+
+func _end_turn() -> void:
+	if not in_game or _busy or ui.has_dialog():
+		return
+	_busy = true
+	var me := sim.player_nation()
+	var was_exiled := me != null and me.exiled
+	var era_before := sim.era
+	sim.end_turn()
+	_busy = false
+	for uid in unit_layer.selected_ids.keys():
+		if sim.military.find_unit(uid).is_empty():
+			unit_layer.selected_ids.erase(uid)
+	_after_world_change()
+	if sim.era != era_before:
+		unit_layer.visible = sim.era_rule("war_mode") == "units"
+		unit_layer.selected_ids.clear()
+		ui.show_era_change()
+	me = sim.player_nation()
+	if me != null and me.exiled and not was_exiled:
+		ui.show_exiled()
+	for offer in sim.pending_peace.duplicate():
+		ui.show_peace_offer(offer)
+	ui.show_next_event()
+
+
+func _after_world_change() -> void:
+	map_view.refresh_all()
+	unit_layer.queue_redraw()
+	ui.refresh()
+
+
+func _on_civil_war(old_id: int, new_id: int) -> void:
+	if in_game and old_id == sim.player:
+		ui.show_civil_war.call_deferred(old_id, new_id)
+
+
+func _quick_save() -> void:
+	DirAccess.make_dir_recursive_absolute("user://saves")
+	if sim.save_to(QUICKSAVE) == OK:
+		ui.toast("저장했습니다")
+	else:
+		ui.toast("저장하지 못했습니다")
+
+
+func _quick_load() -> void:
+	if not FileAccess.file_exists(QUICKSAVE):
+		ui.toast("저장한 게임이 없습니다")
+		return
+	if sim.load_from(QUICKSAVE) != OK:
+		ui.toast("저장 파일을 읽지 못했습니다")
+		return
+	picking = false
+	in_game = true
+	ui.autoplay = false
+	ui.focus_nation = sim.player
+	map_view.focus_nation = sim.player
+	unit_layer.selected_ids.clear()
+	unit_layer.visible = sim.era_rule("war_mode") == "units"
+	ui.show_hud()
+	_after_world_change()
+	ui.toast("불러왔습니다")
+
+
+# ================================================================== input
+
+func _set_mode(mode: int) -> void:
+	map_view.set_mode(mode)
+	ui.set_mode(mode)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			_click(map_view.province_at_world(get_global_mouse_position()))
+		elif mb.button_index == MOUSE_BUTTON_RIGHT:
+			# the right button also pans the camera; a click without a drag is a move order
+			if mb.pressed:
+				_right_press = mb.position
+			elif mb.position.distance_to(_right_press) < 6.0:
+				_order_move(map_view.province_at_world(get_global_mouse_position()))
+	elif event is InputEventKey and event.pressed and not event.echo:
+		var key := (event as InputEventKey).keycode
+		if key >= KEY_1 and key <= KEY_6:
+			_set_mode(GameUI.MODES[key - KEY_1][0])
+			return
+		match key:
+			KEY_SPACE, KEY_ENTER:
+				_end_turn()
+			KEY_ESCAPE:
+				unit_layer.selected_ids.clear()
+				unit_layer.queue_redraw()
+				_click(0)
+			KEY_F5:
+				if in_game:
+					_quick_save()
+			KEY_F9:
+				_quick_load()
+			KEY_F3:
+				_start_benchmark()
+
+
+func _click(pid: int) -> void:
+	map_view.set_selected(pid)
+	ui.selected_pid = pid
+	var owner := sim.nations.owner_of[pid] if pid > 0 else 0
+	if picking:
+		ui.pick_nation = owner
+		map_view.focus_nation = owner
+		ui.refresh_pick()
+		return
+	if not in_game:
+		return
+	var me := sim.player_nation()
+	# Clicking one's own army selects it; clicking elsewhere keeps the selection
+	# so the next right click can send it there.
+	if me != null and pid > 0:
+		var mine := _my_units_at(pid)
+		if not mine.is_empty():
+			unit_layer.selected_ids.clear()
+			for u in mine:
+				unit_layer.selected_ids[int(u["id"])] = true
+			unit_layer.queue_redraw()
+	if owner != 0 and (me == null or owner != me.id):
+		ui.focus_nation = owner
+		if me == null:
+			map_view.focus_nation = owner
+			if map_view.mode == MapView.Mode.DIPLOMACY:
+				map_view.refresh_all()
+	ui.refresh()
+
+
+func _my_units_at(pid: int) -> Array:
+	var me := sim.player_nation()
+	if me == null or sim.era_rule("war_mode") != "units":
+		return []
+	var out := []
+	for u in sim.military.units_at(pid):
+		if int(u["n"]) == me.id:
+			out.append(u)
+	return out
+
+
+func _select_units_at(pid: int) -> void:
+	unit_layer.selected_ids.clear()
+	for u in _my_units_at(pid):
+		unit_layer.selected_ids[int(u["id"])] = true
+	unit_layer.queue_redraw()
+
+
+func _order_move(pid: int) -> void:
+	if not in_game or pid == 0 or unit_layer.selected_ids.is_empty():
+		return
+	var ok := 0
+	for uid in unit_layer.selected_ids:
+		if sim.military.order_move(uid, pid):
+			ok += 1
+	unit_layer.queue_redraw()
+	if ok > 0:
+		ui.toast("%s 향해 출발합니다 (부대 %d)" % [Simulation.jo(map_data.get_province(pid).get("name", ""), "로"), ok])
+	else:
+		ui.toast("그곳으로 가는 길이 없습니다")
+
+
+func _center_on(pid: int) -> void:
+	if pid <= 0:
+		return
+	camera.position = map_data.get_province(pid)["center"]
+	camera.zoom = Vector2.ONE * camera.min_zoom() * 3.0
+	camera.clamp_view()
+
+
+func _process(delta: float) -> void:
+	if map_data.id_image == null:
+		return
+	map_view.set_hovered(map_view.province_at_world(get_global_mouse_position()))
+	if in_game and ui.autoplay and sim.player == 0 and not ui.has_dialog():
+		_auto_timer += delta
+		if _auto_timer >= AUTOPLAY_DELAY:
+			_auto_timer = 0.0
+			_end_turn()
+	if _bench_active:
+		_step_benchmark(delta)
+
+
+# ================================================================== screenshots
+
 func _save_screenshot(path: String) -> void:
+	var opts := {}
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--mode="):
-			_set_mode(int(a.trim_prefix("--mode=")))
-		elif a.begins_with("--view="):
-			var v := a.trim_prefix("--view=").split_floats(",")
-			camera.position = Vector2(v[0], v[1])
-			camera.zoom = Vector2.ONE * v[2]
-			camera.clamp_view()
-		elif a.begins_with("--select="):
-			_select(int(a.trim_prefix("--select=")))
-	for i in 5:
+		if a.begins_with("--") and "=" in a:
+			var kv := a.trim_prefix("--").split("=", true, 1)
+			opts[kv[0]] = kv[1]
+	var screen: String = opts.get("screen", "game")
+	if screen != "menu":
+		_on_start("res://data/scenarios/%s.json" % opts.get("scen", "ancient"))
+		var n := sim.nation_by_tag(opts.get("nation", ""))
+		if screen == "pick":
+			if n != null:
+				_click(n.capital)
+		else:
+			_on_nation_chosen(n.id if n != null else 0)
+			for i in int(opts.get("turns", "0")):
+				_end_turn()
+				ui._clear(ui._dialog_layer)
+			if opts.has("select"):
+				_click(int(opts["select"]))
+			if opts.has("tab"):
+				ui._tab_index = int(opts["tab"])
+				ui.refresh()
+			if opts.get("dialog", "") == "era":
+				ui.show_era_change()
+			elif opts.get("dialog", "") == "event":
+				sim.politics.fire_event(sim.player_nation(), sim.rules.events[0])
+				ui.show_next_event()
+	if opts.has("mode"):
+		_set_mode(int(opts["mode"]))
+	if opts.has("view"):
+		var v: PackedFloat64Array = opts["view"].split_floats(",")
+		camera.position = Vector2(v[0], v[1])
+		camera.zoom = Vector2.ONE * v[2]
+		camera.clamp_view()
+	for i in 8:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path)
@@ -67,67 +359,7 @@ func _save_screenshot(path: String) -> void:
 	get_tree().quit()
 
 
-func _set_mode(mode: int) -> void:
-	map_view.set_mode(mode)
-	hud.set_mode(mode)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			_select(map_view.province_at_world(get_global_mouse_position()))
-	elif event is InputEventKey and event.pressed and not event.echo:
-		match (event as InputEventKey).keycode:
-			KEY_1:
-				_set_mode(MapView.Mode.POLITICAL)
-			KEY_2:
-				_set_mode(MapView.Mode.TERRAIN)
-			KEY_3:
-				_set_mode(MapView.Mode.PROVINCE)
-			KEY_ESCAPE:
-				_select(0)
-			KEY_N:
-				_split_selected()
-			KEY_F3:
-				_start_benchmark()
-
-
-func _select(id: int) -> void:
-	map_view.set_selected(id)
-	_refresh_info()
-
-
-func _refresh_info() -> void:
-	var id := map_view.selected_id
-	hud.show_province(map_data.get_province(id), map_data.terrain_of(id), nations.owner_nation(id))
-
-
-## Test of runtime nation creation: the selected province becomes a new nation.
-func _split_selected() -> void:
-	var id := map_view.selected_id
-	if id == 0:
-		return
-	_split_count += 1
-	var color := Color.from_hsv(randf(), 0.45, 0.8)
-	nations.split_off(PackedInt32Array([id]), "T%03d" % _split_count, "신생국 %d" % _split_count, color)
-	_refresh_info()
-
-
-func _process(delta: float) -> void:
-	if map_data.id_image == null:
-		return
-	map_view.set_hovered(map_view.province_at_world(get_global_mouse_position()))
-	_fps_timer += delta
-	if _fps_timer >= 0.25:
-		_fps_timer = 0.0
-		hud.set_fps_text("%d FPS\n프로빈스 %d · 국가 %d" % [
-			Engine.get_frames_per_second(), map_data.province_count(), nations.alive_count()])
-	if _bench_active:
-		_step_benchmark(delta)
-
-
-# ---------------------------------------------------------------- benchmark
+# ================================================================== benchmark
 
 func _start_benchmark() -> void:
 	if _bench_active:
@@ -136,7 +368,6 @@ func _start_benchmark() -> void:
 	_bench_active = true
 	_bench_time = 0.0
 	_bench_frames = PackedFloat32Array()
-	# (x, y, zoom) waypoints: whole world, Europe, East Asia close, across the date line
 	var w := float(map_data.width)
 	var h := float(map_data.height)
 	_bench_path = [
@@ -144,7 +375,7 @@ func _start_benchmark() -> void:
 		Vector3(w * 0.85, h * 0.33, 4.0), Vector3(w * 0.99, h * 0.20, 2.0),
 		Vector3(w * 1.25, h * 0.55, 1.0), Vector3(w * 1.5, h * 0.5, 0.0),
 	]
-	hud.set_status("성능 측정 중… (%d초)" % int(BENCH_SECONDS))
+	ui.toast("성능 측정 중 (%d초)" % int(BENCH_SECONDS))
 
 
 func _step_benchmark(delta: float) -> void:
@@ -159,12 +390,6 @@ func _step_benchmark(delta: float) -> void:
 	camera.position = Vector2(p.x, p.y)
 	camera.zoom = Vector2.ONE * camera.min_zoom() * pow(2.0, p.z)
 	camera.clamp_view()
-	# also exercise lookup updates: flip one province owner per frame
-	if _bench_frames.size() % 2 == 0 and map_data.max_id > 0:
-		var pid := 1 + (_bench_frames.size() * 37) % map_data.max_id
-		var owner := nations.owner_of[pid]
-		if owner != 0:
-			nations.transfer(PackedInt32Array([pid]), owner)
 	if _bench_time >= BENCH_SECONDS:
 		_finish_benchmark()
 
@@ -187,6 +412,6 @@ func _finish_benchmark() -> void:
 		avg_fps, 1.0 / maxf(worst_avg, 0.0001), frames[-1] * 1000.0, frames.size()]
 	print(msg)
 	print("renderer: %s / %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method()])
-	hud.set_status(msg)
+	ui.toast(msg)
 	if _bench_quit:
 		get_tree().quit()

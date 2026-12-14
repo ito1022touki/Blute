@@ -3,7 +3,7 @@ extends Node2D
 ## Draws the world map with one quad and the province shader.
 ## Map modes only rewrite a small lookup texture (one texel per province).
 
-enum Mode { POLITICAL, TERRAIN, PROVINCE }
+enum Mode { POLITICAL, TERRAIN, PROVINCE, IDEOLOGY, DIPLOMACY, POPULATION }
 
 const LOOKUP_WIDTH := 256
 const SHADER := preload("res://shaders/province_map.gdshader")
@@ -11,6 +11,8 @@ const UNOWNED_COLOR := Color(0.55, 0.53, 0.49)
 
 var map_data: MapData
 var nations: NationRegistry
+var sim: Simulation              ## optional: needed for the ideology, diplomacy and population modes
+var focus_nation := 0            ## diplomacy mode is drawn from this nation's point of view
 var mode: Mode = Mode.POLITICAL
 var selected_id := 0
 var hovered_id := 0
@@ -19,6 +21,8 @@ var _color_img: Image
 var _color_tex: ImageTexture
 var _owner_img: Image
 var _owner_tex: ImageTexture
+var _ctrl_img: Image
+var _ctrl_tex: ImageTexture
 var _shader_mat: ShaderMaterial
 
 
@@ -30,12 +34,15 @@ func setup(data: MapData, registry: NationRegistry) -> void:
 	_owner_img = Image.create(LOOKUP_WIDTH, rows, false, Image.FORMAT_RGBA8)
 	_color_tex = ImageTexture.create_from_image(_color_img)
 	_owner_tex = ImageTexture.create_from_image(_owner_img)
+	_ctrl_img = Image.create(LOOKUP_WIDTH, rows, false, Image.FORMAT_RGBA8)
+	_ctrl_tex = ImageTexture.create_from_image(_ctrl_img)
 
 	_shader_mat = ShaderMaterial.new()
 	_shader_mat.shader = SHADER
 	_shader_mat.set_shader_parameter("id_map", data.id_texture)
 	_shader_mat.set_shader_parameter("color_lookup", _color_tex)
 	_shader_mat.set_shader_parameter("owner_lookup", _owner_tex)
+	_shader_mat.set_shader_parameter("ctrl_lookup", _ctrl_tex)
 	_shader_mat.set_shader_parameter("map_size", Vector2i(data.width, data.height))
 	_shader_mat.set_shader_parameter("lookup_width", LOOKUP_WIDTH)
 	material = _shader_mat
@@ -55,8 +62,29 @@ func _draw() -> void:
 
 func set_mode(new_mode: Mode) -> void:
 	mode = new_mode
-	_shader_mat.set_shader_parameter("show_nation_borders", mode == Mode.POLITICAL)
+	_shader_mat.set_shader_parameter("show_nation_borders", mode in [Mode.POLITICAL, Mode.IDEOLOGY, Mode.DIPLOMACY])
 	refresh_colors()
+
+
+## Full refresh after a turn: owners are already live, colours and occupation may have changed.
+func refresh_all() -> void:
+	refresh_owners()
+	refresh_colors()
+	refresh_controllers()
+
+
+func refresh_controllers() -> void:
+	if sim == null or sim.controller.is_empty():
+		return
+	for id in range(1, map_data.max_id + 1):
+		var c := sim.controller[id]
+		var o := nations.owner_of[id]
+		if c != o and c != 0:
+			var n := nations.get_nation(c)
+			_write(_ctrl_img, id, Color(n.color.r, n.color.g, n.color.b, 1.0) if n else Color(0, 0, 0, 1))
+		else:
+			_write(_ctrl_img, id, Color(0, 0, 0, 0))
+	_ctrl_tex.update(_ctrl_img)
 
 
 func set_selected(id: int) -> void:
@@ -106,6 +134,29 @@ func _color_for(id: int) -> Color:
 			return n.color if n != null else UNOWNED_COLOR
 		Mode.TERRAIN:
 			return map_data.terrain_of(id)["color"]
+		Mode.IDEOLOGY:
+			var n2 := nations.owner_nation(id)
+			if n2 == null or sim == null:
+				return UNOWNED_COLOR
+			return Color(sim.rules.ideologies.get(n2.gov, {}).get("color", "#777777"))
+		Mode.DIPLOMACY:
+			var o := nations.owner_of[id]
+			if o == 0 or sim == null or focus_nation == 0:
+				return UNOWNED_COLOR
+			if o == focus_nation:
+				return Color("5e8f7f")
+			if sim.diplomacy.at_war_with(focus_nation, o):
+				return Color("9a3030")
+			if sim.diplomacy.allied(focus_nation, o):
+				return Color("4a7fa8")
+			var r := sim.diplomacy.relation(focus_nation, o)
+			return Color("6b5f50").lerp(Color("c8a04f") if r > 0 else Color("6e3b2b"), clampf(absf(r) / 80.0, 0.0, 1.0))
+		Mode.POPULATION:
+			if sim == null:
+				return UNOWNED_COLOR
+			var dens := sim.pop[id] / maxf(float(map_data.get_province(id)["area_km2"]) / 1000.0, 0.05)
+			var t := clampf(log(1.0 + dens) / log(1.0 + 400.0), 0.0, 1.0)
+			return Color("3a3026").lerp(Color("e8c870"), t)
 		_:
 			var h := hash(id * 7919)
 			return Color.from_hsv(float(h % 360) / 360.0, 0.45, 0.65 + float((h >> 10) % 25) / 100.0)

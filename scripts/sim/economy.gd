@@ -138,10 +138,7 @@ func _research(n: NationRegistry.Nation, points: float) -> void:
 		if opts.is_empty():
 			n.research_progress = minf(n.research_progress + points, 400.0)
 			return
-		if n.id == sim.player:
-			n.research_tech = opts[0]
-		else:
-			n.research_tech = sim.ai.pick_tech(n, opts)
+		n.research_tech = sim.ai.pick_tech(n, opts)
 	n.research_progress += points
 	var cost := tech_cost(n, n.research_tech)
 	if n.research_progress >= cost:
@@ -149,7 +146,9 @@ func _research(n: NationRegistry.Nation, points: float) -> void:
 		n.techs[n.research_tech] = true
 		sim.invalidate_stats(n)
 		sim.notify("%s: %s 연구를 마쳤습니다." % [n.name, sim.rules.tech(n.research_tech)["name"]], "tech", [n.id])
-		n.research_tech = ""
+		# Start the next one straight away so research never sits idle; the player can change it.
+		var next := available_techs(n)
+		n.research_tech = sim.ai.pick_tech(n, next) if not next.is_empty() else ""
 
 
 func tech_cost(n: NationRegistry.Nation, tid: String) -> float:

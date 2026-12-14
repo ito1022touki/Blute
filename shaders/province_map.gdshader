@@ -8,6 +8,10 @@ render_mode unshaded;
 uniform sampler2D id_map : filter_nearest, repeat_disable;
 uniform sampler2D color_lookup : filter_nearest, repeat_disable;
 uniform sampler2D owner_lookup : filter_nearest, repeat_disable;
+// rgb = colour of whoever occupies the province, a = 1 when it is occupied (war)
+uniform sampler2D ctrl_lookup : filter_nearest, repeat_disable;
+// 0..1: how strongly the oil-painting treatment is applied
+uniform float paint = 1.0;
 uniform ivec2 map_size = ivec2(8192, 3277);
 uniform int lookup_width = 256;
 
@@ -15,8 +19,9 @@ uniform int selected_id = 0;
 uniform int hovered_id = 0;
 uniform bool show_nation_borders = true;
 
-uniform vec4 sea_color : source_color = vec4(0.20, 0.29, 0.36, 1.0);
-uniform vec4 shallow_color : source_color = vec4(0.33, 0.43, 0.47, 1.0);
+uniform vec4 sea_color : source_color = vec4(0.11, 0.19, 0.22, 1.0);
+uniform vec4 shallow_color : source_color = vec4(0.24, 0.34, 0.33, 1.0);
+uniform vec4 varnish : source_color = vec4(0.62, 0.50, 0.30, 1.0);
 uniform vec4 coast_color : source_color = vec4(0.16, 0.14, 0.11, 1.0);
 uniform vec4 province_border_color : source_color = vec4(0.12, 0.10, 0.08, 0.45);
 uniform vec4 nation_border_color : source_color = vec4(0.10, 0.07, 0.05, 0.95);
@@ -58,6 +63,31 @@ float grain(vec2 p) {
 	return fract(sin(dot(floor(p * 2.0), vec2(12.9898, 78.233))) * 43758.5453);
 }
 
+float hash2(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x),
+			mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// Brush strokes: noise stretched along a slowly turning direction.
+float strokes(vec2 p) {
+	float a = vnoise(p * 0.004) * 6.2831;
+	mat2 r = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
+	vec2 q = r * p;
+	return vnoise(q * vec2(0.05, 0.6)) * 0.6 + vnoise(p * 0.02) * 0.4;
+}
+
+// Canvas weave, fixed to the screen so it stays fine at every zoom.
+float weave(vec2 sp) {
+	return 0.5 + 0.25 * sin(sp.x * 1.9) + 0.25 * sin(sp.y * 1.9);
+}
+
 void fragment() {
 	vec2 p = map_pos;
 	// how many map texels one screen pixel covers
@@ -97,11 +127,22 @@ void fragment() {
 	}
 
 	vec3 col;
+	float st = strokes(p);
 	if (id == 0) {
 		col = coast ? shallow_color.rgb : sea_color.rgb;
+		col = mix(col, col * (0.75 + 0.5 * st), paint);
 	} else {
 		col = lookup(color_lookup, id).rgb;
-		col *= 0.97 + 0.03 * grain(p);
+		// glaze: a varnish tint and uneven paint thickness
+		col = mix(col, col * varnish.rgb * 1.55, 0.35 * paint);
+		col *= mix(1.0, 0.86 + 0.24 * st, paint);
+		vec4 ctrl = lookup(ctrl_lookup, id);
+		if (ctrl.a > 0.5) {
+			float stripe = fract((p.x + p.y) / max(tpp, 0.05) / 9.0);
+			if (stripe < 0.45) {
+				col = mix(col, ctrl.rgb, 0.8);
+			}
+		}
 		if (id == hovered_id) {
 			col = mix(col, vec3(1.0), 0.18);
 		}
@@ -122,5 +163,6 @@ void fragment() {
 			col = select_color.rgb;
 		}
 	}
+	col *= mix(1.0, 0.94 + 0.08 * weave(FRAGCOORD.xy), paint);
 	COLOR = vec4(col, 1.0);
 }
