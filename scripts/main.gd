@@ -678,7 +678,7 @@ func _save_screenshot(path: String) -> void:
 			elif opts.get("dialog", "") == "era":
 				ui.show_era_change()
 			elif opts.get("dialog", "") == "event":
-				sim.politics.fire_event(sim.player_nation(), sim.rules.events[0])
+				sim.politics.fire_event(sim.player_nation(), sim.rules.events[clampi(int(opts.get("event", "0")), 0, sim.rules.events.size() - 1)])
 				ui.show_next_event()
 	if opts.has("mode"):
 		_set_mode(int(opts["mode"]))

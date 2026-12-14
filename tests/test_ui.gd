@@ -90,5 +90,12 @@ func _initialize() -> void:
 	for i in 3:
 		main._end_turn()
 	check(sim.turn == 3, "spectator mode runs")
+	# more discontent is bad news: red, and less of it green
+	var bad := UiTheme.BAD.to_html(false)
+	var good := UiTheme.GOOD.to_html(false)
+	var up := RichTip.colorize(UiText.effects({"discontent": 6, "stability": 2}, sim), false)
+	check(up.find("#%s]+6" % bad) >= 0 and up.find("#%s]+2" % good) >= 0, "discontent +6 red, stability +2 green")
+	var down := RichTip.colorize(UiText.effects({"war_exhaustion": -5}, sim), false)
+	check(down.find("#%s]-5" % good) >= 0, "war exhaustion -5 green")
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)

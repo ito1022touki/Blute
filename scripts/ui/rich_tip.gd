@@ -21,7 +21,7 @@ static func apply_tree(node: Node) -> void:
 static func colorize(text: String, title_line := true) -> String:
 	if _re == null:
 		_re = RegEx.new()
-		_re.compile("(?<![0-9A-Za-z가-힣.])([+\\-−▲▼][0-9][0-9.,]*%?)")
+		_re.compile("(?<![0-9A-Za-z가-힣.])([+\\-−▲▼][0-9]+(?:[.,][0-9]+)*%?)")
 	var good := UiTheme.GOOD.to_html(false)
 	var bad := UiTheme.BAD.to_html(false)
 	var out := []
@@ -37,6 +37,9 @@ static func colorize(text: String, title_line := true) -> String:
 			res += l.substr(pos, m.get_start() - pos)
 			var s := m.get_string()
 			var neg := s.begins_with("-") or s.begins_with("−") or s.begins_with("▼")
+			# more of it is worse (군 불만 +6): UiText.WORSE stands just before the figure
+			if m.get_start() > 0 and l.substr(m.get_start() - 1, 1) == UiText.WORSE:
+				neg = not neg
 			var digits := s.substr(1).replace(",", "").replace("%", "")
 			if digits.is_valid_float() and digits.to_float() == 0.0:
 				res += "[color=#9c9484]%s[/color]" % s      # nothing gained or lost: plain

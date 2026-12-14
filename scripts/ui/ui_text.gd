@@ -39,6 +39,11 @@ static func signed(v: float) -> String:
 	return ("+" if v >= 0.0 else "") + num(v)
 
 
+## Before a figure where more is worse (군 불만 +6): an invisible mark that tells
+## the tooltip colouring to read + as red and - as green.
+const WORSE := "\u2060"
+
+
 static func stat_line(key: String, v: float, sim: Simulation) -> String:
 	var name := ""
 	if key.begins_with("support:"):
@@ -46,9 +51,10 @@ static func stat_line(key: String, v: float, sim: Simulation) -> String:
 		name = "%s 지지" % (sim.rules.ideology_name(ideo) if ideo != "ruling" else "집권 세력")
 		return "%s %s%.1f/턴" % [name, "+" if v >= 0 else "", v]
 	name = STAT_NAMES.get(key, key)
+	var mark := WORSE if key in ["upkeep", "war_exhaustion"] else ""
 	if key in ["stability", "siege", "move"]:
 		return "%s %s%d" % [name, "+" if v >= 0 else "", int(v)]
-	return "%s %s%d%%" % [name, "+" if v >= 0 else "", int(round(v * 100.0))]
+	return "%s %s%s%d%%" % [name, mark, "+" if v >= 0 else "", int(round(v * 100.0))]
 
 
 static func stats(d: Dictionary, sim: Simulation) -> String:
@@ -69,9 +75,9 @@ static func effects(eff: Dictionary, sim: Simulation) -> String:
 			"stability":
 				lines.append("안정 %s" % signed(float(v)))
 			"discontent":
-				lines.append("군 불만 %s" % signed(float(v)))
+				lines.append("군 불만 %s%s" % [WORSE, signed(float(v))])
 			"war_exhaustion":
-				lines.append("전쟁 피로 %s" % signed(float(v)))
+				lines.append("전쟁 피로 %s%s" % [WORSE, signed(float(v))])
 			"manpower":
 				lines.append("인력 %s" % signed(float(v)))
 			"research":
