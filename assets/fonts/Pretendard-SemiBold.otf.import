@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bppg031te8ohy"
-path="res://.godot/imported/Cinzel-Bold.ttf-375f0911ffa1cf90fc8bc3dbcf19abb6.fontdata"
+uid="uid://bfphwwt0376cb"
+path="res://.godot/imported/Pretendard-SemiBold.otf-b18e006bb23af1cf92c966e372cc15da.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/Cinzel-Bold.ttf"
-dest_files=["res://.godot/imported/Cinzel-Bold.ttf-375f0911ffa1cf90fc8bc3dbcf19abb6.fontdata"]
+source_file="res://assets/fonts/Pretendard-SemiBold.otf"
+dest_files=["res://.godot/imported/Pretendard-SemiBold.otf-b18e006bb23af1cf92c966e372cc15da.fontdata"]
 
 [params]
 

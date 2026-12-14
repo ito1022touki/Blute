@@ -3338,7 +3338,7 @@ func _refresh_alerts() -> void:
 		var u := Button.new()
 		u.text = "꺼 둔 알림 %d" % muted_n
 		u.focus_mode = Control.FOCUS_NONE
-		u.add_theme_font_size_override("font_size", 12)
+		u.add_theme_font_size_override("font_size", UiTheme.SIZE_SMALL)
 		u.tooltip_text = "눌러서 꺼 둔 알림을 모두 다시 켭니다."
 		_plate_button(u, 3.0)
 		u.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3389,7 +3389,7 @@ func _refresh_notices() -> void:
 		if cnt > 1:
 			var badge := Label.new()
 			badge.text = str(cnt)
-			badge.add_theme_font_size_override("font_size", 12)
+			badge.add_theme_font_size_override("font_size", UiTheme.SIZE_SMALL)
 			badge.add_theme_color_override("font_color", Color.WHITE)
 			var bs := StyleBoxFlat.new()
 			bs.bg_color = Color("9c1f1f")
@@ -3829,7 +3829,7 @@ func _show_game_menu() -> void:
 func show_credits() -> void:
 	var t := "[b]Blüte (블뤼테)[/b]\n설계, 코드, 그림, 소리: Blüte 제작진. 소리와 음악은 모두 숫자로 합성해 만들었습니다 (녹음이나 남의 소리 없음).\n\n"
 	t += "[b]지도와 자료[/b]\n지도: Natural Earth (퍼블릭 도메인).\n고대 정착지: Pleiades (pleiades.stoa.org), CC BY 3.0. 이름과 위치 일부를 이 게임에 맞게 고르고 고쳤습니다.\n\n"
-	t += "[b]글꼴[/b] (SIL Open Font License 1.1)\n나눔명조: Copyright (c) 2010, NHN Corporation\n송명: Copyright 2018 The SongMyung Project Authors\nCinzel: Copyright 2020 The Cinzel Project Authors\n\n"
+	t += "[b]글꼴[/b] (SIL Open Font License 1.1)\n나눔명조: Copyright (c) 2010, NHN Corporation\n프리텐다드: Copyright (c) 2021, Kil Hyung-jin\n\n"
 	t += "[b]엔진[/b]\nGodot Engine (godotengine.org), MIT 사용 허가.\n\n" + Engine.get_license_text().replace("[", "[lb]") + "\n\n"
 	var parts := []
 	for c in Engine.get_copyright_info():

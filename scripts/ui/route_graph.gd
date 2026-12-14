@@ -163,7 +163,7 @@ func _draw() -> void:
 		var sub := "%d턴" % int(node.get("turns", 1))
 		if node.get("branch", false):
 			sub += ", 갈림길"
-		draw_string(font, r.position + Vector2(tx0, 37), sub, HORIZONTAL_ALIGNMENT_LEFT, room, 12, UiTheme.IVORY_DIM.darkened(0.1) if st in ["closed", "locked"] else UiTheme.IVORY_DIM)
+		draw_string(font, r.position + Vector2(tx0, 37), sub, HORIZONTAL_ALIGNMENT_LEFT, room, 13, UiTheme.IVORY_DIM.darkened(0.1) if st in ["closed", "locked"] else UiTheme.IVORY_DIM)
 
 
 func _node_at(p: Vector2) -> String:

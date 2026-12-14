@@ -4,7 +4,7 @@ extends Node2D
 ## map: spaced capitals that follow the long axis of the country and bend with it.
 ## Size comes from the land's extent, so empires shout and city states whisper.
 
-const MIN_SCREEN_PX := 13.0      ## smaller than this on screen: hidden (too small to read)
+const MIN_SCREEN_PX := 15.0      ## smaller than this on screen: hidden (too small to read)
 const IMPORTANT_PX := 15.0       ## our own nation, neighbours and enemies never shrink below this
 const OWN_PX := 21.0             ## the player's own name: big enough to find at a glance, even for a small realm
 const FADE_FROM_PX := 100.0      ## bigger than this on screen: fades out (you are zoomed in)
@@ -26,7 +26,7 @@ var _taken: Array = []           ## [map point, radius] of letters already place
 func setup(s: Simulation, data: MapData) -> void:
 	sim = s
 	map_data = data
-	font = UiTheme.bold if UiTheme.bold != null else ThemeDB.fallback_font
+	font = UiTheme.display if UiTheme.display != null else ThemeDB.fallback_font
 	rebuild()
 
 

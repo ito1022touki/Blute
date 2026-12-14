@@ -74,34 +74,36 @@ static func icon_rect(kind: String, px := 20, col := Color(0, 0, 0, 0)) -> Textu
 	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return r
 
-const FONT_REGULAR := "res://assets/fonts/NanumMyeongjo-Regular.ttf"
-const FONT_BOLD := "res://assets/fonts/NanumMyeongjo-Bold.ttf"
-const FONT_DISPLAY := "res://assets/fonts/SongMyung-Regular.ttf"
+## Two families. Pretendard (a plain, even sans) carries everything you read
+## and every number; Nanum Myeongjo Bold carries the voice of the world:
+## nation names on the map, titles, drawer headings.
+const FONT_REGULAR := "res://assets/fonts/Pretendard-Regular.otf"
+const FONT_BOLD := "res://assets/fonts/Pretendard-SemiBold.otf"
+const FONT_DISPLAY := "res://assets/fonts/NanumMyeongjo-Bold.ttf"
 const OXBLOOD := Color("6e1f1a")      ## the end-turn seal
 
 ## Type scale (px), roughly a major third: caption, body, lead, heading, display, title.
-const SIZE_SMALL := 12
-const SIZE_BODY := 14
-const SIZE_LEAD := 17
+## Hangul needs 13 px to stay legible, so nothing reads smaller than SIZE_SMALL.
+const SIZE_SMALL := 13
+const SIZE_BODY := 15
+const SIZE_LEAD := 18
 const SIZE_HEADING := 22
 const SIZE_DISPLAY := 30
 const SIZE_TITLE := 64
 
 static var regular: Font
 static var bold: Font
-static var display: Font          ## Song Myung: titles, nation names, numbers on dials
-static var map_font: Font         ## the same face as a distance field, for lettering on the map
+static var display: Font          ## Nanum Myeongjo Bold: titles, nation names, headings
+static var numeric: Font          ## Pretendard SemiBold with tabular figures: dials, counters
 
 
 static func build() -> Theme:
-	regular = load(FONT_REGULAR)
-	bold = load(FONT_BOLD)
-	display = load(FONT_DISPLAY)
-	var mf: FontFile = (load(FONT_DISPLAY) as FontFile).duplicate()
-	mf.multichannel_signed_distance_field = true
-	mf.msdf_pixel_range = 16
-	mf.msdf_size = 64
-	map_font = mf
+	# tabular figures everywhere, so numbers in a column line up and do not jitter as they change
+	regular = _figures(load(FONT_REGULAR), 0.0)
+	bold = _figures(load(FONT_BOLD), 0.0)
+	numeric = bold
+	# the serif gets a hair of extra tracking: Myeongjo bold sits tight at large sizes
+	display = _figures(load(FONT_DISPLAY), 0.6)
 	var t := Theme.new()
 	t.default_font = regular
 	t.default_font_size = SIZE_BODY
@@ -147,7 +149,7 @@ static func build() -> Theme:
 	t.set_font_size("font_size", "Display", SIZE_DISPLAY)
 	t.set_color("font_color", "Display", GILT)
 	t.set_type_variation("Figure", "Label")
-	t.set_font("font", "Figure", display)
+	t.set_font("font", "Figure", numeric)
 	t.set_font_size("font_size", "Figure", 20)
 	t.set_color("font_color", "Figure", IVORY)
 	t.set_type_variation("Title", "Label")
@@ -417,3 +419,13 @@ static func button(text: String, variation := "") -> Button:
 	if variation != "":
 		b.theme_type_variation = variation
 	return b
+
+
+static func _figures(base: Font, spacing: float) -> Font:
+	var v := FontVariation.new()
+	v.base_font = base
+	var ts := TextServerManager.get_primary_interface()
+	v.opentype_features = {ts.name_to_tag("tnum"): 1, ts.name_to_tag("lnum"): 1}
+	if spacing != 0.0:
+		v.spacing_glyph = int(round(spacing))
+	return v

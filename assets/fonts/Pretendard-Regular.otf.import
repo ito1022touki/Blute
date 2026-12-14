@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://have4ahqudt"
-path="res://.godot/imported/SongMyung-Regular.ttf-273a659b0395938238c38ac5d56fb9c1.fontdata"
+uid="uid://x2vrm1dmi7mu"
+path="res://.godot/imported/Pretendard-Regular.otf-375f78108183715aa325a9c9dc71177f.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/SongMyung-Regular.ttf"
-dest_files=["res://.godot/imported/SongMyung-Regular.ttf-273a659b0395938238c38ac5d56fb9c1.fontdata"]
+source_file="res://assets/fonts/Pretendard-Regular.otf"
+dest_files=["res://.godot/imported/Pretendard-Regular.otf-375f78108183715aa325a9c9dc71177f.fontdata"]
 
 [params]
 

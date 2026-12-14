@@ -1,6 +1,0 @@
-Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
-
-This Font Software is licensed under the SIL Open Font License, Version 1.1.
-The full license text is in OFL.txt in this folder, and at https://scripts.sil.org/OFL
-
-Downloaded from Google Fonts (fonts.gstatic.com, Cinzel v26), weights Medium and Bold.

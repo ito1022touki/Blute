@@ -50,7 +50,7 @@ func _draw() -> void:
 	var na := a0 + (a1 - a0) * t
 	draw_line(c, c + Vector2(cos(na), sin(na)) * (r - w), UiTheme.IVORY, 1.5, true)
 	draw_circle(c, 3.0, UiTheme.GILT)
-	var f := UiTheme.display
+	var f := UiTheme.numeric
 	var num := str(int(round(value)))
 	var fs := int(r * 0.62)
 	var nw := f.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
