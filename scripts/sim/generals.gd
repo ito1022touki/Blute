@@ -26,7 +26,7 @@ const GIVEN := {
 	"european_tribal": ["베르킹게토릭스", "브렌누스", "코마리우스", "카투볼쿠스", "암비오릭스", "보이오릭스", "아리오비스투스", "부레비스타", "카시벨라누스", "두노릭스"],
 	"middle_east": ["아르사케스", "미트리다테스", "수레나", "티그라네스", "안티오코스", "셀레우코스", "아르타바누스", "바하람", "파르나바조스", "오론테스"],
 	"steppe": ["모돈", "계육", "좌현왕", "우곡려", "아틸라흐", "스킬루루스", "아마게", "타르기타오스", "곤막", "오손미"],
-	"east_asia": ["한신", "위청", "곽거병", "이광", "주아부", "조충국", "성기", "위만", "우거", "해모수", "주몽", "부루", "고명", "마라"],
+	"east_asia": ["한신", "위청", "곽거병", "이광", "주아부", "조충국", "주발", "관영", "번쾌", "이광리", "정불식", "감연수", "진탕", "마원", "반초"],
 	"south_asia": ["찬드라", "푸샤미트라", "카라벨라", "아쇼카", "비크라마", "사타카르니", "엘라라", "두타가마니"],
 	"african": ["마시니사", "시팍스", "유구르타", "아르카마니", "나스타센", "보쿠스", "타하르카"],
 	"american": ["착 톡 이칙", "야슈 누운", "코반", "이츠암", "키니치"],
@@ -37,7 +37,19 @@ const GIVEN := {
 const GIVEN_TAG := {
 	"ROM": ["푸블리우스", "가이우스", "마르쿠스", "퀸투스", "루키우스", "그나이우스", "티투스", "아울루스", "섹스투스", "마니우스"],
 	"CAR": ["하밀카르", "한노", "보밀카르", "하스드루발", "마고", "히밀코", "한니발", "기스코", "아데르바르"],
+	# Gojoseon's ministers, and the men who rode out of Buyeo with Jumong
+	"GJS": ["성기", "노인", "한음", "왕겹", "역계경", "위만", "참"],
+	"BUY": ["협보", "오이", "마리", "재사", "무골", "묵거", "부위염"],
+	"JIN": ["성기", "노인", "한음", "협보", "오이", "마리", "역계경"],
+	# the Wa envoys of the Wei records and the Yamato chronicles' warriors
+	"WAA": ["난쇼마이", "쓰시고리", "다케우치노스쿠네", "야마토타케루", "기비쓰히코", "오토모노타케히", "모노노베노토치네"],
+	# Nanyue, Minyue and Au Lac
+	"NYU": ["여가", "조건덕", "조광", "까오로", "추여선", "추영"],
+	"AUL": ["까오로", "여가", "조광", "추영", "조건덕", "추여선"],
+	"MYU": ["추여선", "추영", "여가", "조광", "까오로", "조건덕"],
 }
+
+var _recent := {}     ## nid -> names that just left service, so a new one is not the same man
 
 var sim: Simulation
 
@@ -105,6 +117,9 @@ func _new(n: NationRegistry.Nation, skill := -1) -> Dictionary:
 	var used := {}
 	for g in of(n.id):
 		used[g["name"]] = true
+	for nm in _recent.get(n.id, []):
+		used[nm] = true
+	used[String(n.ruler.get("name", ""))] = true    # not the king's own name
 	var name: String = pool[sim.rng.randi() % pool.size()]
 	var tries := 0
 	while used.has(name) and tries < 8:
@@ -222,6 +237,11 @@ func after_battle(g: Dictionary, won: bool, big: bool) -> String:
 
 func _remove(g: Dictionary) -> void:
 	sim.generals.erase(g)
+	var r: Array = _recent.get(int(g["n"]), [])
+	r.append(String(g["name"]))
+	if r.size() > 4:
+		r.pop_front()
+	_recent[int(g["n"])] = r
 
 
 func remove_nation(nid: int) -> void:

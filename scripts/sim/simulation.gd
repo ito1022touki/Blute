@@ -142,6 +142,7 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 	log_lines.clear()
 	stats_history.clear()
 	generals.clear()
+	officers._recent.clear()
 	battles.clear()
 	tributes.clear()
 	next_general_id = 1
@@ -598,7 +599,7 @@ func check_conditions(n: NationRegistry.Nation, cond: Dictionary) -> bool:
 ## Korean particle after a word: jo("로마", "가") -> "로마가", jo("한", "가") -> "한이".
 ## Pairs: 가 (이/가), 를 (을/를), 는 (은/는), 와 (과/와), 로 (으로/로).
 static func jo(word: String, p: String) -> String:
-	var pairs := {"가": ["이", "가"], "를": ["을", "를"], "는": ["은", "는"], "와": ["과", "와"], "로": ["으로", "로"]}
+	var pairs := {"가": ["이", "가"], "이": ["이", "가"], "를": ["을", "를"], "는": ["은", "는"], "와": ["과", "와"], "로": ["으로", "로"]}
 	if word.is_empty() or not pairs.has(p):
 		return word + p
 	var c := word.unicode_at(word.length() - 1)
@@ -655,7 +656,7 @@ func to_dict() -> Dictionary:
 		"units": units, "next_unit_id": next_unit_id, "recruit_queue": recruit_queue,
 		"wars": wars, "next_war_id": next_war_id, "truces": truces, "relations": relations,
 		"alliances": alliances, "log": log_lines, "pending_events": pending_events, "events_seen": events_seen,
-		"generals": generals, "next_general_id": next_general_id, "battles": battles,
+		"generals": generals, "generals_recent": officers._recent, "next_general_id": next_general_id, "battles": battles,
 		"next_battle_id": next_battle_id, "tributes": tributes, "legacy": legacy.to_dict(),
 	}
 
@@ -752,6 +753,10 @@ func load_from(path: String) -> Error:
 		pe["turn"] = int(pe["turn"])
 	pending_peace.clear()
 	generals = d.get("generals", [])
+	officers._recent.clear()
+	var gr: Dictionary = d.get("generals_recent", {})
+	for k in gr:
+		officers._recent[int(k)] = Array(gr[k])
 	for g in generals:
 		for k in ["id", "n", "skill", "age", "at"]:
 			g[k] = int(g[k])
