@@ -824,7 +824,7 @@ func refresh_pick() -> void:
 			tag_lbl.add_theme_color_override("font_color", dif[1])
 			tag_lbl.add_theme_font_size_override("font_size", 13)
 			tag_lbl.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-			tag_lbl.offset_left = -64
+			tag_lbl.offset_left = -110   # "아주 어려움" is six syllables
 			tag_lbl.offset_right = -10
 			tag_lbl.offset_top = 5
 			tag_lbl.offset_bottom = 24
