@@ -56,6 +56,27 @@ func _layout() -> void:
 	custom_minimum_size = Vector2(0, (max_row + 1) * (BOX.y + GAP.y))
 
 
+## The picture for a route step, from what it mostly does: its lasting
+## effect first, then the one-off ones in rough order of weight.
+static func node_icon(node: Dictionary) -> String:
+	var fx: Dictionary = node.get("effects", {})
+	if fx.has("set_gov"):
+		return "crown"
+	var st: Dictionary = fx.get("modifier", {}).get("stats", {}) if fx.get("modifier") is Dictionary else {}
+	for pair in [["combat", "army"], ["manpower", "manpower"], ["defense", "walls"], ["research", "research"],
+			["tax", "gold"], ["production", "production"], ["food", "farm"], ["growth", "farm"],
+			["stability", "stability"], ["revive", "laurel"]]:
+		if st.has(pair[0]) and float(st[pair[0]]) > 0.0:
+			return pair[1]
+	for pair in [["units", "army"], ["divisions", "army"], ["claims", "land"], ["tech", "research"],
+			["build", "production"], ["gold", "gold"], ["pop_growth", "farm"], ["ally_tag", "alliance"],
+			["relations_tag", "diplomacy"], ["relations_neighbors", "diplomacy"], ["support", "politics"],
+			["manpower", "manpower"], ["stability", "stability"]]:
+		if fx.has(pair[0]):
+			return pair[1]
+	return "route"
+
+
 func _state(node: Dictionary) -> String:
 	if node["id"] in nation.route_done:
 		return "done"
@@ -112,12 +133,27 @@ func _draw() -> void:
 			var prog := float(nation.route_progress) / maxf(float(node.get("turns", 1)), 1.0)
 			draw_rect(Rect2(r.position, Vector2(r.size.x * prog, r.size.y)), UiTheme.GILT_DARK.darkened(0.2))
 		draw_rect(r, edge, false, 2.0 if st in ["open", "active"] else 1.0)
+		# a stripe and a picture in the colour of what the step does
+		var ik := node_icon(node)
+		var ic := UiTheme.cat(ik)
+		if st in ["closed", "locked"]:
+			ic = ic.darkened(0.45)
+		draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(4, r.size.y - 2)), ic)
+		var isz := 22 if r.size.x >= 140.0 else 18
+		var tx := UiIcons.tex(ik, isz, ic)
+		draw_texture_rect(tx, Rect2(r.position + Vector2(8, (r.size.y - isz) * 0.5), Vector2(isz, isz)), false)
 		var label: String = node.get("name", "")
-		draw_string(font, r.position + Vector2(6, 19), label, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10, UiTheme.SIZE_SMALL, text_col)
+		var tx0 := 12.0 + isz
+		var room := r.size.x - tx0 - 4.0
+		# a long name steps down in size before it is cut
+		var fs := UiTheme.SIZE_SMALL
+		while fs > 11 and font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+			fs -= 1
+		draw_string(font, r.position + Vector2(tx0, 19), label, HORIZONTAL_ALIGNMENT_LEFT, room, fs, text_col)
 		var sub := "%d턴" % int(node.get("turns", 1))
 		if node.get("branch", false):
 			sub += ", 갈림길"
-		draw_string(font, r.position + Vector2(6, 36), sub, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10, 11, UiTheme.IVORY_DIM)
+		draw_string(font, r.position + Vector2(tx0, 36), sub, HORIZONTAL_ALIGNMENT_LEFT, room, 11, UiTheme.IVORY_DIM)
 
 
 func _node_at(p: Vector2) -> String:

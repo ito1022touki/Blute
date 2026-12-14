@@ -258,6 +258,55 @@ const SVG := {
 <path d="M18 28 h28" stroke="{d}" stroke-width="5" stroke-linecap="round"/>""",
 	"auto": """<circle cx="32" cy="32" r="22" fill="{c}" stroke="{d}" stroke-width="3"/><path d="M32 16 v16 l12 8" fill="none" stroke="{d}" stroke-width="5" stroke-linecap="round"/>""",
 
+	# --- technologies and ideas ----------------------------------------------------
+	"sword": """<path d="M46 6 l12 0 l0 12 l-30 30 l-12 -12 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M50 12 l-26 26" stroke="{h}" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M12 34 l18 18" stroke="{d}" stroke-width="7" stroke-linecap="round"/>
+<path d="M12 34 l18 18" stroke="{c}" stroke-width="3" stroke-linecap="round"/>
+<path d="M17 47 l-10 10" stroke="{d}" stroke-width="7" stroke-linecap="round"/>
+<circle cx="6" cy="58" r="4" fill="{c}" stroke="{d}" stroke-width="2.5"/>""",
+	"scales": """<path d="M32 8 v46 M18 56 h28" stroke="{d}" stroke-width="5" stroke-linecap="round"/>
+<path d="M32 8 v46 M18 56 h28" stroke="{c}" stroke-width="2" stroke-linecap="round"/>
+<path d="M10 16 h44" stroke="{d}" stroke-width="5" stroke-linecap="round"/>
+<path d="M10 16 h44" stroke="{c}" stroke-width="2" stroke-linecap="round"/>
+<path d="M12 16 l-8 18 h16 z M52 16 l-8 18 h16 z" fill="none" stroke="{d}" stroke-width="2"/>
+<path d="M3 34 q9 9 18 0 z M43 34 q9 9 18 0 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="32" cy="9" r="4" fill="{h}" stroke="{d}" stroke-width="2"/>""",
+	"lamp": """<path d="M8 40 q2 -12 22 -12 h14 l14 -8 q-2 10 -10 14 q-4 12 -20 12 h-10 q-10 0 -10 -6 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M18 46 v6 h16 v-6" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M56 20 q-6 -8 0 -16 q6 8 0 16 z" fill="#ffd24a" stroke="{d}" stroke-width="2.5"/>
+<path d="M14 36 q8 -4 16 -4" stroke="{h}" stroke-width="2.5" fill="none" stroke-linecap="round"/>""",
+	"star": """<path d="M32 4 l7 18 l19 1 l-15 12 l5 19 l-16 -11 l-16 11 l5 -19 l-15 -12 l19 -1 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M32 14 l4 10" stroke="{h}" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="10" cy="52" r="3" fill="{c}" stroke="{d}" stroke-width="1.5"/><circle cx="54" cy="58" r="2.5" fill="{c}" stroke="{d}" stroke-width="1.5"/>""",
+	"herb": """<path d="M32 60 v-40" stroke="{d}" stroke-width="5" stroke-linecap="round"/>
+<path d="M32 60 v-40" stroke="{c}" stroke-width="2" stroke-linecap="round"/>
+<path d="M32 30 q-22 -2 -24 -20 q20 0 24 20 z M32 40 q20 -2 24 -20 q-20 2 -24 20 z M32 22 q-2 -12 6 -18 q4 10 -6 18 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M14 14 q8 4 14 12" stroke="{h}" stroke-width="2" fill="none"/>""",
+	"seal": """<rect x="8" y="10" width="34" height="44" rx="3" fill="{h}" stroke="{d}" stroke-width="3"/>
+<path d="M14 20 h22 M14 28 h22 M14 36 h14" stroke="{d}" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="44" cy="44" r="13" fill="{c}" stroke="{d}" stroke-width="3"/>
+<path d="M38 44 l4 4 l8 -9" fill="none" stroke="{d}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>""",
+	"wagon": """<path d="M6 22 h40 l-4 20 h-32 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M10 22 q16 -16 32 0" fill="{h}" stroke="{d}" stroke-width="3"/>
+<path d="M46 32 h14" stroke="{d}" stroke-width="4" stroke-linecap="round"/>
+<circle cx="18" cy="48" r="8" fill="{c}" stroke="{d}" stroke-width="3"/><circle cx="38" cy="48" r="8" fill="{c}" stroke="{d}" stroke-width="3"/>
+<circle cx="18" cy="48" r="2" fill="{d}"/><circle cx="38" cy="48" r="2" fill="{d}"/>""",
+	"compass": """<path d="M32 10 l-18 46 M32 10 l18 46" stroke="{d}" stroke-width="6" stroke-linecap="round"/>
+<path d="M32 10 l-18 46 M32 10 l18 46" stroke="{c}" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="32" cy="10" r="6" fill="{c}" stroke="{d}" stroke-width="3"/>
+<path d="M18 40 q14 8 28 0" fill="none" stroke="{d}" stroke-width="3"/>
+<path d="M6 58 h52" stroke="{h}" stroke-width="2.5" stroke-dasharray="3 3"/>""",
+	"land": """<path d="M4 56 q14 -22 28 -14 q14 8 28 -6 v20 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M30 44 v-36" stroke="{d}" stroke-width="4" stroke-linecap="round"/>
+<path d="M30 9 l20 6 l-20 7 z" fill="{h}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>""",
+	"crown": """<path d="M6 46 l4 -30 l12 14 l10 -20 l10 20 l12 -14 l4 30 z" fill="{c}" stroke="{d}" stroke-width="3" stroke-linejoin="round"/>
+<rect x="6" y="46" width="52" height="9" rx="2" fill="{c}" stroke="{d}" stroke-width="3"/>
+<circle cx="32" cy="38" r="4" fill="#d9534a" stroke="{d}" stroke-width="2"/>
+<path d="M12 42 h40" stroke="{h}" stroke-width="2"/>""",
+	"scroll": """<path d="M14 10 h36 q6 0 6 6 v34 q0 6 -6 6 h-36 q-6 0 -6 -6 v-34 q0 -6 6 -6 z" fill="{c}" stroke="{d}" stroke-width="3"/>
+<path d="M18 20 h28 M18 28 h28 M18 36 h20 M18 44 h24" stroke="{d}" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>
+<path d="M8 16 q-4 0 -4 -4 q0 -4 4 -4 h4 M56 50 q4 0 4 4 q0 4 -4 4 h-4" fill="{h}" stroke="{d}" stroke-width="2.5"/>""",
 }
 
 static var _cache := {}

@@ -9,6 +9,7 @@ extends Node2D
 ## inverse of the zoom), so their lettering stays sharp at every zoom.
 
 const SHOW_GREAT := 0.32      ## screen px per map texel at which great cities appear
+const SHOW_CAPITALS := 1.3     ## ...every nation's capital (the player's is always shown)
 const SHOW_BIG := 2.0         ## ...the biggest towns (size 5)
 const SHOW_MAIN := 2.8        ## ...every province's main town
 const SHOW_EXTRA := 4.0       ## ...the other notable towns
@@ -89,7 +90,9 @@ func _draw() -> void:
 	var order: Array = sim.cities.list.filter(func(c): return view.has_point(c["pos"]))
 	order.sort_custom(func(a, b): return (1 if a["great"] else 0) * 1e9 + sim.cities.city_pop(a) > (1 if b["great"] else 0) * 1e9 + sim.cities.city_pop(b))
 	# fewer banners when zoomed out: the world view shows only the famous
-	var budget := int(clampf(14.0 + z * 40.0, 14.0, 90.0))
+	# in the overview a capital only shows once it is close enough to read,
+	# except the player's own, so the eye finds home and the famous cities
+	var budget := int(clampf(4.0 + z * 22.0, 12.0, 90.0))
 	var gap := MIN_GAP_PX if z < SHOW_MAIN else MIN_GAP_PX * 0.7
 	var placements: Array = []
 	for c in order:
@@ -98,7 +101,8 @@ func _draw() -> void:
 		var great: bool = c["great"]
 		var own_c := sim.nation(sim.nations.owner_of[int(c["pid"])])
 		var capital: bool = c["main"] and own_c != null and own_c.capital == int(c["pid"])
-		if not great and not (capital and z >= SHOW_GREAT * 2.0):
+		var mine := capital and own_c.id == sim.player
+		if not great and not (capital and (mine or z >= SHOW_CAPITALS)):
 			if z < SHOW_BIG:
 				continue
 			if c["main"] and z < SHOW_MAIN and sim.cities.size_class(c["pid"]) < 5:

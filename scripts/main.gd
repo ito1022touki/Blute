@@ -6,7 +6,7 @@ extends Node2D
 ##   --benchmark                      camera fly-through, prints FPS, quits
 ##   --screenshot=out.png             saves one frame and quits, with optional
 ##     --screen=menu|pick|game  --scen=ancient|modern  --nation=TAG  --turns=N
-##     --mode=N  --view=x,y,zoom  --select=pid  --tab=N  --focus=TAG  --dialog=event|era|battle|wargoal  --war=TAG
+##     --mode=N  --view=x,y,zoom  --select=pid  --tab=N  --focus=TAG  --dialog=event|era|battle|wargoal|chronicle  --war=TAG
 
 const PROVINCES_JSON := "res://data/map/provinces.json"
 const PROVINCE_IDS := "res://data/map/province_ids.png"
@@ -512,6 +512,8 @@ func _save_screenshot(path: String) -> void:
 					if me2 != null and (int(r["a"]["nid"]) == me2.id or int(r["d"]["nid"]) == me2.id):
 						ui.show_battle(r)
 						break
+			elif opts.get("dialog", "") == "chronicle":
+				ui._show_chronicle()
 			elif opts.get("dialog", "") == "wargoal":
 				var foe2 := sim.nation_by_tag(String(opts.get("war", "")))
 				if foe2 != null:

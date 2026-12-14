@@ -27,7 +27,7 @@ const AMBITIONS := {
 }
 
 ## How the score is split, in the order the goals tab shows it.
-const PARTS := [["land", "땅", "expand"], ["people", "백성", "population"], ["cities", "큰 도시", "city"],
+const PARTS := [["land", "땅", "land"], ["people", "백성", "population"], ["cities", "큰 도시", "city"],
 	["works", "건물", "production"], ["order", "안정", "stability"], ["glory", "무훈", "war"],
 	["ambition", "이룬 야망", "laurel"]]
 

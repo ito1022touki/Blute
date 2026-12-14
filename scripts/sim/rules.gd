@@ -46,7 +46,9 @@ func load_all() -> Error:
 	division = u["divisions"]
 	for i in units.size():
 		unit_index[units[i]["id"]] = i
-	techs = read_json(DIR + "techs.json")["list"]
+	var tj: Dictionary = read_json(DIR + "techs.json")
+	techs = tj["list"]
+	tech_cats = tj.get("categories", {})
 	for i in techs.size():
 		tech_index[techs[i]["id"]] = i
 	var r = read_json(DIR + "routes.json")["sets"]
@@ -80,6 +82,15 @@ func ideology_name(key: String) -> String:
 
 func is_elective(key: String) -> bool:
 	return ideologies.get(key, {}).get("kind", "") == "elective"
+
+
+## The five kinds of knowledge: id -> {name, icon, color}.
+var tech_cats := {}
+
+
+func tech_cat(id: String) -> Dictionary:
+	var c: String = tech(id).get("cat", "science")
+	return tech_cats.get(c, {"name": "학문", "icon": "research", "color": "6fb1ff"})
 
 
 func tech(id: String) -> Dictionary:

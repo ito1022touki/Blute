@@ -29,7 +29,7 @@ const CAT := {
 	"civil_war": Color("ff6f61"), "exhaustion": Color("f28b8b"), "discontent": Color("ffb347"),
 	"repress": Color("9fb0c8"), "reform": Color("8bd46a"), "concede": Color("ead08a"), "propaganda": Color("ff9a4a"),
 	"pay_army": Color("ffd24a"), "foreign_aid": Color("6fb1ff"), "alliance": Color("b59cf2"), "gift": Color("ffd24a"),
-	"laurel": Color("f0c75a"), "peace": Color("8bd46a"), "break": Color("ff7b6e"), "settle": Color("e0c9a0"), "helmet": Color("ff6f61"),
+	"laurel": Color("f0c75a"), "peace": Color("8bd46a"), "break": Color("ff7b6e"), "settle": Color("e0c9a0"), "land": Color("c9b26a"), "helmet": Color("ff6f61"),
 }
 
 

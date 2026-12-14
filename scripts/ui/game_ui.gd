@@ -947,8 +947,10 @@ func _refresh_top() -> void:
 	var inc := sim.economy.income(me, true)
 	var parts: Dictionary = inc["parts"]
 	var net := float(inc["net"])
+	var ti := float(inc["trade_index"])
 	_stat("gold", UiText.num(me.gold), UiTheme.delta(net, UiText.signed(net)),
-		_parts_tip("금: 턴마다 %s" % UiText.signed(net), parts["tax"] + [["군대 유지비", -float(inc["upkeep"])]]),
+		_parts_tip("금: 턴마다 %s" % UiText.signed(net), parts["tax"] + [["군대 유지비", -float(inc["upkeep"])]])
+			+ "\n\n" + _parts_tip("교역 배율 ×%.2f: 도시 세금에 곱해지고 도시를 키웁니다" % ti, parts["trade"], "%+.2f"),
 		UiTheme.BAD if me.gold < 0.0 or net < 0.0 else UiTheme.IVORY)
 	var fr := float(inc["food_ratio"])
 	_stat("food", "%d%%" % int(round(fr * 100.0)), UiTheme.delta(fr - 1.0, "남음" if fr >= 1.0 else "모자람"),
@@ -959,10 +961,6 @@ func _refresh_top() -> void:
 	var pr := float(inc["production"])
 	_stat("production", UiText.num(me.production), UiTheme.delta(pr, "+%.0f" % pr),
 		_parts_tip("생산: 건물과 부대에 씁니다", parts["production"]))
-	var ti := float(inc["trade_index"])
-	_stat("trade", "×%.2f" % ti, UiTheme.delta(ti - 1.0, "%+.2f" % (ti - 1.0)),
-		_parts_tip("교역: 도시 세금에 곱해지고 도시를 키웁니다", parts["trade"], "%+.2f"),
-		UiTheme.BAD if ti < 1.0 else UiTheme.IVORY)
 	var rt := me.research_tech
 	var rname: String = sim.rules.tech(rt).get("name", "") if rt != "" else "고르세요"
 	var rpct := 0.0
@@ -1007,6 +1005,10 @@ func _stat(icon: String, big: String, small: Array, tip: String, col := UiTheme.
 		col = UiTheme.BAD
 	a.add_theme_color_override("font_color", col)
 	v.add_child(a)
+	# the change under a figure only when it needs the eye: money and order
+	# always, anything else only when it is going wrong (the rest is in the tooltip)
+	if small.size() == 2 and small[1] != UiTheme.BAD and not icon in ["gold", "stability", "laurel", "war"]:
+		small = []
 	if small.size() == 2:
 		var txt: String = small[0]
 		var b := UiTheme.label("(%s)" % txt.replace("▲ ", "").replace("▼ ", ""), "Caption")
@@ -2116,6 +2118,26 @@ func _tab_overview(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 			v.add_child(l)
 
 
+const IDEO_ICON := {"monarchy": "crown", "republic": "scales", "theocracy": "temple", "tribal": "spear",
+	"democracy": "alliance", "communism": "factory", "fascism": "helmet", "authoritarian": "seal"}
+
+
+## The picture for a bundle of stats: the one that moves most.
+func _stats_icon(st: Dictionary) -> String:
+	var best := "stability"
+	var big := -1.0
+	for k in st:
+		var key := String(k)
+		var ik: String = key if UiIcons.SVG.has(key) else {"combat": "army", "tax": "gold", "growth": "farm", "defense": "walls",
+			"upkeep": "gold", "revive": "laurel"}.get(key, "")
+		if ik == "":
+			continue
+		if absf(float(st[k])) > big:
+			big = absf(float(st[k]))
+			best = ik
+	return best
+
+
 func _tab_politics(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 	v.add_child(UiTheme.label("세력별 지지", "Lead"))
 	var keys: Array = n.support.keys()
@@ -2126,9 +2148,16 @@ func _tab_politics(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 		var req: String = ideo.get("requires_tech", "")
 		if req != "" and not n.techs.has(req):
 			tag += " (%s 필요)" % sim.rules.tech(req).get("name", req)
-		var b := _bar(float(n.support[k]), "%s %d%%%s" % [ideo.get("name", k), int(n.support[k]), tag], Color(ideo.get("color", "#777777")))
-		b.tooltip_text = UiText.stats(ideo.get("stats", {}), sim)
-		v.add_child(b)
+		var icol := Color(ideo.get("color", "#777777"))
+		var row := _hbox(6)
+		row.add_child(UiTheme.icon_rect(String(IDEO_ICON.get(k, "politics")), 22, icol.lerp(UiTheme.IVORY, 0.25)))
+		var b := _bar(float(n.support[k]), "%s %d%%%s" % [ideo.get("name", k), int(n.support[k]), tag], icol)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.tooltip_text = UiText.stats(ideo.get("stats", {}), sim)
+		row.mouse_filter = Control.MOUSE_FILTER_STOP
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(b)
+		v.add_child(row)
 	if sim.rules.is_elective(n.gov):
 		var iv := int(sim.era_rule("election_interval"))
 		var left := (iv - (sim.turn + n.id) % iv) % iv
@@ -2141,7 +2170,13 @@ func _tab_politics(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 		v.add_child(UiTheme.label("지금 받는 효과", "Lead"))
 		for m in n.modifiers:
 			var t := int(m.get("turns", 0))
-			v.add_child(UiTheme.label("%s: %s%s" % [m.get("name", ""), UiText.stats(m.get("stats", {}), sim), "" if t == 0 else " (%d턴)" % t], "Caption", true))
+			var mk := _stats_icon(m.get("stats", {}))
+			var mr := _hbox(6)
+			mr.add_child(UiTheme.icon_rect(mk, 18))
+			var ml := UiTheme.label("%s: %s%s" % [m.get("name", ""), UiText.stats(m.get("stats", {}), sim), "" if t == 0 else " (%d턴)" % t], "Caption", true)
+			ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			mr.add_child(ml)
+			v.add_child(mr)
 	if not n.history.is_empty():
 		v.add_child(HSeparator.new())
 		v.add_child(UiTheme.label("지나온 일", "Lead"))
@@ -2200,12 +2235,34 @@ func _tab_diplomacy(v: VBoxContainer, me: NationRegistry.Nation) -> void:
 			status = ", 동맹"
 		var oi: int = o
 		var rel := sim.diplomacy.relation(me.id, o)
-		var b := UiTheme.button("%s: 관계 %+d%s" % [on.name, int(rel), status])
-		if rel >= 20.0:
-			b.add_theme_color_override("font_color", UiTheme.GOOD)
-		elif rel <= -20.0:
-			b.add_theme_color_override("font_color", UiTheme.BAD)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		# arms, name, then the relation as a coloured figure on the right;
+		# war or alliance shows as a small picture beside the figure
+		var b := UiTheme.button("")
+		b.custom_minimum_size = Vector2(0, 34)
+		b.tooltip_text = "%s: 관계 %+d%s" % [on.name, int(rel), status]
+		var bh := _hbox(8)
+		bh.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bh.offset_left = 6
+		bh.offset_right = -8
+		bh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var at := TextureRect.new()
+		at.texture = UiIcons.arms(on.tag, on.color, 24)
+		at.custom_minimum_size = Vector2(24, 24)
+		at.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		at.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		at.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bh.add_child(at)
+		var nl := UiTheme.label(on.name)
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bh.add_child(nl)
+		if status != "":
+			bh.add_child(UiTheme.icon_rect("war" if sim.diplomacy.at_war_with(me.id, o) else "alliance", 18))
+		var rl := UiTheme.label("%+d" % int(rel))
+		rl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rl.add_theme_color_override("font_color", UiTheme.GOOD if rel >= 20.0 else (UiTheme.BAD if rel <= -20.0 else UiTheme.IVORY_DIM))
+		bh.add_child(rl)
+		b.add_child(bh)
 		b.pressed.connect(func():
 			focus_nation = oi
 			refresh())
@@ -2306,31 +2363,173 @@ func _confirm_war(me: NationRegistry.Nation, t: NationRegistry.Nation) -> void:
 
 
 func _tab_tech(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> void:
+	var per_turn := maxf(float(n.last.get("research", 1.0)), 0.1)
 	if n.research_tech != "":
+		# what is being learnt: its picture, name and how long is left
+		var rt := sim.rules.tech(n.research_tech)
+		var rc := sim.rules.tech_cat(n.research_tech)
+		var col := Color(String(rc["color"]))
 		var cost := sim.economy.tech_cost(n, n.research_tech)
-		v.add_child(_bar(n.research_progress / maxf(cost, 1.0) * 100.0, "연구 중: %s (%d/%d)" % [sim.rules.tech(n.research_tech)["name"], int(n.research_progress), int(cost)], UiTheme.VERDIGRIS))
+		var h := _hbox(10)
+		h.add_child(_tech_badge(String(rt.get("icon", "research")), col, 48))
+		var hv := _vbox(2)
+		hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var left := int(ceil(maxf(cost - n.research_progress, 0.0) / per_turn))
+		hv.add_child(UiTheme.label("연구 중, %s. %d턴 남음" % [rc["name"], left], "Caption"))
+		var nm := UiTheme.label(String(rt["name"]), "Lead")
+		nm.add_theme_color_override("font_color", col.lerp(UiTheme.IVORY, 0.35))
+		hv.add_child(nm)
+		hv.add_child(_bar(n.research_progress / maxf(cost, 1.0) * 100.0, "%d / %d" % [int(n.research_progress), int(cost)], col.darkened(0.25)))
+		h.add_child(hv)
+		h.tooltip_text = _tech_tip(n, n.research_tech)
+		h.mouse_filter = Control.MOUSE_FILTER_STOP
+		v.add_child(h)
+	# the five kinds, as a key
+	var key := _hbox(8)
+	for ck in ["military", "economy", "works", "science", "civic"]:
+		var c: Dictionary = sim.rules.tech_cats.get(ck, {})
+		if c.is_empty():
+			continue
+		var kc := Color(String(c["color"]))
+		var kh := _hbox(3)
+		kh.add_child(UiTheme.icon_rect(String(c["icon"]), 16, kc))
+		var kl := UiTheme.label(String(c["name"]), "Caption")
+		kl.add_theme_color_override("font_color", kc)
+		kh.add_child(kl)
+		key.add_child(kh)
+	v.add_child(key)
 	var opts := sim.economy.available_techs(n)
 	if not opts.is_empty():
-		v.add_child(UiTheme.label("연구할 수 있는 기술" + (" (누르면 바꿉니다)" if own else ""), "Lead"))
+		v.add_child(UiTheme.label("다음에 배울 기술" + (" (눌러서 고르기)" if own else ""), "Lead"))
+		var g := GridContainer.new()
+		g.columns = 2
+		g.add_theme_constant_override("h_separation", 6)
+		g.add_theme_constant_override("v_separation", 6)
 		for tid in opts:
-			var t := sim.rules.tech(tid)
-			var tt: String = tid
-			var b := UiTheme.button("%s (%d)" % [t["name"], int(sim.economy.tech_cost(n, tid))])
-			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			b.toggle_mode = true
-			b.button_pressed = tid == n.research_tech
-			b.disabled = not own
-			b.tooltip_text = "%s\n%s" % [t.get("desc", ""), UiText.stats(t.get("stats", {}), sim)]
-			b.pressed.connect(func():
-				n.research_tech = tt
-				refresh())
-			v.add_child(b)
+			g.add_child(_tech_tile(n, tid, own, per_turn))
+		v.add_child(g)
 		v.add_child(UiTheme.label("이웃이 이미 아는 기술은 25% 싸게 배웁니다.", "Caption", true))
 	v.add_child(HSeparator.new())
-	var known := []
-	for tid in n.techs:
-		known.append(sim.rules.tech(tid).get("name", tid))
-	v.add_child(UiTheme.label("아는 기술: %s" % ", ".join(known), "Caption", true))
+	# what is known, by kind: a row of small pictures each
+	v.add_child(UiTheme.label("아는 기술 %d개" % n.techs.size(), "Lead"))
+	for ck in ["military", "economy", "works", "science", "civic"]:
+		var row := _hbox(4)
+		var c: Dictionary = sim.rules.tech_cats.get(ck, {})
+		if c.is_empty():
+			continue
+		var kc := Color(String(c["color"]))
+		var count := 0
+		var lab := UiTheme.label(String(c["name"]), "Caption")
+		lab.custom_minimum_size = Vector2(34, 0)
+		lab.add_theme_color_override("font_color", kc)
+		row.add_child(lab)
+		for tid in n.techs:
+			var t := sim.rules.tech(tid)
+			if String(t.get("cat", "")) != ck:
+				continue
+			var ic := _tech_badge(String(t.get("icon", "research")), kc, 26)
+			ic.tooltip_text = _tech_tip(n, tid)
+			ic.mouse_filter = Control.MOUSE_FILTER_STOP
+			row.add_child(ic)
+			count += 1
+		if count == 0:
+			var none := UiTheme.label("아직 없음", "Caption")
+			none.add_theme_color_override("font_color", UiTheme.IVORY_DIM)
+			row.add_child(none)
+		v.add_child(row)
+
+
+## A technology's picture on a dark roundel ringed in its kind's colour.
+func _tech_badge(icon: String, col: Color, px: int) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("161a20")
+	sb.border_color = col.darkened(0.15)
+	sb.set_border_width_all(2 if px >= 40 else 1)
+	sb.set_corner_radius_all(px)
+	sb.set_content_margin_all(px * 0.14)
+	p.add_theme_stylebox_override("panel", sb)
+	p.custom_minimum_size = Vector2(px, px)
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var r := UiTheme.icon_rect(icon, int(px * 0.68), col)
+	p.add_child(r)
+	return p
+
+
+func _tech_tip(n: NationRegistry.Nation, tid: String) -> String:
+	var t := sim.rules.tech(tid)
+	var c := sim.rules.tech_cat(tid)
+	var lines := ["%s (%s)" % [t.get("name", tid), c["name"]]]
+	if String(t.get("desc", "")) != "":
+		lines.append(String(t["desc"]))
+	var st := UiText.stats(t.get("stats", {}), sim)
+	if st != "":
+		lines.append(st)
+	var req: Array = t.get("requires", [])
+	if not req.is_empty():
+		var names := []
+		for r in req:
+			names.append(sim.rules.tech(r).get("name", r))
+		lines.append("먼저 배울 것: %s" % ", ".join(names))
+	return "\n".join(lines)
+
+
+## One choice of research: the picture, the name and the cost in turns.
+func _tech_tile(n: NationRegistry.Nation, tid: String, own: bool, per_turn: float) -> Button:
+	var t := sim.rules.tech(tid)
+	var c := sim.rules.tech_cat(tid)
+	var col := Color(String(c["color"]))
+	var cost := sim.economy.tech_cost(n, tid)
+	var b := Button.new()
+	b.toggle_mode = true
+	b.button_pressed = tid == n.research_tech
+	b.disabled = not own
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(170, 54)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.tooltip_text = _tech_tip(n, tid)
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("1f252d") if state != "hover" else Color("283039")
+		if state in ["pressed", "hover_pressed"]:
+			sb.bg_color = col.darkened(0.72)
+		sb.border_color = col.darkened(0.35) if not state in ["pressed", "hover_pressed"] else col
+		sb.border_width_left = 5
+		sb.border_width_top = 1
+		sb.border_width_right = 1
+		sb.border_width_bottom = 1
+		if state in ["pressed", "hover_pressed"]:
+			sb.set_border_width_all(2)
+			sb.border_width_left = 5
+		sb.set_corner_radius_all(3)
+		b.add_theme_stylebox_override(state, sb)
+	var h := _hbox(6)
+	h.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 9
+	h.offset_right = -4
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ic := UiTheme.icon_rect(String(t.get("icon", "research")), 30, col)
+	h.add_child(ic)
+	var tv := _vbox(0)
+	tv.alignment = BoxContainer.ALIGNMENT_CENTER
+	tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var nm := UiTheme.label(String(t["name"]))
+	nm.add_theme_font_size_override("font_size", 15)
+	nm.clip_text = true
+	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tv.add_child(nm)
+	var turns := int(ceil(maxf(cost - (n.research_progress if tid == n.research_tech else 0.0), 0.0) / per_turn))
+	var cl := UiTheme.label("%d턴 (%d점)" % [turns, int(cost)], "Caption")
+	cl.add_theme_color_override("font_color", col.lerp(UiTheme.IVORY_DIM, 0.4))
+	cl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tv.add_child(cl)
+	h.add_child(tv)
+	b.add_child(h)
+	b.pressed.connect(func():
+		n.research_tech = tid
+		refresh())
+	return b
 
 
 # ================================================================== log
@@ -2533,7 +2732,7 @@ func _show_big_next() -> void:
 
 
 const NOTE_ICON := {"war": "war", "battle": "army", "peace": "peace", "diplomacy": "diplomacy", "world": "nation",
-	"politics": "politics", "build": "production", "tech": "research", "route": "route", "city": "city"}
+	"politics": "politics", "build": "production", "tech": "research", "route": "route", "city": "city", "info": "politics"}
 
 
 ## News, bottom right: the latest entries of the chosen kind, newest on top.
@@ -2578,11 +2777,46 @@ func _rebuild_log() -> void:
 
 
 func _show_chronicle() -> void:
-	var lines := []
-	for l in sim.log_lines.slice(maxi(0, sim.log_lines.size() - 40)):
-		lines.append("%s  %s" % [l.get("year", ""), l.get("text", "")])
-	lines.reverse()
-	dialog("연대기", "\n".join(lines) if not lines.is_empty() else "아직 기록된 일이 없습니다.", [["닫기", func(): pass]])
+	var recent: Array = sim.log_lines.slice(maxi(0, sim.log_lines.size() - 60))
+	recent.reverse()
+	if recent.is_empty():
+		dialog("연대기", "아직 기록된 일이 없습니다.", [["닫기", func(): pass]])
+		return
+	# one line per entry with its kind's picture; a year is written once,
+	# above the entries that share it, like a chronicle's margin
+	var ink := Color("2b1d10")
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(560, 380)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var col := _vbox(3)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(col)
+	var last_year := ""
+	for l in recent:
+		var yr := String(l.get("year", ""))
+		if yr != last_year:
+			last_year = yr
+			var yl := UiTheme.label(yr, "Lead")
+			yl.add_theme_color_override("font_color", Color("7a2418"))
+			col.add_child(yl)
+		var kind := String(l.get("kind", ""))
+		var row := _hbox(8)
+		var ik: String = NOTE_ICON.get(kind, "chronicle")
+		var plate := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("2b1d10")
+		sb.set_corner_radius_all(12)
+		sb.set_content_margin_all(2)
+		plate.add_theme_stylebox_override("panel", sb)
+		plate.add_child(UiTheme.icon_rect(ik, 18))
+		plate.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(plate)
+		var tl := UiTheme.label(String(l.get("text", "")), "", true)
+		tl.add_theme_color_override("font_color", ink)
+		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(tl)
+		col.add_child(row)
+	dialog("연대기", "", [["닫기", func(): pass]], -1.0, UiTheme.GILT, sc)
 
 
 # ================================================================== dialogs
