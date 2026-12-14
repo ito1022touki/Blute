@@ -152,6 +152,13 @@ func _process(_d: float) -> void:
 	if not _fx.is_empty():
 		var now := Time.get_ticks_msec() / 1000.0
 		if fx_freeze < 0.0:
+			for f in _fx:
+				if not bool(f.get("snd", true)) and now >= float(f["t0"]):
+					f["snd"] = true
+					if now - _snd_at > 0.22:
+						_snd_at = now
+						var k := String(f["kind"])
+						Sfx.play("arrows" if k == "ranged" or k == "city_strike" else ["clash1", "clash2", "clash3"][int(now * 10.0) % 3], -4.0)
 			_fx = _fx.filter(func(f): return now - float(f["t0"]) < FX_LIFE)
 		queue_redraw()
 	# keep banner size steady while zooming
@@ -184,7 +191,8 @@ func _on_units_changed() -> void:
 ## Units walk from the old province to the new one instead of jumping there.
 var _last_pid := {}    # unit id -> province it was drawn in
 var _slide := {}       # unit id -> [from, t0, seconds]
-var slide_freeze := -1.0   ## screenshots: hold every walk at this fraction
+var slide_freeze := -1.0
+var _snd_at := 0.0   ## screenshots: hold every walk at this fraction
 const SLIDE_MAX := 320.0   ## map px; farther (a landing, a load) just appears
 
 
@@ -247,6 +255,8 @@ func pull_hits() -> void:
 		var f := h.duplicate()
 		var t0 := clampf(_fx_next, now, now + 3.0)
 		f["t0"] = t0
+		# our own strikes already sound when ordered; the others' sound as they land
+		f["snd"] = int(h.get("an", 0)) == fog_nation
 		_fx_next = t0 + 0.14
 		_fx.append(f)
 	_hits_seen = total
