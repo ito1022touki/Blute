@@ -5,9 +5,11 @@ extends SceneTree
 func _init() -> void:
 	var trials := 200
 	var dump := false
+	var equal := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--trials="): trials = int(a.substr(9))
 		if a == "--dump": dump = true
+		if a == "--equal": equal = true
 	var sim := Simulation.new()
 	sim.setup()
 	sim.new_game("res://data/scenarios/ancient.json", "", 11)
@@ -32,13 +34,14 @@ func _init() -> void:
 	var auto_l := [0.0, 0.0]
 	var tac_l := [0.0, 0.0]
 	var timeouts := 0
+	var to_wins := 0
 	var dumped := 0
 	var saved_gen: Array = sim.generals.duplicate(true)
 	for i in trials:
 		var pid: int = places.values()[i % places.size()]
 		var from: int = sim.neighbors_of(pid)[0]
 		var na := rng.randi_range(2, 7)
-		var nd := rng.randi_range(1, 6)
+		var nd := na if equal else rng.randi_range(1, 6)
 		var att := []
 		var def := []
 		for k in na:
@@ -76,6 +79,7 @@ func _init() -> void:
 		var w2 := tb.winner == "a"
 		if tb.round_no >= TacticalBattle.MAX_ROUNDS:
 			timeouts += 1
+			to_wins += 1 if w2 else 0
 		tac_l[0] += float(tb.losses["a"]) / na
 		tac_l[1] += float(tb.losses["d"]) / nd
 		_restore(sim, att + def, snap, saved_gen)
@@ -91,7 +95,7 @@ func _init() -> void:
 		rows[key][1] += 1 if w1 else 0
 		rows[key][2] += 1 if w2 else 0
 	print("attacker wins: auto %d%%, tactical %d%%  (%d trials)" % [100 * auto_w / trials, 100 * tac_w / trials, trials])
-	print("battles that ran out of rounds: %d%%" % (100 * timeouts / trials))
+	print("battles that ran out of rounds: %d%%, attacker won %d of them" % [100 * timeouts / trials, to_wins])
 	print("avg loss per unit, attacker/defender: auto %.1f/%.1f, tactical %.1f/%.1f" % [auto_l[0] / trials, auto_l[1] / trials, tac_l[0] / trials, tac_l[1] / trials])
 	var keys := rows.keys()
 	keys.sort()

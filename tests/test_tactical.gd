@@ -60,6 +60,8 @@ func _init() -> void:
 	while tb.phase != "done" and rounds < 20:
 		tb.step()
 		rounds += 1
+	for l in tb.log_lines:
+		print("   log %d: %s" % [int(l["round"]), l["text"]])
 	check(tb.phase == "done", "battle ends within the round limit (%d steps)" % rounds)
 	sim.military.finish_tactical(pb, tb)
 	check(sim.military.pending.is_empty(), "pending cleared after the battle")

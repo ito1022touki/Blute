@@ -11,7 +11,7 @@ extends RefCounted
 ## Sides are "a" (attacker) and "d" (defender). Sector 0..2 = left, centre,
 ## right from the defender's map side; sector 3 = reserve.
 
-const MAX_ROUNDS := 10
+const MAX_ROUNDS := 12
 const ROUT_AT := 25.0
 const SECTOR_NAME := ["왼쪽", "가운데", "오른쪽", "예비"]
 
@@ -47,6 +47,7 @@ var a_nid := 0
 var d_nid := 0
 var player_side := ""                 ## "a", "d" or "" (both computer)
 var field: Array = ["", "", ""]       ## per sector: "", "hill", "forest", "river", "marsh", "town"
+var ford := -1                         ## a river sector with a ford: crossing there costs little
 var gaps: Array = [2, 2, 2]           ## distance between the lines per sector: 2 far, 1 bow range, 0 melee
 var blocks: Array = []
 var round_no := 0
@@ -135,6 +136,14 @@ func _make_field() -> void:
 	# a walled or large town stands behind the defender's centre
 	if sim.has_building(pid, "walls") or sim.pop[pid] > 300.0:
 		field[1] = "town"
+	# a river can be waded somewhere: the place to cross
+	ford = -1
+	var wet := []
+	for s in 3:
+		if field[s] == "river":
+			wet.append(s)
+	if wet.size() > 1 or (wet.size() == 1 and rng.randf() < 0.4):
+		ford = int(wet[rng.randi() % wet.size()])
 
 
 func terrain_name() -> String:
@@ -148,9 +157,9 @@ func feature_name(f: String) -> String:
 func feature_desc(f: String) -> String:
 	return {"hill": "방어하는 쪽이 높은 곳을 차지합니다. 방어 +25%, 사격 +20%",
 		"forest": "화살 -40%, 기병과 전차와 코끼리 -40%",
-		"river": "공격하는 쪽이 건너야 합니다. 공격 -25%, 다가가기 느림",
+		"river": "공격하는 쪽이 건너야 합니다. 공격 -20%, 다가가기 느림. 여울에서는 -7%",
 		"marsh": "모두 -15%, 기병 -40%",
-		"town": "방어하는 쪽 +30%"}.get(f, "")
+		"town": "방어하는 쪽 +20%"}.get(f, "")
 
 
 # ------------------------------------------------------------------ queries
@@ -314,6 +323,16 @@ func auto_deploy(side: String) -> void:
 	if doctrine[side] == "hill":
 		for s in 3:
 			if field[s] == "hill":
+				strong = s
+	elif side == "a":
+		# the attacker weights the easiest ground: open land, or the ford
+		var best := -99.0
+		for s in [1, 0, 2]:
+			var sc: float = {"": 0.0, "forest": -1.0, "marsh": -2.0, "river": -2.0, "hill": -2.5, "town": -3.0}.get(String(field[s]), 0.0)
+			if s == ford:
+				sc = -0.3
+			if sc > best:
+				best = sc
 				strong = s
 	# infantry: centre first, then the wings
 	var order_s := [strong, 0, 2] if strong == 1 else [strong, 1, 0 if strong == 2 else 2]
@@ -569,6 +588,7 @@ func step() -> void:
 	_move()
 	_missiles()
 	_melee()
+	_narrate()
 	_morale_and_routs()
 	_general_risk()
 	for b in blocks:
@@ -592,8 +612,121 @@ func step() -> void:
 		var close := []
 		for s in 3:
 			close.append(int(gaps[s]))
-		_log(round_no, "양쪽 전열이 서로를 살핍니다." if close.min() > 0 else "맞붙은 채 밀고 밀립니다.", "")
+		var calm := ["양쪽 전열이 거리를 재며 천천히 다가섭니다.", "먼지 속에서 두 군대가 서로를 살핍니다.",
+			"북소리만 울릴 뿐, 아직 누구도 먼저 나서지 않습니다.", "양쪽 장교들이 대열을 다듬으며 때를 기다립니다."]
+		var grind := ["맞붙은 전열이 숨을 고르며 밀고 밀립니다.", "지친 병사들이 방패를 맞댄 채 버팁니다.",
+			"쓰러진 자리를 뒷줄이 메우며 싸움이 이어집니다."]
+		var pool: Array = calm if close.min() > 0 else grind
+		_log(round_no, _pick("calm" if close.min() > 0 else "grind", pool), "")
 	_check_end()
+
+
+# ------------------------------------------------------------------ telling the round
+
+## One or two lines on the round's main fighting, with the units' names: the
+## heaviest volley, a charge, and the hardest clash, and the general when he is in it.
+func _narrate() -> void:
+	var clash := {}
+	var volley := {}
+	var charge := {}
+	for e in events:
+		match String(e["kind"]):
+			"clash":
+				if clash.is_empty() or float(e["to_a"]) + float(e["to_d"]) > float(clash["to_a"]) + float(clash["to_d"]):
+					clash = e
+			"volley":
+				if volley.is_empty() or float(e["dmg"]) > float(volley["dmg"]):
+					volley = e
+			"charge":
+				if charge.is_empty():
+					charge = e
+	if not volley.is_empty() and float(volley["dmg"]) >= 3.0 and (clash.is_empty() or rng.randf() < 0.45):
+		var sh := block_by_id(int(volley["block"]))
+		var tg := block_by_id(int(volley["target"]))
+		if not sh.is_empty() and not tg.is_empty():
+			var what := "화살"
+			if String(sh["type"]) == "slinger":
+				what = "돌팔매"
+			var who := _unit(sh)
+			var tg_n := _unit(tg)
+			var lines := ["%s의 %s %s 위로 쏟아집니다." % [who, Simulation.jo(what, "가"), tg_n],
+				"%s의 %s 세례에 %s 대열이 흔들립니다." % [who, what, tg_n],
+				"%s 쏜 %s %s의 방패에 박힙니다." % [Simulation.jo(who, "가"), Simulation.jo(what, "가"), tg_n]]
+			var t := _pick("volley", lines)
+			_log(round_no, t, String(sh["side"]))
+	if not charge.is_empty():
+		var cb := block_by_id(int(charge["block"]))
+		if not cb.is_empty():
+			var cl := ["%s 함성과 함께 돌격합니다!", "%s 땅을 울리며 적 전열로 뛰어듭니다!", "%s 창을 낮추고 내달립니다!"]
+			_log(round_no, _pick("charge", cl) % Simulation.jo(_unit(cb), "가"), String(cb["side"]))
+	if clash.is_empty():
+		return
+	var s := int(clash["sector"])
+	var la := _lead(in_sector("a", s))
+	var ld := _lead(in_sector("d", s))
+	if la.is_empty() or ld.is_empty():
+		return
+	var to_a := float(clash["to_a"])
+	var to_d := float(clash["to_d"])
+	var where := "%s에서 " % SECTOR_NAME[s] if rng.randf() < 0.5 else ""
+	var t := ""
+	var side := ""
+	if to_d > to_a * 1.4 or to_a > to_d * 1.4:
+		var win: Dictionary = la if to_d > to_a else ld
+		var lose: Dictionary = ld if to_d > to_a else la
+		var w := _unit(win)
+		var l := _unit(lose)
+		var opts := [where + "%s %s 밀어붙입니다." % [Simulation.jo(w, "가"), Simulation.jo(l, "를")],
+			where + "%s의 기세에 %s 한 걸음씩 물러섭니다." % [w, Simulation.jo(l, "가")],
+			where + "%s %s의 전열을 찢어 놓기 시작합니다." % [Simulation.jo(w, "가"), l]]
+		t = _pick("push", opts)
+		side = String(win["side"])
+	else:
+		var a := _unit(la)
+		var d := _unit(ld)
+		var opts := [where + "%s %s 방패를 맞대고 밀고 밀립니다." % [Simulation.jo(a, "와"), Simulation.jo(d, "가")],
+			where + "%s %s의 창끝이 엇갈립니다." % [Simulation.jo(a, "와"), d],
+			where + "%s %s 모두 한 발도 물러서지 않습니다." % [Simulation.jo(a, "와"), d]]
+		t = _pick("even", opts)
+	_log(round_no, t, side)
+	# the general, when he fights in this clash
+	for gs in ["a", "d"]:
+		var gb := _gen_block(gs)
+		if gb.is_empty() or not _gen_alive(gs) or int(gb["sector"]) != s or int(gb["row"]) == 1:
+			continue
+		if rng.randf() < 0.35:
+			var gn := String(gen[gs]["name"])
+			var gl := ["%s 장군이 맨 앞에서 %s 부대를 이끕니다.", "%s 장군의 깃발 아래 %s 부대가 다시 힘을 냅니다.", "%s 장군이 칼을 들고 %s 부대 사이를 누빕니다."]
+			_log(round_no, _pick("gen", gl) % [gn, gb["name"]], gs)
+			break
+
+
+var _last_pick := {}
+
+
+## A line from a set, never the one this set gave last time.
+func _pick(key: String, lines: Array) -> String:
+	var k := rng.randi() % lines.size()
+	if lines.size() > 1 and int(_last_pick.get(key, -1)) == k:
+		k = (k + 1 + rng.randi() % (lines.size() - 1)) % lines.size()
+	_last_pick[key] = k
+	return String(lines[k])
+
+
+## "로마 창병" for a block.
+func _unit(b: Dictionary) -> String:
+	return "%s %s" % [_name(String(b["side"])), b["name"]]
+
+
+## The block that leads a fight: the strongest one in the front row.
+func _lead(list: Array) -> Dictionary:
+	var best := {}
+	for b in list:
+		if int(b["row"]) == 1:
+			continue
+		if best.is_empty() or float(b["str"]) > float(best["str"]):
+			best = b
+	return best
 
 
 func _move() -> void:
@@ -652,7 +785,7 @@ func _closing(front: Array, s: int, side: String) -> int:
 			var sp := 2 if is_horse(b) and o == "charge" else 1
 			if String(b["formation"]) == "testudo":
 				sp = 1 if round_no % 2 == 0 else 0
-			if side == "a" and field[s] == "river" and round_no % 2 == 1:
+			if side == "a" and field[s] == "river" and s != ford and round_no % 2 == 1:
 				sp = maxi(0, sp - 1)
 			if field[s] == "marsh":
 				sp = mini(sp, 1)
@@ -669,20 +802,20 @@ func _feature_mult(b: Dictionary, s: int, defending: bool) -> float:
 	match f:
 		"hill":
 			if side == "d":
-				m *= 1.25
+				m *= 1.18
 		"forest":
 			if String(b["cls"]) in ["heavy_cav", "light_cav", "horse_archer", "chariot", "elephant"]:
 				m *= 0.6
 		"river":
 			if side == "a" and not defending:
-				m *= 0.75
+				m *= 0.93 if s == ford else 0.8
 		"marsh":
 			m *= 0.85
 			if is_horse(b):
 				m *= 0.7
 		"town":
 			if side == "d":
-				m *= 1.3
+				m *= 1.2
 	if String(b["cls"]) == "chariot" and terr in ["hills", "mountains", "marsh"]:
 		m *= 0.6
 	return m
@@ -793,6 +926,8 @@ func _melee() -> void:
 		for b in A + D:
 			b["contact"] = true
 			if String(b["order"]) == "charge":
+				if not bool(b["charged"]):
+					events.append({"kind": "charge", "block": int(b["id"]), "sector": s})
 				b["charged"] = true
 				b["fatigue"] = float(b["fatigue"]) + 18.0
 				b["order"] = "advance"
@@ -825,9 +960,9 @@ func _power(mine: Array, theirs: Array, s: int, side: String) -> float:
 		var base := float(b["att"]) * float(f["att"])
 		# defenders who hold fight with their shields up
 		if String(b["order"]) == "hold":
-			base = maxf(base, float(b["def"]) * float(f["def"]) * 1.15)
+			base = base * 0.35 + float(b["def"]) * float(f["def"]) * 0.65 * 1.03
 		else:
-			base = base * 0.6 + float(b["def"]) * float(f["def"]) * 0.4
+			base = base * 0.65 + float(b["def"]) * float(f["def"]) * 0.35
 		var m := float(b["str"]) / 100.0 * _morale_factor(b) * _feature_mult(b, s, String(b["order"]) == "hold")
 		if String(b["order"]) == "charge" and not bool(b["charged"]):
 			var res := 1.0
@@ -968,11 +1103,22 @@ func _check_end() -> void:
 		if fighting == 0 or strength_of(side) < strength0(side) * 0.15:
 			_finish(_other(side))
 			return
+	# a broken army does not stand about waiting for the sun to set
+	for side in ["a", "d"]:
+		var mine := strength_of(side)
+		var theirs := strength_of(_other(side))
+		if mine < strength0(side) * 0.45 and morale_of(side) < 62.0 and theirs > mine * 1.8:
+			_log(round_no, "%s 군이 더 버티지 못하고 물러납니다." % _name(side), side)
+			_finish(_other(side))
+			return
 	if round_no >= MAX_ROUNDS:
 		var sa := strength_of("a") * morale_of("a")
 		var sd := strength_of("d") * morale_of("d")
-		# like the automatic battle: the attacker needs a clear edge to take the field
-		_finish("a" if sa > sd * 1.1 else "d")
+		# like the automatic battle: the attacker needs a clear edge to take the field,
+		# either in men left or in how much less of its army it has lost
+		var ka := sa / maxf(strength0("a") * 100.0, 1.0)
+		var kd := sd / maxf(strength0("d") * 100.0, 1.0)
+		_finish("a" if sa > sd * 1.1 or (ka > kd * 1.1 and sa > sd * 0.75) else "d")
 
 
 func _finish(w: String) -> void:
