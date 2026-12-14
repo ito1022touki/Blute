@@ -14,6 +14,7 @@ const BASE_SHARE := {"ancient": 0.07, "modern": 0.52}    ## urban share of a pro
 var sim: Simulation
 var list: Array = []                 ## {id, name, name_en, pid, pos, weight, main, great}
 var by_province := {}                ## pid -> Array of indices into list (main first)
+var areas := {}                   ## pid -> the era name of the land, where no town is known
 var era_loaded := ""
 var added_pop := 0.0                 ## thousands added so known cities fit their provinces
 
@@ -25,7 +26,13 @@ func _init(s: Simulation) -> void:
 func load_era(era: String) -> void:
 	list.clear()
 	by_province.clear()
+	areas.clear()
 	era_loaded = era
+	# what the land itself was called, for provinces with no known town
+	var ad = Rules.read_json("res://data/map/%s_areas.json" % era) if FileAccess.file_exists("res://data/map/%s_areas.json" % era) else null
+	if typeof(ad) == TYPE_DICTIONARY:
+		for k in ad.get("areas", {}):
+			areas[int(k)] = String(ad["areas"][k])
 	var d = Rules.read_json("res://data/cities/%s.json" % era)
 	if typeof(d) != TYPE_DICTIONARY:
 		return
@@ -166,11 +173,18 @@ func cities_in(pid: int) -> Array:
 	return out
 
 
+## The era's name for the land around a province ("익주", "갈리아"), or "".
+func area_name(pid: int) -> String:
+	return areas.get(pid, "")
+
+
 ## Short name for a province's town, even when no historical name is known.
 func town_name(pid: int) -> String:
 	var c := main_city(pid)
 	if not c.is_empty():
 		return c["name"]
+	if areas.has(pid):
+		return "%s 고을" % areas[pid]
 	return "%s 고을" % sim.plain_province_name(pid) if sim.era == "ancient" else sim.plain_province_name(pid)
 
 

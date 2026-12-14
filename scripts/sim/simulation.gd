@@ -275,6 +275,9 @@ func place_name(pid: int) -> String:
 		var c := cities.main_city(pid)
 		if not c.is_empty() and String(c.get("name", "")) != "":
 			return String(c["name"])
+		var a := cities.area_name(pid)
+		if a != "":
+			return a
 	return plain_province_name(pid)
 
 

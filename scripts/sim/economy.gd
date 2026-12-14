@@ -447,7 +447,7 @@ func _construction() -> void:
 			sim.nations.transfer(PackedInt32Array([pid]), by)
 			sim.controller[pid] = by
 			sim.core[pid] = by
-			sim.notify("%s %s 땅을 개척했습니다." % [Simulation.jo(sim.nation(by).name, "가"), sim.plain_province_name(pid)], "build", [by])
+			sim.notify("%s %s 땅을 개척했습니다." % [Simulation.jo(sim.nation(by).name, "가"), sim.place_name(pid)], "build", [by])
 			sim.map_changed.emit()
 		elif sim.rules.buildings[item].get("wonder", false):
 			_finish_wonder(pid, item, by)
