@@ -20,6 +20,7 @@ var halo := Color(0.95, 0.89, 0.74, 0.78)       ## a parchment edge, so the name
 var focus := 0                                   ## the player's nation: it and its neighbours are always named
 var _important := {}
 var _labels: Array = []          ## {text, origin, angle, half_len, curve, size}
+var _taken: Array = []           ## [map point, radius] of letters already placed at this zoom
 
 
 func setup(s: Simulation, data: MapData) -> void:
@@ -303,6 +304,23 @@ func _place(l: Dictionary, zoom: float) -> void:
 		boxes.append(Rect2(p + Vector2(-isz * 0.45, -isz * 0.95) / z, Vector2(isz * 0.9, isz) / z))
 		var tw := 14.0 * 0.95 * String(c["name"]).length() + 8.0
 		boxes.append(Rect2(p + Vector2(-tw * 0.5, 4.0) / z, Vector2(tw, 18.0) / z))
+	# army standards stand at province centres and are drawn above the names
+	if sim.era_rule("war_mode") == "units":
+		var seen := {}
+		for u in sim.units:
+			var up := int(u["p"])
+			if seen.has(up) or up <= 0:
+				continue
+			seen[up] = true
+			var cp: Vector2 = map_data.get_province(up)["center"]
+			if absf(cp.x - base.x) > reach_r or absf(cp.y - base.y) > reach_r:
+				continue
+			boxes.append(Rect2(cp + Vector2(-13.0, -23.0) / z, Vector2(32.0, 34.0) / z))
+	var near := []                ## letters of names placed before this one, close enough to matter
+	for t in _taken:
+		var tp: Vector2 = t[0]
+		if absf(tp.x - base.x) <= reach_r and absf(tp.y - base.y) <= reach_r:
+			near.append(t)
 	if not l.has("angle0"):
 		l["angle0"] = l["angle"]
 		l["curve0"] = l["curve"]
@@ -312,7 +330,7 @@ func _place(l: Dictionary, zoom: float) -> void:
 	if String(l["text"]).length() <= 3 and not bool(l.get("vertical", false)) and absf(float(l.get("angle_raw", l["angle0"])) - float(l["angle0"])) > 0.1:
 		angles.append(float(l["angle_raw"]))   # or follow a steep land (Italy) more closely than the usual limit
 	var best_cost := INF
-	var best := [base, 1.0, 0, float(l["angle0"]), float(l["curve0"])]
+	var best := [base, 1.0, 0, float(l["angle0"]), float(l["curve0"]), 0]
 	var owner_of := sim.nations.owner_of
 	var main_pids: Dictionary = l.get("main", {})
 	var floor_px := IMPORTANT_PX * 0.85 if bool(l.get("important", false)) else MIN_SCREEN_PX + 2.0
@@ -339,8 +357,13 @@ func _place(l: Dictionary, zoom: float) -> void:
 						continue
 					l["origin"] = base + axis * (along * size) + normal * (across * size)
 					var hits := 0
+					var clash := 0
 					for g in _glyph_points(l, size):
 						var q: Vector2 = g[0]
+						for t in near:
+							if q.distance_to(t[0]) < r + float(t[1]):
+								cost += 3.0       # two names written over each other read as neither
+								clash += 1
 						var pid := map_data.province_at(q)
 						if pid <= 0 or pid >= owner_of.size() or owner_of[pid] != nid:
 							cost += sea_cost       # a name on the sea reads as the sea's name
@@ -356,7 +379,7 @@ func _place(l: Dictionary, zoom: float) -> void:
 							break
 					if cost < best_cost:
 						best_cost = cost
-						best = [l["origin"], scale, hits, ang, l["curve"]]
+						best = [l["origin"], scale, hits, ang, l["curve"], clash]
 		if best_cost < 0.15:
 			break
 	l["angle"] = best[3]
@@ -365,7 +388,12 @@ func _place(l: Dictionary, zoom: float) -> void:
 	l["scale"] = best[1]
 	# A name that cannot keep off the banners waits for a closer zoom, where the
 	# banners take less room; the player's own name is always shown.
-	l["hidden"] = int(best[2]) >= 2 and nid != focus
+	# Names that matter (the player's neighbours and foes, or the great realms
+	# while choosing) are drawn over a banner or two rather than left out: the
+	# letters sit above the banners with their parchment edge, and a missing name
+	# is worse than a crowded one.
+	var allowed := String(l["text"]).length() if bool(l.get("important", false)) else 1
+	l["hidden"] = (int(best[2]) > allowed or int(best[5]) > 0) and nid != focus
 
 
 ## Size on the map: important names are never drawn smaller than IMPORTANT_PX on screen.
@@ -436,8 +464,25 @@ func _reslide(zoom: float) -> void:
 	if bucket == int(get_meta("bucket", -9999)):
 		return
 	set_meta("bucket", bucket)
-	for l in _labels:
+	# Names grow to a readable size when zoomed out, so two neighbours can meet
+	# (Buyeo written across Gojoseon). Place the player's own name first, then the
+	# bigger ones, and let each later name step around the letters already down.
+	var order := _labels.duplicate()
+	order.sort_custom(func(a, b): return _rank(a) > _rank(b))
+	_taken.clear()
+	for l in order:
 		var px := _eff_size(l, zoom, false) * zoom
 		if px < MIN_SCREEN_PX or px > FADE_TO_PX:
 			continue
 		_place(l, zoom)
+		if bool(l.get("hidden", false)):
+			continue
+		var sz := _eff_size(l, zoom)
+		for g in _glyph_points(l, sz):
+			_taken.append([g[0], sz * 0.46])
+
+
+func _rank(l: Dictionary) -> float:
+	if int(l.get("nid", 0)) == focus and focus != 0:
+		return 1e9
+	return (1e6 if bool(l.get("important", false)) else 0.0) + float(l["size"])
