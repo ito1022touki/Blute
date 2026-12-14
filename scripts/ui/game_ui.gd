@@ -458,9 +458,16 @@ func _ibtn(icon: String, text: String, reason: String, cb: Callable, variation :
 
 ## A city taken or lost: a big line across the upper map that swells in and
 ## fades, gold for ours, red for theirs. Never blocks a click.
+var _triumph_band: Control = null
+
+
 func triumph(title: String, sub: String, good: bool) -> void:
 	if _hud == null:
 		return
+	# two cities falling in one turn printed one band over the other: the newer
+	# headline takes the place of the older one
+	if _triumph_band != null and is_instance_valid(_triumph_band):
+		_triumph_band.queue_free()
 	var accent := UiTheme.GILT if good else UiTheme.BAD
 	var band := PanelContainer.new()
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -507,6 +514,7 @@ func triumph(title: String, sub: String, good: bool) -> void:
 	else:
 		_place(band, Control.PRESET_CENTER_TOP, -460, TOP_H + 80, 460, TOP_H + 200)
 	_hud.add_child(band)
+	_triumph_band = band
 	band.pivot_offset = Vector2(half, 60)
 	band.modulate.a = 0.0
 	band.scale = Vector2(0.88, 0.88)

@@ -25,8 +25,16 @@ var _labels: Array = []          ## {text, origin, angle, half_len, curve, size}
 var _taken: Array = []           ## [map point, radius] of letters already placed at this zoom
 
 
+var _top: Node2D
+
+
 func setup(s: Simulation, data: MapData) -> void:
 	sim = s
+	if _top == null:
+		_top = Node2D.new()
+		_top.z_index = 20
+		add_child(_top)
+		_top.draw.connect(_draw_top)
 	map_data = data
 	font = UiTheme.display if UiTheme.display != null else ThemeDB.fallback_font
 	rebuild()
@@ -69,7 +77,7 @@ func rebuild() -> void:
 	set_meta("bucket", -9999)
 	if is_inside_tree():
 		_reslide(get_viewport().get_canvas_transform().get_scale().x)
-	queue_redraw()
+	_redraw()
 
 
 ## Letters that are readable at this zoom, as [map point, radius in map px].
@@ -437,12 +445,24 @@ func _eff_size(l: Dictionary, zoom: float, scaled := true) -> float:
 
 
 func _draw() -> void:
+	_paint(self, false)
+
+
+## The player's own name plate stands above the armies, like a city banner:
+## a crowd at the capital must not hide whose land it is.
+func _draw_top() -> void:
+	_paint(_top, true)
+
+
+func _paint(ci: CanvasItem, plates: bool) -> void:
 	if font == null:
 		return
 	var zoom := get_viewport().get_canvas_transform().get_scale().x
 	var w := float(map_data.width)
 	for l in _labels:
 		if bool(l.get("hidden", false)):
+			continue
+		if bool(l.get("plate", false)) != plates:
 			continue
 		var size := _eff_size(l, zoom)
 		var px: float = size * zoom
@@ -467,8 +487,8 @@ func _draw() -> void:
 			for dx in [-w, 0.0, w]:
 				var o: Vector2 = l["origin"] + Vector2(dx, 0)
 				var r := Rect2(o - half, half * 2.0)
-				draw_rect(r, Color(0.13, 0.10, 0.07, 0.82 * alpha))
-				draw_rect(r, Color(UiTheme.GILT, 0.9 * alpha), false, maxf(1.5 / zoom, 0.5))
+				ci.draw_rect(r, Color(0.13, 0.10, 0.07, 0.82 * alpha))
+				ci.draw_rect(r, Color(UiTheme.GILT, 0.9 * alpha), false, maxf(1.5 / zoom, 0.5))
 			ink_c = Color(UiTheme.GILT.lightened(0.25), alpha)
 			halo_c = Color(0, 0, 0, 0.0)
 		for dx in [-w, 0.0, w]:
@@ -481,11 +501,11 @@ func _draw() -> void:
 				var ch := text.substr(i, 1)
 				var cw := font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, BASE_PX).x
 				var rot: float = 0.0 if l["vertical"] else l["angle"] + atan(slope)
-				draw_set_transform(pos, rot, Vector2(k, k))
+				ci.draw_set_transform(pos, rot, Vector2(k, k))
 				var at := Vector2(-cw * 0.5, BASE_PX * 0.35)
-				draw_string_outline(font, at, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, BASE_PX, outline, halo_c)
-				draw_string(font, at, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, BASE_PX, ink_c)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				ci.draw_string_outline(font, at, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, BASE_PX, outline, halo_c)
+				ci.draw_string(font, at, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, BASE_PX, ink_c)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _process(_d: float) -> void:
@@ -493,10 +513,10 @@ func _process(_d: float) -> void:
 	if absf(z - float(get_meta("z", 0.0))) > 0.0005:
 		set_meta("z", z)
 		_reslide(z, FRAME_BUDGET_MS)
-		queue_redraw()
+		_redraw()
 	elif not _queue.is_empty():
 		_drain(FRAME_BUDGET_MS)
-		queue_redraw()
+		_redraw()
 
 
 ## Placing every name takes 100-170 ms late in a game, which stalled the frame
@@ -546,3 +566,9 @@ func _rank(l: Dictionary) -> float:
 	if int(l.get("nid", 0)) == focus and focus != 0:
 		return 1e9
 	return (1e6 if bool(l.get("important", false)) else 0.0) + float(l["size"])
+
+
+func _redraw() -> void:
+	queue_redraw()
+	if _top != null:
+		_top.queue_redraw()

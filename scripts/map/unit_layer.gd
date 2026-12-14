@@ -272,6 +272,7 @@ func refresh_reach() -> void:
 
 const CHIP_ZOOM := 0.75          ## below this zoom a unit is a round chip in the nation colour
 const GROUP_ZOOM := 1.2          ## below this zoom a realm's nearby units fold into one token with a count
+const BYSTANDER_ZOOM := 2.4      ## below this, realms that are neither us nor our foes fold too: late on the map was a crowd
 const GROUP_PX := 30.0           ## how close, on screen, units must stand to fold together
 const ART_SCALE := {"elephant": 1.25, "trireme": 1.3, "siege": 1.1, "chariot": 1.2, "cavalry": 1.15,
 	"light_cav": 1.1, "horse_archer": 1.1}
@@ -356,6 +357,18 @@ func _draw_civ() -> void:
 				spots.append([u, n, at4, at4])
 	if zoom < GROUP_ZOOM:
 		spots = _group(spots, zoom)
+	elif zoom < BYSTANDER_ZOOM and sim.player != 0:
+		# our own armies and our enemies' stay one token each, as the player
+		# moves and counts them; everyone else's stand as armies with a count
+		var near := []
+		var far := []
+		for e in spots:
+			var on := int((e[0] as Dictionary)["n"])
+			if on == sim.player or sim.diplomacy.at_war_with(sim.player, on):
+				near.append(e)
+			else:
+				far.append(e)
+		spots = near + _group(far, zoom)
 	_spread(spots, zoom)
 	spots.sort_custom(func(a, b): return (a[2] as Vector2).y < (b[2] as Vector2).y)
 	for e in spots:
