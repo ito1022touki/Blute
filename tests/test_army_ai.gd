@@ -50,6 +50,22 @@ func _init() -> void:
 	if b.capital > 0:
 		ok(ArmyAI.value_of(sim, b.capital, b.id) >= 4.0 * (float(sim.pop[b.capital]) + 1.0) - 0.01, "the capital counts four times its people")
 
+	# (f) an attack over a river counts the crossing penalty
+	ok(is_equal_approx(ArmyAI.river_factor([], 5), 1.0), "no attackers: no river factor")
+	var wet := false
+	for pa in range(1, sim.nations.owner_of.size()):
+		if not Rivers.on_river(pa):
+			continue
+		for pb in sim.neighbors_of(pa):
+			if Rivers.between(pa, pb):
+				var fct := ArmyAI.river_factor([{"p": pa}, {"p": pb}], pb)
+				ok(absf(fct - (1.0 - Rivers.ATTACK_PENALTY * 0.5)) < 0.001, "half the attackers cross a river: x%.2f" % fct)
+				wet = true
+				break
+		if wet:
+			break
+	ok(wet, "a river edge exists to test")
+
 	# a real war: armies form, aim, and fight without errors; worn divisions rest
 	var aimed := false
 	var rested := 0

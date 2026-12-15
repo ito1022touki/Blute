@@ -657,6 +657,10 @@ func _place_on_line(a: Dictionary, us: Array, line: Array) -> void:
 			for p in line:
 				if p == cap or cap in sim.neighbors_of(p):
 					threat[p] = float(threat[p]) * 1.5 + 1.0
+		if ArmyAI.smart(sim):
+			for p in line:
+				if ArmyAI.behind_river(sim, self, nid, vs, p):
+					threat[p] = float(threat[p]) * ArmyAI.RIVER_HOLD
 	var held := {}           # province -> our power placed there
 	var count := {}
 	var loose := []
@@ -714,6 +718,16 @@ func _place_on_line(a: Dictionary, us: Array, line: Array) -> void:
 		orders.append([u, p])
 		held[p] = float(held.get(p, 0.0)) + m()._power(u, false)
 		count[p] = 1
+	# a small reserve stands one step behind the most threatened spot, to plug a breach
+	if not focus.is_empty() and us.size() >= 8 and not loose.is_empty():
+		var keep := us.size() / 8
+		var spot := ArmyAI.rest_spot(sim, self, nid, vs, int(order[0]), on)
+		while keep > 0 and spot > 0 and not loose.is_empty():
+			var u: Dictionary = loose.pop_back()
+			u["fs"] = spot
+			u["fsu"] = sim.day + KEEP_DAYS
+			_go_to(u, spot)
+			keep -= 1
 	# the rest: behind the thinnest spots, where the enemy across outweighs what holds it
 	for u in loose:
 		var best := -1
@@ -877,6 +891,8 @@ func _strike(a: Dictionary, us: Array) -> void:
 				dug = maxi(dug, int(v.get("dug", 0)))
 			var theirs := _power_of(foes, false) * ground * (1.0 + minf(dug, 30) / 150.0)
 			var mine := _power_of(ours, true) * (1.0 + float(a["plan"]) / PLAN_MAX * PLAN_BONUS / 100.0)
+			if nid != sim.player and ArmyAI.SMART:
+				mine *= ArmyAI.river_factor(ours, int(q))
 			if mine < theirs * need:
 				continue
 		for u in go:

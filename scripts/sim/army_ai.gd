@@ -10,6 +10,7 @@ const LOCAL_NEED := 1.5      ## strike only with this local edge (normal/hard)
 const LOCAL_NEED_EASY := 1.2
 const WEAK_ORG := 0.3        ## below this a division rests behind the line
 const WEAK_HP := 35.0
+const RIVER_HOLD := 0.75     ## a river in front: this share of the men holds it
 
 static var _easy_day := -1
 static var _easy_sim := 0
@@ -56,6 +57,9 @@ static func batch_cap(sim: Simulation, n: NationRegistry.Nation) -> int:
 ## enemy capital (the war's main objective, like HOI's victory points).
 static func value_of(sim: Simulation, p: int, vs: int) -> float:
 	var v := float(sim.pop[p]) + 1.0
+	if sim.diplomacy.surrender != null:
+		# the surrender rule's victory points: capital, towns, homeland
+		return v * sim.diplomacy.surrender.victory_points(p) * (1.5 if sim.has_building(p, "walls") else 1.0)
 	if sim.has_building(p, "walls") or sim.has_building(p, "fort"):
 		v *= 1.5
 	var en := sim.nation(vs)
@@ -112,3 +116,25 @@ static func rest_spot(sim: Simulation, fr, nid: int, vs: int, p: int, on: Dictio
 		if safe:
 			return q
 	return -1
+
+
+## Every enemy neighbour of a line province lies across a river.
+static func behind_river(sim: Simulation, fr, nid: int, vs: int, p: int) -> bool:
+	var any := false
+	for q in sim.neighbors_of(p):
+		if fr._hostile(nid, sim.controller[q], vs):
+			if not Rivers.between(p, q):
+				return false
+			any = true
+	return any
+
+
+## The share of an attack's power left after the river crossing penalty.
+static func river_factor(ours: Array, q: int) -> float:
+	if ours.is_empty():
+		return 1.0
+	var wet := 0
+	for u in ours:
+		if Rivers.between(int(u["p"]), q):
+			wet += 1
+	return 1.0 - Rivers.ATTACK_PENALTY * float(wet) / float(ours.size())
