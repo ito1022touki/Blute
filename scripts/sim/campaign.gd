@@ -216,6 +216,9 @@ func tick_day() -> void:
 		u["dug"] = 0
 		var to := int(path[0])
 		if int(u.get("legto", -1)) != to:
+			if int(u["n"]) != sim.player and Transport.unsafe_crossing(sim, u, int(u["p"]), to):
+				_stop(u)     # the computer does not sail past an enemy fleet without an escort
+				continue
 			u["legto"] = to
 			u["leg"] = 0.0
 			u["legn"] = leg_days(u, int(u["p"]), to)

@@ -97,6 +97,27 @@ static func _has_warship(sim, nid: int) -> bool:
 	return false
 
 
+## A land army about to cross from `from` to `to` with an enemy fleet in those
+## waters and no warship of ours (or an ally's) at the harbor to escort it.
+static func unsafe_crossing(sim, u: Dictionary, from: int, to: int) -> bool:
+	if to in sim.neighbors_of(from) or sim.military.is_naval(u):
+		return false
+	var nid := int(u["n"])
+	var foes: Array = sim.military.enemy_fleets_near(nid, from)
+	if foes.is_empty():
+		foes = sim.military.enemy_fleets_near(nid, to)
+	if foes.is_empty():
+		return false
+	var ours := 0.0
+	for v in sim.military.ships_at(from):
+		if (int(v["n"]) == nid or sim.diplomacy.allied(nid, int(v["n"]))) and _warship(sim, v):
+			ours += float(sim.military.unit_def(v)["attack"]) * float(v["hp"]) / 100.0
+	var theirs := 0.0
+	for v in foes:
+		theirs += float(sim.military.unit_def(v)["defense"]) * float(v["hp"]) / 100.0
+	return ours < theirs * 0.9
+
+
 static func _bump(sim, key: String, by := 1) -> void:
 	sim.set_meta(key, int(sim.get_meta(key, 0)) + by)
 
@@ -260,7 +281,7 @@ static func _advance(sim, n, p: Dictionary, enemies: Array) -> void:
 				if int(v["n"]) == n.id and _warship(sim, v):
 					escorted = true
 			var ready: bool = at >= us.size() or (at >= 2 and sim.day - int(p["since"]) > 40)
-			if ready and (foes.is_empty() or escorted):
+			if ready and (foes.is_empty() or escorted) and not unsafe_crossing(sim, us[0], port, to):
 				for u in us:
 					if int(u["p"]) == port and not sim.campaign.in_fight(u):
 						u["path"] = [to]
