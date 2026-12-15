@@ -2209,6 +2209,28 @@ func _fit_province() -> void:
 	_prov_scroll.custom_minimum_size = Vector2(PROV_W - 40.0, clampf(_prov_box.get_combined_minimum_size().y, 60.0, maxf(limit, 60.0)))
 	_prov_panel.reset_size()
 	_prov_panel.offset_bottom = _prov_panel.offset_top + _prov_panel.get_combined_minimum_size().y
+	_card_clear_of_ledger()
+
+
+## With the ledger open on a narrow (or large-scaled) screen the land card
+## would lie over the ledger's right side: slide the card to the screen's
+## right edge, and if that is not enough, narrow the ledger to what is left.
+func _card_clear_of_ledger() -> void:
+	if _prov_panel == null or not is_instance_valid(_prov_panel):
+		return
+	var w := float(_prov_panel.get_combined_minimum_size().x)
+	w = maxf(w, PROV_W)
+	var right := -60.0
+	var led_open := _nation_panel != null and is_instance_valid(_nation_panel) and _nation_panel.visible
+	if led_open and _prov_panel.visible:
+		var vw := root.size.x
+		var led_r := _nation_panel.offset_left + maxf(_nation_panel.get_combined_minimum_size().x, _nation_panel.offset_right - _nation_panel.offset_left)
+		var over := led_r + 8.0 - (vw + right - w)
+		if over > 0.0:
+			right = minf(-6.0, right + over)
+	if not is_equal_approx(_prov_panel.offset_right, right):
+		_prov_panel.offset_left = right - w
+		_prov_panel.offset_right = right
 
 
 const UNIT_ICON := {"spearman": "spear", "archer": "bow", "chariot": "chariot", "swordsman": "army",
@@ -4885,7 +4907,9 @@ func _rebuild_log() -> void:
 		h.add_child(UiTheme.icon_rect(ic, 18))
 		var tl := UiTheme.label(String(l.get("text", "")))
 		tl.add_theme_font_size_override("font_size", 15)
-		tl.clip_text = true
+		# a long line (a war with its aim) takes a second line instead of being cut
+		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tl.max_lines_visible = 2
 		tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tl.custom_minimum_size = Vector2(150, 0)

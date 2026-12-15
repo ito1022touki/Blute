@@ -103,6 +103,14 @@ func refresh() -> void:
 		hint.add_theme_color_override("font_color", UiTheme.IVORY)
 		hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 		hint.add_theme_constant_override("outline_size", 4)
+		var hsb := StyleBoxFlat.new()    # a dark see-through backing so map names under it don't mix in
+		hsb.bg_color = Color(0.08, 0.06, 0.04, 0.72)
+		hsb.set_corner_radius_all(6)
+		hsb.content_margin_left = 10
+		hsb.content_margin_right = 10
+		hsb.content_margin_top = 3
+		hsb.content_margin_bottom = 3
+		hint.add_theme_stylebox_override("normal", hsb)
 		_cards.add_child(hint)
 	if sel > 0:
 		_build_orders(sim.fronts.army(sel))
@@ -368,6 +376,10 @@ func _designer(aid: int) -> void:
 		var st := sim.fronts.design_stats(me, want)
 		total_l.text = "사단 %d / %d" % [int(st["count"]), Fronts.DESIGN_MAX]
 		total_l.add_theme_color_override("font_color", UiTheme.BAD if int(st["count"]) > Fronts.DESIGN_MAX or int(st["count"]) == 0 else UiTheme.IVORY)
+		# an empty or overfull design cannot be saved: the save button waits
+		var bad: bool = int(st["count"]) > Fronts.DESIGN_MAX or int(st["count"]) == 0
+		dlg.get_ok_button().disabled = bad
+		dlg.get_ok_button().tooltip_text = ("사단을 1~%d개로 맞추면 저장할 수 있습니다" % Fronts.DESIGN_MAX) if bad else ""
 		stats_l.text = "공격 %d   방어 %d   속도 %d   유지비 %.1f" % [int(st["attack"]), int(st["defense"]), int(st["speed"]), float(st["cost"])]
 	var grid := GridContainer.new()
 	grid.columns = 4
