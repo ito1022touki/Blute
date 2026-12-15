@@ -36,6 +36,7 @@ var _hover := ""
 var _drag := false
 var _drag_moved := 0.0
 var _status := ""
+var _built_set := ""           ## the 노선 set the route tree was laid out for
 var _close_rect := Rect2()
 var _font: Font
 var _bold: Font
@@ -58,8 +59,12 @@ func open(s: Simulation, n: NationRegistry.Nation, which: String) -> void:
 	t.wait_time = 0.5
 	t.autostart = true
 	t.timeout.connect(func():
-		if kind == "route" and _items.size() != sim.politics.route_nodes(nation.route_set).size():
+		if kind == "route" and (nation.route_set != _built_set or _items.size() != sim.politics.route_nodes(nation.route_set).size()):
+			# the nation moved on to another set (e.g. '시대의 과제'): lay it out anew
+			var moved := nation.route_set != _built_set
 			rebuild()
+			if moved:
+				_fit()
 		_refresh_tip()
 		queue_redraw())
 	add_child(t)
@@ -132,6 +137,7 @@ func _build_research() -> void:
 
 
 func _build_route() -> void:
+	_built_set = nation.route_set
 	var nodes: Array = sim.politics.route_nodes(nation.route_set)
 	var reqs := {}
 	for node in nodes:

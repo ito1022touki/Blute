@@ -114,10 +114,21 @@ func play(tag: String) -> void:
 	# province card of the capital
 	ui.province_requested.emit(me.capital); await frames(3)
 	await click_all(func(): return ui._prov_box, "province", 25)
-	# trees
+	# trees: click a node the way a player does; the 노선 tree follows a set switch
 	for t in ["research", "route"]:
 		ui.open_tree(t); await frames(3)
-		await click_all(func(): return ui._tree, "tree " + t, 12)
+		var tr = ui._tree
+		var it: Dictionary = tr._items[tr._items.size() - 1] if tr._items.size() > 0 else {}
+		if not it.is_empty():
+			var at: Vector2 = tr.get_global_rect().position + (it["rect"] as Rect2).get_center() * tr._zoom + tr._pan
+			await click(at)
+			await frames(2)
+			check(String(tr._status) != "", "tree %s: a click on a node answers (%s)" % [t, tr._status])
+		if t == "route":
+			me.route_set = sim.politics.REPEAT_SET
+			var t1 := Time.get_ticks_msec()
+			while Time.get_ticks_msec() - t1 < 800: await process_frame
+			check(tr._built_set == sim.politics.REPEAT_SET, "open 노선 tree follows the switch to 시대의 과제")
 		if ui._tree != null and is_instance_valid(ui._tree): ui._tree.queue_free()
 		await frames(2)
 	# hud buttons outside panels (bottom bar etc.)
