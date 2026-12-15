@@ -337,8 +337,12 @@ func _target() -> Control:
 		return null
 	match String(STEPS[step][2]):
 		"army_cards": return ui.army_bar._cards if ui.army_bar != null else null
-		"roster": return ui.army_bar._roster if ui.army_bar != null else null
-		"orders": return ui.army_bar._orders if ui.army_bar != null else null
+		"roster", "orders":
+			if ui.army_bar == null:
+				return null
+			var row: Control = ui.army_bar._roster if String(STEPS[step][2]) == "roster" else ui.army_bar._orders
+			# no army picked yet: the row is empty, so ring the army cards to pick one first
+			return row if _shown(row) else ui.army_bar._cards
 		"research": return ui._action_btns.get("연구")
 		"recruit": return ui._action_btns.get("징병")
 		"speed": return ui._speed_btns.get("toggle")
@@ -350,6 +354,11 @@ func _target() -> Control:
 			if ui.settle_picker != null and ui.settle_picker.panel != null and is_instance_valid(ui.settle_picker.panel):
 				return ui.settle_picker.panel
 	return null
+
+
+## Is the control on screen with some size (an empty row has no height)?
+func _shown(c: Control) -> bool:
+	return c != null and is_instance_valid(c) and c.is_visible_in_tree() and c.size.x >= 2.0 and c.size.y >= 2.0
 
 
 func _process(delta: float) -> void:
@@ -371,7 +380,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var t := _target()
-	if t == null or not is_instance_valid(t) or not t.is_visible_in_tree() or t.size.x < 2.0:
+	if not _shown(t):
 		return
 	var r := t.get_global_rect()
 	if t is Container and t.get_child_count() > 0:
@@ -389,6 +398,12 @@ func _draw() -> void:
 	draw_rect(rr.grow(2.0), Color(0, 0, 0, 0.55), false, 6.0)
 	draw_rect(rr, Color(gold, 0.75 + 0.25 * pulse), false, 3.0)
 	draw_rect(rr.grow(6.0 + pulse * 4.0), Color(gold, 0.35 * (1.0 - pulse)), false, 2.0)
+	if rr.position.x < 120.0 and rr.size.x > rr.size.y * 2.5:
+		# a button in the left-hand list: point from the right, off the words of the button above
+		var tr := Vector2(rr.end.x + 6.0 + pulse * 6.0, rr.get_center().y)
+		draw_colored_polygon(PackedVector2Array([tr, tr + Vector2(16, -11), tr + Vector2(16, 11)]), Color(0, 0, 0, 0.55))
+		draw_colored_polygon(PackedVector2Array([tr + Vector2(2, 0), tr + Vector2(14, -8), tr + Vector2(14, 8)]), gold)
+		return
 	var up := rr.position.y > 80.0
 	var tip := Vector2(rr.get_center().x, (rr.position.y - 6.0 - pulse * 6.0) if up else (rr.end.y + 6.0 + pulse * 6.0))
 	var s := -1.0 if up else 1.0

@@ -102,6 +102,17 @@ func _initialize() -> void:
 	check(sim.diplomacy.declare_war(me.id, foe.id), "declare war on 마한")
 	_tick(t)
 	check(t.step == 9, "declaring war finishes step 9")
+	# with no army picked the order row is empty: the army cards get the ring, not a flat bar
+	var keep_sel: int = ui.army_bar.sel
+	ui.army_bar.sel = 0
+	ui.army_bar._sig = ""
+	ui.army_bar.refresh()
+	await process_frame
+	check(t._target() == ui.army_bar._cards, "step 10 with no army picked rings the army cards")
+	ui.army_bar.sel = keep_sel
+	ui.army_bar._sig = ""
+	ui.army_bar.refresh()
+	await process_frame
 	# 10-12 front, arrow, clear
 	a = sim.fronts.armies_of(me.id)[0]
 	sim.fronts.set_front(a, foe.id)
