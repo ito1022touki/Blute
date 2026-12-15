@@ -436,3 +436,46 @@ static func demo(sim, n) -> int:
 	var f := group(sim, n.id, ids)
 	# no missions any more (Civ style): the fleet just lies in port
 	return f
+
+
+## Screenshot helper (--seademo=1/2): one of our armies halfway over the sea as
+## a boat (Civ style) with a warship of ours beside it. Returns [army id, ship id, port].
+static func boat_demo(sim, n) -> Array:
+	n.techs["sailing"] = true
+	var home: Vector2 = sim.map.get_province(n.capital)["center"]
+	var best := []
+	var bd := INF
+	for p in sim.provinces_of(n.id):
+		for q in sim.sea_links.get(p, []):
+			q = int(q)
+			if q in sim.neighbors_of(p) or not sim.sea_routes.has_route(p, q):
+				continue
+			var d: float = (sim.map.get_province(p)["center"] as Vector2).distance_to(home)
+			if sim.nations.owner_of[q] != n.id:
+				d *= 0.3     # a crossing to someone else's coast first
+			if d < bd:
+				bd = d
+				best = [p, q]
+	if best.is_empty():
+		return []
+	var port := int(best[0])
+	var to := int(best[1])
+	var inf := -1
+	var ship := -1
+	for i in sim.rules.units.size():
+		var d: Dictionary = sim.rules.units[i]
+		if inf < 0 and not d.get("naval", false) and sim.military.unit_available(n, i) == "":
+			inf = i
+		if ship < 0 and String(d.get("id", "")) == "trireme":
+			ship = i
+	if inf < 0 or ship < 0:
+		return []
+	var a: Dictionary = sim.military._new_unit(n.id, inf, port)
+	var days: float = sim.campaign.leg_days(a, port, to)
+	a["path"] = [to]
+	a["legto"] = to
+	a["legn"] = days
+	a["leg"] = days * 0.45
+	var s: Dictionary = sim.military._new_unit(n.id, ship, port)
+	sim.military.mark_dirty()
+	return [int(a["id"]), int(s["id"]), port]

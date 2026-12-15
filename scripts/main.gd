@@ -1458,6 +1458,14 @@ func _save_screenshot(path: String) -> void:
 					var fds: Array = preload("res://scripts/sim/fleets.gd").ships_of(sim, sim.player, fdf)
 					if not fds.is_empty():
 						_center_on.call_deferred(int(fds[0]["p"]), true)
+			if opts.has("seademo") and sim.player_nation() != null:      # screenshot only: an army at sea as a boat, a warship beside it
+				var sdm: Array = preload("res://scripts/sim/fleets.gd").boat_demo(sim, sim.player_nation())
+				if not sdm.is_empty():
+					ui.picked_units.clear()
+					ui.picked_units[int(sdm[1] if String(opts["seademo"]) == "2" else sdm[0])] = true
+					_center_on.call_deferred(int(sdm[2]), true)
+					if ui.fleet_bar != null:
+						ui.fleet_bar._changed()
 			if opts.has("busy") and sim.player_nation() != null:
 				_shot_busy()      # screenshot only: work under way in our towns (progress chips, cranes)
 			if opts.has("eventscene") and event_cam != null:

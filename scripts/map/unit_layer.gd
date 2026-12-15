@@ -1486,6 +1486,12 @@ func _token(at: Vector2, u: Dictionary, n: NationRegistry.Nation, zoom: float) -
 		draw_set_transform(foot, 0.0, Vector2(face, 1.0))
 		var rect := Rect2(-Vector2(sz.x * 0.5, sz.y * 0.94), sz)
 		draw_texture_rect(tex, rect, false, Color(0.6, 0.58, 0.55) if spent else Color.WHITE)
+		if uid != String(d["id"]):
+			# the soldiers aboard: their own figure, small, on the deck
+			var st := UnitArt.tex(String(d["id"]))
+			if st != null:
+				var ss := Vector2(st.get_width(), st.get_height()) * (sz.y * 0.55 / float(st.get_height()))
+				draw_texture_rect(st, Rect2(Vector2(-ss.x * 0.5 + sz.x * 0.12, -sz.y * 0.5 - ss.y * 0.55), ss), false)
 		var fl := float(_a_flash.get(id, 0.0))
 		if fl > 0.0:
 			var white := UnitArt.silhouette(uid)
