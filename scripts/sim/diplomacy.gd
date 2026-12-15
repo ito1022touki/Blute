@@ -223,7 +223,7 @@ func can_declare(a: int, b: int) -> String:
 	if allied(a, b):
 		return "동맹국입니다"
 	if truce_left(a, b) > 0:
-		return "휴전 중입니다 (%d턴 남음)" % truce_left(a, b)
+		return "휴전 중입니다 (%s 남음)" % sim.decades_text(truce_left(a, b))
 	if not sim.neighbor_nations(a).has(b):
 		return "국경이나 바닷길이 닿지 않습니다"
 	return ""
@@ -231,8 +231,8 @@ func can_declare(a: int, b: int) -> String:
 
 const GOALS := {
 	"conquest": {"name": "영토 정복", "desc": "점령한 땅을 차지"},
-	"tribute": {"name": "조공", "desc": "3턴 동안 상대 세금의 4분의 1, 땅은 돌려줌"},
-	"client": {"name": "속국 만들기", "desc": "크게 이기면 동맹으로 묶고 5턴 동안 세금의 5분의 1"},
+	"tribute": {"name": "조공", "desc": "30년 동안 상대 세금의 4분의 1, 땅은 돌려줌"},
+	"client": {"name": "속국 만들기", "desc": "크게 이기면 동맹으로 묶고 50년 동안 세금의 5분의 1"},
 }
 
 
@@ -250,7 +250,7 @@ func declare_war(a: int, b: int, goal := "conquest") -> bool:
 		na.stability = maxf(0.0, na.stability - 8.0)
 		for o in sim.neighbor_nations(a):
 			change_relation(a, o, -5.0)
-	var w := {"id": sim.next_war_id, "attackers": [a], "defenders": [b], "start": sim.turn,
+	var w := {"id": sim.next_war_id, "attackers": [a], "defenders": [b], "start": sim.turn, "start_day": sim.day,
 		"battle": {"a": 0.0, "d": 0.0}, "goal": goal if GOALS.has(goal) else "conquest"}
 	sim.next_war_id += 1
 	sim.wars.append(w)
@@ -414,7 +414,7 @@ func make_peace(w: Dictionary, proposer: int, terms: String) -> void:
 		var share := 0.25 if goal == "tribute" else 0.2
 		var turns := 3 if goal == "tribute" else 5
 		sim.tributes.append({"from": payer_id, "to": taker, "share": share, "left": turns})
-		extra = ", %s %d턴" % ["조공" if goal == "tribute" else "속국 조공", turns]
+		extra = ", %s %s" % ["조공" if goal == "tribute" else "속국 조공", sim.decades_text(turns)]
 		if goal == "client":
 			_end_war(w)
 			make_alliance(taker, payer_id)
@@ -613,7 +613,7 @@ func ask_protection(a: int, b: int) -> void:
 	change_relation(a, b, 20.0)
 	sim.tributes.append({"from": a, "to": b, "share": 0.15, "left": 10, "kind": "protect"})
 	sim.add_modifier(na, {"id": "protected", "name": "%s의 보호" % nb.name, "turns": 10, "stats": {}})
-	sim.notify("%s %s의 보호를 받기로 했습니다. 10턴 동안 세금의 15%%를 바칩니다" % [Simulation.jo(na.name, "가"), nb.name], "diplomacy", [a, b])
+	sim.notify("%s %s의 보호를 받기로 했습니다. 100년 동안 세금의 15%%를 바칩니다" % [Simulation.jo(na.name, "가"), nb.name], "diplomacy", [a, b])
 
 
 func merc_refusal(a: int, b: int) -> String:
@@ -631,7 +631,7 @@ func merc_refusal(a: int, b: int) -> String:
 		return "우리가 전쟁 중이라 보낼 병사가 없습니다"
 	for m in na.modifiers:
 		if m.get("id") == "merc_cd":
-			return "지난번 용병이 아직 돌아오지 않았습니다 (%d턴)" % int(m.get("turns", 0))
+			return "지난번 용병이 아직 돌아오지 않았습니다 (%s)" % sim.decades_text(int(m.get("turns", 0)))
 	if na.manpower < 6.0:
 		return "장정이 6 이상 있어야 합니다 (지금 %d)" % int(na.manpower)
 	if relation(a, b) < -10.0:
@@ -721,7 +721,7 @@ func union_refusal(a: int, b: int, ai := false) -> String:
 		return "플레이어 나라는 합칠 수 없습니다"
 	for m in na.modifiers:
 		if m.get("id") == "union_cd":
-			return "지난 연합 제안 뒤로 %d턴을 기다려야 합니다" % int(m.get("turns", 0))
+			return "지난 연합 제안 뒤로 %s을 기다려야 합니다" % sim.decades_text(int(m.get("turns", 0)))
 	if relation(a, b) < 40.0:
 		return "관계가 40 이상이어야 합니다 (지금 %d)" % int(relation(a, b))
 	if not ai and na.gold < union_cost(na, nb):

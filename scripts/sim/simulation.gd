@@ -340,6 +340,16 @@ func _month() -> void:
 	month_passed.emit()
 
 
+## "해마다" in real time, "턴마다" in turns: for yields shown per step.
+func each_word() -> String:
+	return "해마다" if realtime else "턴마다"
+
+
+## A count of ten-year steps in words: "30년" in real time, "3턴" in turns.
+func decades_text(n: int) -> String:
+	return ("%d년" % (n * 10)) if realtime else ("%d턴" % n)
+
+
 ## The old turn: what moves in ten-year steps.
 func _decade() -> void:
 	politics.world_turn()

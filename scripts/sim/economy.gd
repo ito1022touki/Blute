@@ -246,6 +246,31 @@ func build_time(b: Dictionary) -> int:
 	return int(b.get("turns", 1)) * (4 if sim.realtime else 1)
 
 
+## What part of a ten-year yield arrives in one year of real time (1 in turns),
+## so the screen can show yields per year.
+func per_year(kind := "gold") -> float:
+	if not sim.realtime:
+		return 1.0
+	match kind:
+		"manpower":
+			return 12.0 * MONTH * RT_MANPOWER
+		"research":
+			return 12.0 * MONTH * RT_RESEARCH
+	return 12.0 * MONTH * RT_GOLD
+
+
+## Steps (months in real time, turns otherwise) until `need` is met at a
+## ten-year yield of `per_turn`.
+func steps_to(need: float, per_turn: float, kind := "research") -> int:
+	if need <= 0.0:
+		return 0
+	if per_turn <= 0.0:
+		return 999
+	if not sim.realtime:
+		return ceili(need / per_turn)
+	return ceili(need / (per_turn * per_year(kind) / 12.0))
+
+
 ## "8개월" in real time, "2턴" in turns.
 func time_text(steps: int) -> String:
 	if not sim.realtime:

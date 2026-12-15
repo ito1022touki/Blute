@@ -1694,12 +1694,51 @@ func refresh_part(part: String) -> void:
 
 
 ## "금 12.4" lines that add up to a figure, for tooltips.
-func _parts_tip(title: String, parts: Array, fmt := "%+.1f") -> String:
+## Units training in this province, each with the weeks left and a button
+## that pays gold to finish it next week.
+func _training_rows(me: NationRegistry.Nation, pid: int) -> void:
+	var rows := []
+	for r in sim.recruit_queue:
+		if int(r["n"]) == me.id and int(r["p"]) == pid:
+			rows.append(r)
+	if rows.is_empty():
+		return
+	_section(_prov_box, "army", "훈련 중 %d" % rows.size())
+	for r in rows:
+		var t := int(r["t"])
+		var d: Dictionary = sim.rules.units[t] if t >= 0 else {"name": "사단"}
+		var weeks := sim.campaign.weeks_until(r)
+		var h := _hbox(6)
+		var lab := UiTheme.label("%s, %d주 남음" % [d["name"], weeks], "", true)
+		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(lab)
+		var cost := sim.campaign.rush_cost(r)
+		if int(r["left"]) > 1:
+			var rr: Dictionary = r
+			var why := "" if me.gold >= cost else "금 %d가 필요합니다" % int(cost)
+			var b := _ibtn("gold", "서두르기 금 %d" % int(cost), why, func():
+				if sim.campaign.rush(rr):
+					Sfx.play("build")
+					refresh())
+			b.tooltip_text = "금을 더 써서 다음 주에 훈련을 마칩니다. 남은 주가 많을수록 비쌉니다." + (("\n\n" + why) if why != "" else "")
+			h.add_child(b)
+		_prov_box.add_child(h)
+
+
+## How long a war has run: years in real time, turns otherwise.
+func _war_age(w: Dictionary) -> String:
+	if sim.realtime and w.has("start_day"):
+		var y := (sim.day - int(w["start_day"])) / 360
+		return "%d년째" % y if y > 0 else "%d개월째" % ((sim.day - int(w["start_day"])) / 30 + 1)
+	return "%d턴째" % (sim.turn - int(w["start"]))
+
+
+func _parts_tip(title: String, parts: Array, fmt := "%+.1f", k := 1.0) -> String:
 	var lines := [title]
 	for pt in parts:
 		if absf(float(pt[1])) < 0.005 and not String(pt[0]).contains("("):
 			continue
-		lines.append("  %s  %s" % [fmt % float(pt[1]), pt[0]])
+		lines.append("  %s  %s" % [fmt % (float(pt[1]) * k), pt[0]])
 	return "\n".join(lines)
 
 
@@ -1750,32 +1789,36 @@ func _refresh_top() -> void:
 	var inc := sim.economy.income(me, true)
 	Prof.add("    top: income", _pt)
 	var parts: Dictionary = inc["parts"]
-	var net := float(inc["net"])
+	var kg := sim.economy.per_year("gold")
+	var net := float(inc["net"]) * kg
 	var ti := float(inc["trade_index"])
 	_stat("gold", UiText.num(me.gold), UiTheme.delta(net, UiText.signed(net)),
-		_parts_tip("금: 턴마다 %s" % UiText.signed(net), parts["tax"] + [["군대 유지비", -float(inc["upkeep"])]])
+		_parts_tip("금: %s %s" % [sim.each_word(), UiText.signed(net)], parts["tax"] + [["군대 유지비", -float(inc["upkeep"])]], "%+.1f", kg)
 			+ "\n\n" + _parts_tip("교역 배율 ×%.2f: 도시 세금에 곱해지고 도시를 키웁니다" % ti, parts["trade"], "%+.2f"),
 		UiTheme.BAD if me.gold < 0.0 or net < 0.0 else UiTheme.IVORY)
 	var fr := float(inc["food_ratio"])
 	_stat("food", "%d%%" % int(round(fr * 100.0)), UiTheme.delta(fr - 1.0, "남음" if fr >= 1.0 else "모자람"),
 		"식량: 먹을 것 대비 거두는 양\n100%%보다 낮으면 굶주려 인구가 줄고 안정이 떨어집니다.\n남을수록 인구와 도시가 빨리 큽니다.\n\n농촌 인구가 농사를 짓고, 도시는 먹기만 합니다.", UiTheme.BAD if fr < 1.0 else UiTheme.IVORY)
-	var mp := float(inc["manpower"])
+	var km := sim.economy.per_year("manpower")
+	var mp := float(inc["manpower"]) * km
 	_stat("manpower", UiText.num(me.manpower), UiTheme.delta(mp, "+%.1f" % mp),
-		_parts_tip("인력: 부대를 만들 사람 (천 명 단위)", parts["manpower"]))
-	var pr := float(inc["production"])
+		_parts_tip("인력: 부대를 만들 사람 (천 명 단위), %s +%.1f" % [sim.each_word(), mp], parts["manpower"], "%+.1f", km))
+	var pr := float(inc["production"]) * kg
 	_stat("production", UiText.num(me.production), UiTheme.delta(pr, "+%.0f" % pr),
-		_parts_tip("생산: 건물과 부대에 씁니다", parts["production"]))
+		_parts_tip("생산: 건물과 부대에 씁니다, %s +%.0f" % [sim.each_word(), pr], parts["production"], "%+.1f", kg))
 	var rt := me.research_tech
 	var rname: String = sim.rules.tech(rt).get("name", "") if rt != "" else "고르세요"
 	var rpct := 0.0
 	if rt != "":
 		rpct = me.research_progress / maxf(sim.economy.tech_cost(me, rt), 1.0) * 100.0
-	_stat("research", ("%d%%" % int(rpct)) if rt != "" else "!", UiTheme.delta(float(inc["research"]), "+%.1f" % float(inc["research"])) if rt != "" else ["고르세요", UiTheme.BAD],
-		_parts_tip("연구: 턴마다 +%.1f (%s)" % [float(inc["research"]), rname], parts["research"]))
+	var kr := sim.economy.per_year("research")
+	var rs := float(inc["research"]) * kr
+	_stat("research", ("%d%%" % int(rpct)) if rt != "" else "!", UiTheme.delta(rs, "+%.1f" % rs) if rt != "" else ["고르세요", UiTheme.BAD],
+		_parts_tip("연구: %s +%.1f (%s)" % [sim.each_word(), rs, rname], parts["research"], "%+.1f", kr))
 	var sb := sim.politics.stability_breakdown(me)
 	var tgt := float(sb[0])
 	_stat("stability", "%d%%" % int(me.stability), UiTheme.delta(tgt - me.stability, "%+d" % int(round(tgt - me.stability))),
-		_parts_tip("안정: 목표 %d를 향해 매 턴 움직입니다.\n낮으면 세금이 줄고 위기가 다가옵니다." % int(tgt), sb[1], "%+.0f"),
+		_parts_tip("안정: 목표 %d를 향해 조금씩 움직입니다.\n낮으면 세금이 줄고 위기가 다가옵니다." % int(tgt), sb[1], "%+.0f"),
 		UiTheme.BAD if me.stability < 35 else UiTheme.IVORY)
 	if sim.era == "ancient":
 		_pt = Prof.t()
@@ -1783,7 +1826,7 @@ func _refresh_top() -> void:
 		Prof.add("    top: fame rank", _pt)
 		var total := sim.alive_nations().size()
 		_stat("laurel", UiText.num(sim.legacy.score(me.id)), ["%d위" % rank, UiTheme.GOOD if rank <= 5 else UiTheme.IVORY_DIM],
-			_parts_tip("명성: 세계 %d위 (%d나라 중). 서기 500년까지 %d턴.\n야망을 이루고, 땅과 큰 도시를 늘리고, 전쟁에서 이기면 오릅니다." % [rank, total, sim.legacy.turns_left()],
+			_parts_tip("명성: 세계 %d위 (%d나라 중). 서기 500년까지 %s.\n야망을 이루고, 땅과 큰 도시를 늘리고, 전쟁에서 이기면 오릅니다." % [rank, total, sim.decades_text(sim.legacy.turns_left())],
 				_legacy_parts(me.id), "%.0f"))
 	var wars := sim.diplomacy.wars_of(me.id).size()
 	if wars > 0:
@@ -1875,7 +1918,7 @@ func _refresh_ruler(me: NationRegistry.Nation) -> void:
 		var ag := _hbox(4)
 		ag.add_child(UiTheme.icon_rect("population", 16))
 		ag.add_child(UiTheme.label("%d세" % int(me.ruler["age"]), "Caption"))
-		ag.tooltip_text = "나이 %d세. 한 턴은 10년입니다. 이번 턴을 넘기지 못할 확률 %d%%" % [int(me.ruler["age"]), int(sim.rulers.death_chance(me) * 100.0)]
+		ag.tooltip_text = ("나이 %d세. 앞으로 10년 안에 세상을 떠날 확률 %d%%" if sim.realtime else "나이 %d세. 한 턴은 10년입니다. 이번 턴을 넘기지 못할 확률 %d%%") % [int(me.ruler["age"]), int(sim.rulers.death_chance(me) * 100.0)]
 		ag.mouse_filter = Control.MOUSE_FILTER_STOP
 		tr.add_child(ag)
 		for t in me.ruler.get("traits", []):
@@ -2161,7 +2204,7 @@ func _fill_province() -> void:
 	tv.add_child(UiTheme.label("%s, 도시 인구 %s (%d%%)" % [sim.cities.size_name(pid), UiText.pop(u), int(share * 100.0)], "Caption"))
 	if owner != null:
 		var ts := sim.cities.target_share(pid, owner)
-		var tip := _parts_tip("도시가 향하는 비율 %d%% (지금 %d%%)\n매 턴 조금씩 다가갑니다." % [int(float(ts[0]) * 100.0), int(share * 100.0)], ts[1], "%+.2f")
+		var tip := _parts_tip("도시가 향하는 비율 %d%% (지금 %d%%)\n조금씩 다가갑니다." % [int(float(ts[0]) * 100.0), int(share * 100.0)], ts[1], "%+.2f")
 		town.tooltip_text = tip
 		town.mouse_filter = Control.MOUSE_FILTER_STOP
 	var others := sim.cities.cities_in(pid)
@@ -2181,9 +2224,9 @@ func _fill_province() -> void:
 		var y := sim.economy.province_yield(pid, owner)
 		var fsur := float(y["food"]) - float(y["need"])
 		chips.add_child(_chip("food", ("+" if fsur >= 0 else "") + UiText.num(fsur / 10.0), "식량 (만 명분): 거두는 %s, 먹는 %s" % [UiText.num(float(y["food"]) / 10.0), UiText.num(float(y["need"]) / 10.0)], UiTheme.GOOD if fsur >= 0 else UiTheme.BAD))
-		chips.add_child(_chip("gold", _plus(float(y["tax"]), "%.1f"), _parts_tip("세금 (턴마다)", [["기본", y["tax_base"]], ["농촌", y["tax_rural"]], ["도시", y["tax_town"]], ["건물, 기술 ×%.2f" % y["tax_mult"], (y["tax_base"] + y["tax_rural"] + y["tax_town"]) * (y["tax_mult"] - 1.0)]])))
-		chips.add_child(_chip("production", _plus(float(y["production"]), "%.1f"), _parts_tip("생산 (턴마다)", [["기본 (지형)", y["prod_base"]], ["농촌", y["prod_rural"]], ["도시 공방", y["prod_town"]], ["건물, 기술 ×%.2f" % y["prod_mult"], (y["prod_base"] + y["prod_rural"] + y["prod_town"]) * (y["prod_mult"] - 1.0)]])))
-		chips.add_child(_chip("manpower", _plus(float(y["manpower"]), "%.2f"), "인력 (턴마다, 천 명)"))
+		chips.add_child(_chip("gold", _plus(float(y["tax"]), "%.1f"), _parts_tip("세금 (%s)" % sim.each_word(), [["기본", y["tax_base"]], ["농촌", y["tax_rural"]], ["도시", y["tax_town"]], ["건물, 기술 ×%.2f" % y["tax_mult"], (y["tax_base"] + y["tax_rural"] + y["tax_town"]) * (y["tax_mult"] - 1.0)]])))
+		chips.add_child(_chip("production", _plus(float(y["production"]), "%.1f"), _parts_tip("생산 (%s)" % sim.each_word(), [["기본 (지형)", y["prod_base"]], ["농촌", y["prod_rural"]], ["도시 공방", y["prod_town"]], ["건물, 기술 ×%.2f" % y["prod_mult"], (y["prod_base"] + y["prod_rural"] + y["prod_town"]) * (y["prod_mult"] - 1.0)]])))
+		chips.add_child(_chip("manpower", _plus(float(y["manpower"]), "%.2f"), "인력 (%s, 천 명)" % sim.each_word()))
 	if sim.siege[pid] > 0:
 		chips.add_child(_chip("siege", "포위 %d턴" % sim.siege[pid], "포위가 길어지면 성이 함락됩니다.", UiTheme.BAD))
 
@@ -2201,9 +2244,9 @@ func _fill_province() -> void:
 		_prov_box.add_child(built)
 	if sim.build_item[pid] >= 0:
 		var bd2: Dictionary = sim.rules.buildings[sim.build_item[pid]]
-		_prov_box.add_child(_chip(bd2["id"], "%s 공사 중, %d턴 남음" % [bd2["name"], sim.build_left[pid]], "", UiTheme.IVORY_DIM))
+		_prov_box.add_child(_chip(bd2["id"], "%s 공사 중, %s 남음" % [bd2["name"], sim.economy.time_text(sim.build_left[pid])], "", UiTheme.IVORY_DIM))
 	elif sim.build_item[pid] == -2:
-		_prov_box.add_child(_chip("settle", "개척 중, %d턴 남음" % sim.build_left[pid], "", UiTheme.IVORY_DIM))
+		_prov_box.add_child(_chip("settle", "개척 중, %s 남음" % sim.economy.time_text(sim.build_left[pid]), "", UiTheme.IVORY_DIM))
 
 	var me := sim.player_nation()
 	# armies here: who, under whom, fed or starving, and what they are doing
@@ -2228,8 +2271,8 @@ func _fill_province() -> void:
 				var wt := UiTheme.tile(bid, "%s\n금%d 생%d" % [b["name"], int(b["cost_gold"]), int(b["cost_prod"])])
 				wt.disabled = why != ""
 				_cost_tint(wt, why)
-				wt.tooltip_text = "%s (불가사의), %d턴\n%s\n\n%s\n나라 전체: %s\n명성 +%d\n\n세상에 하나뿐입니다. 다른 나라가 먼저 세우면 공사비 절반만 돌려받습니다.%s" % [
-					b["name"], int(b.get("turns", 1)), b.get("desc", ""), UiText.cost(b["cost_gold"], b["cost_prod"]),
+				wt.tooltip_text = "%s (불가사의), %s\n%s\n\n%s\n나라 전체: %s\n명성 +%d\n\n세상에 하나뿐입니다. 다른 나라가 먼저 세우면 공사비 절반만 돌려받습니다.%s" % [
+					b["name"], sim.economy.time_text(sim.economy.build_time(b)), b.get("desc", ""), UiText.cost(b["cost_gold"], b["cost_prod"]),
 					UiText.stats(b.get("national", {}), sim), int(b.get("fame", 0)), ("\n\n" + why) if why != "" else ""]
 				wt.pressed.connect(func():
 					if sim.economy.build(me, pid, bid):
@@ -2245,7 +2288,7 @@ func _fill_province() -> void:
 			var t := UiTheme.tile(bid, "%s\n금%d 생%d" % [b["name"], int(b["cost_gold"]), int(b["cost_prod"])])
 			t.disabled = why != ""
 			_cost_tint(t, why)
-			t.tooltip_text = "%s 짓기, %d턴\n%s\n%s%s" % [b["name"], int(b.get("turns", 1)), UiText.cost(b["cost_gold"], b["cost_prod"]), UiText.stats(b.get("stats", {}), sim), ("\n\n" + why) if why != "" else ""]
+			t.tooltip_text = "%s 짓기, %s\n%s\n%s%s" % [b["name"], sim.economy.time_text(sim.economy.build_time(b)), UiText.cost(b["cost_gold"], b["cost_prod"]), UiText.stats(b.get("stats", {}), sim), ("\n\n" + why) if why != "" else ""]
 			t.pressed.connect(func():
 				if sim.economy.build(me, pid, bid):
 					Sfx.play("build")
@@ -2278,7 +2321,11 @@ func _fill_province() -> void:
 				ub.icon = UiIcons.tex(UNIT_ICON.get(String(d.get("id", "")), "army"), 32, UiTheme.cat("army"))
 				ub.disabled = why2 != ""
 				_cost_tint(ub, why2)
-				ub.tooltip_text = "%s 모집 (다음 턴에 나옵니다)\n공격 %d, 방어 %d, 이동 %d\n%s, 유지비 %.1f%s" % [d["name"], d["attack"], d["defense"], d["moves"], UiText.cost(d["cost_gold"], d["cost_prod"], d["manpower"]), d["upkeep"], ("\n\n" + why2) if why2 != "" else ""]
+				ub.tooltip_text = ("%s 모집 (" + ("훈련 %d주" % sim.campaign.train_weeks(ti) if sim.realtime else "다음 턴에 나옵니다") + ")\n공격 %d, 방어 %d, 이동 %d\n%s, 유지비 %.1f%s") % [d["name"], d["attack"], d["defense"], d["moves"], UiText.cost(d["cost_gold"], d["cost_prod"], d["manpower"]), d["upkeep"], ("\n\n" + why2) if why2 != "" else ""]
+				var res := sim.military.resource_of(ti) if sim.realtime else ""
+				if res != "":
+					ub.tooltip_text += "\n%s: %d / %d 부대분 (땅에서 나옵니다)" % [Military.RESOURCE_NAME[res],
+						sim.military.resource_used(me, res), sim.military.resource_supply(me, res)]
 				ub.pressed.connect(func():
 					if sim.military.recruit(me, pid, tix):
 						Sfx.play("recruit")
@@ -2290,13 +2337,15 @@ func _fill_province() -> void:
 					_prov_box.add_child(ug)
 				else:
 					ug.queue_free()
+			if sim.realtime:
+				_training_rows(me, pid)
 	elif owner == null and sim.era == "ancient":
 		var cc := sim.economy.settle_cost(pid)
 		var why3 := sim.economy.can_settle(me, pid)
 		var st := UiTheme.tile("settle", "개척하기\n금%d 생%d" % [int(cc["gold"]), int(cc["production"])])
 		st.disabled = why3 != ""
 		_cost_tint(st, why3)
-		st.tooltip_text = "2턴 뒤 우리 땅이 됩니다.\n%s%s" % [UiText.cost(cc["gold"], cc["production"]), ("\n\n" + why3) if why3 != "" else ""]
+		st.tooltip_text = ("%s 뒤 우리 땅이 됩니다.\n" % sim.economy.time_text(6 if sim.realtime else 2) + "%s%s") % [UiText.cost(cc["gold"], cc["production"]), ("\n\n" + why3) if why3 != "" else ""]
 		st.pressed.connect(func():
 			if sim.economy.settle(me, pid):
 				toast("개척을 시작했습니다")
@@ -2309,7 +2358,7 @@ func _fill_province() -> void:
 # ------------------------------------------------------------------ armies on the province card
 
 const STANCE := [["", "hold", "대기", "명령을 내릴 때까지 그 자리를 지킵니다. 머물수록 참호를 파서 방어가 좋아집니다."],
-	["attack", "war", "공격", "가까운 적 땅과 적군을 찾아 스스로 진격합니다. 매 턴 컴퓨터와 같은 판단으로 움직입니다."],
+	["attack", "war", "공격", "가까운 적 땅과 적군을 찾아 스스로 진격합니다. 컴퓨터와 같은 판단으로 꾸준히 움직입니다."],
 	["defend", "walls", "방어", "우리 땅에 들어온 적을 쫓아내고, 수도가 위험하면 돌아옵니다."]]
 
 
@@ -2598,7 +2647,7 @@ func _civ_unit_card(u: Dictionary, me: NationRegistry.Nation) -> Control:
 		fb.toggle_mode = true
 		fb.button_pressed = bool(u.get("skip", false))
 		fb.focus_mode = Control.FOCUS_NONE
-		fb.tooltip_text = "이 자리를 지킵니다. 머무는 턴마다 참호를 파서 방어가 오릅니다.\n움직이거나 공격하면 풀립니다."
+		fb.tooltip_text = "이 자리를 지킵니다. 머무는 동안 참호를 파서 방어가 오릅니다.\n움직이거나 공격하면 풀립니다."
 		fb.toggled.connect(func(on: bool):
 			if on:
 				u["skip"] = true
@@ -2659,7 +2708,7 @@ func _my_army_controls(pid: int, me: NationRegistry.Nation, mine: Array) -> void
 			lines.append("+소모 없음, 우리 땅에서는 체력을 회복합니다")
 		var txt := "보급 %s, %d/%d" % [names[lvl], land.size(), lim]
 		if float(a[0]) > 0.0:
-			txt += ", 턴마다 체력 -%.1f" % float(a[0])
+			txt += (", 주마다 체력 -%.1f" if sim.realtime else ", 턴마다 체력 -%.1f") % float(a[0])
 			col = UiTheme.BAD
 		_prov_box.add_child(_chip("supply", txt, "\n".join(lines), col))
 		# standing orders for every unit of ours here
@@ -2789,7 +2838,7 @@ func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 	var food := sim.military.food_upkeep(n)
 	v.add_child(UiTheme.label("군대", "Lead"))
 	v.add_child(_chip("army", "육군 %d, 배 %d" % [land.size(), ships], "", UiTheme.IVORY))
-	v.add_child(_chip("food", "군량 %.1f (턴마다 곡식)" % food, "병사와 말이 먹는 곡식입니다. 곡식이 모자라면 모든 군대가 굶어 약해집니다.", Color("e6c15a")))
+	v.add_child(_chip("food", "군량 %.1f (%s 곡식)" % [food, sim.each_word()], "병사와 말이 먹는 곡식입니다. 곡식이 모자라면 모든 군대가 굶어 약해집니다.", Color("e6c15a")))
 	if own and n.id == sim.player and not sim.civ.on():
 		var tg := CheckButton.new()
 		tg.text = "전투를 직접 지휘할지 묻기"
@@ -2811,7 +2860,7 @@ func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 		if float(u.get("att", 0.0)) > 0.0:
 			starving += 1
 	if starving > 0:
-		v.add_child(_chip("supply", "소모를 겪는 부대 %d" % starving, "보급이 끊기거나 너무 많이 모인 곳의 부대는 매 턴 체력을 잃습니다.", UiTheme.BAD))
+		v.add_child(_chip("supply", "소모를 겪는 부대 %d" % starving, "보급이 끊기거나 너무 많이 모인 곳의 부대는 시간이 갈수록 체력을 잃습니다.", UiTheme.BAD))
 	# the neighbours measured against us: who could come over the border
 	var mine_s := maxf(sim.military.strength(n), 0.1)
 	var rows := []
@@ -3070,6 +3119,11 @@ func show_battle(rep: Dictionary, then: Callable = Callable()) -> void:
 	var t := "[center][font_size=22][b][color=%s]%s[/color][/b][/font_size]\n" % [INK_GOOD if my_side == won else (INK_BAD if my_side != "" else "#2b1d10"), head]
 	if bool(rep.get("assault", false)):
 		t += "%s, %s, 성벽 강습[/center]\n" % [rep["place"], rep["year"]]
+	elif bool(rep.get("realtime", false)):
+		t += "%s, %s, %s, %d일 동안, 전선 폭 %d[/center]\n" % [rep["place"], rep["year"], rep["terrain"], int(rep.get("days", 1)), int(rep["width"])]
+		if String(rep.get("why", "")) != "":
+			t += "[center][color=%s]%s[/color][/center]\n" % [INK_GOOD if my_side == won else (INK_BAD if my_side != "" else "#2b1d10"),
+				("이긴 까닭: " if my_side == "" or my_side == won else "진 까닭: ") + String(rep["why"])]
 	else:
 		t += "%s, %s, %s, 전선 폭 %d[/center]\n" % [rep["place"], rep["year"], rep["terrain"], int(rep["width"])]
 	t += "[table=3][cell][/cell][cell][b] 공격: %s [/b][/cell][cell][b] 방어: %s [/b][/cell]" % [rep["a"]["name"], rep["d"]["name"]]
@@ -3237,7 +3291,7 @@ func _tab_goals(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 	big.add_theme_color_override("font_color", UiTheme.cat("laurel"))
 	hv.add_child(big)
 	var left := lg.turns_left()
-	var when := "서기 500년까지 %d턴 남았습니다" % left if left > 0 else "고대가 끝났습니다. 이제부터는 점수 없이 이어집니다"
+	var when := "서기 500년까지 %s 남았습니다" % sim.decades_text(left) if left > 0 else "고대가 끝났습니다. 이제부터는 점수 없이 이어집니다"
 	hv.add_child(UiTheme.label("세계 %d위, %s" % [rank, when], "Caption", true))
 	# what the score is made of, as bars against the biggest part
 	var bd := lg.breakdown(n.id)
@@ -3298,7 +3352,7 @@ func _tab_goals(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 		var pr: Array = lg.progress(n, a)
 		var frac := clampf(float(pr[0]) / maxf(float(pr[1]), 1.0), 0.0, 1.0)
 		var turns := int(a["until"]) - sim.turn
-		var pb := _bar(frac * 100.0, "%s / %s, %d턴 남음" % [UiText.num(float(pr[0])), UiText.num(float(pr[1])), turns],
+		var pb := _bar(frac * 100.0, "%s / %s, %s 남음" % [UiText.num(float(pr[0])), UiText.num(float(pr[1])), sim.decades_text(turns)],
 			(UiTheme.BAD if turns <= 3 else UiTheme.GOOD).darkened(0.45))
 		pb.tooltip_text = "기한이 지나면 이 야망은 사라지고 새 야망이 생깁니다."
 		col.add_child(pb)
@@ -3374,7 +3428,7 @@ func _wonder_board(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 			for w in building[bid]:
 				var o2 := sim.nation(int(w[0]))
 				if o2 != null:
-					who.append("%s %d턴" % [o2.name, int(w[1])])
+					who.append("%s %s" % [o2.name, sim.decades_text(int(w[1]))])
 			state = "짓는 중: " + ", ".join(who)
 			col = UiTheme.cat("laurel")
 		else:
@@ -3458,12 +3512,12 @@ func _tab_overview(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 	low.add_child(_worse_meter("exhaustion", "전쟁 피로", n.war_exhaustion, 30.0,
 		"전쟁 피로: 전쟁이 길어지고 큰 도시를 잃을수록 쌓입니다. 안정을 깎습니다."))
 	if n.big_event_cooldown > 0:
-		v.add_child(UiTheme.label("큰 위기를 겪은 지 얼마 안 되어 %d턴 동안은 잠잠합니다." % n.big_event_cooldown, "Caption", true))
+		v.add_child(UiTheme.label("큰 위기를 겪은 지 얼마 안 되어 %s 동안은 잠잠합니다." % sim.decades_text(n.big_event_cooldown), "Caption", true))
 	if own and not n.exiled:
 		v.add_child(HSeparator.new())
 		v.add_child(UiTheme.label("대응책", "Lead"))
 		if n.response_cooldown > 0:
-			v.add_child(UiTheme.label("%d턴 뒤에 다시 쓸 수 있습니다." % n.response_cooldown, "Caption", true))
+			v.add_child(UiTheme.label("%s 뒤에 다시 쓸 수 있습니다." % sim.decades_text(n.response_cooldown), "Caption", true))
 		var grid := GridContainer.new()
 		grid.columns = 2
 		v.add_child(grid)
@@ -3571,7 +3625,7 @@ func _tab_politics(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 	if sim.rules.is_elective(n.gov):
 		var iv := int(sim.era_rule("election_interval"))
 		var left := (iv - (sim.turn + n.id) % iv) % iv
-		v.add_child(UiTheme.label("다음 선거: %s" % ("이번 턴" if left == 0 else "%d턴 뒤" % left), "", true))
+		v.add_child(UiTheme.label("다음 선거: %s" % (("10년 안" if sim.realtime else "이번 턴") if left == 0 else "%s 뒤" % sim.decades_text(left)), "", true))
 		v.add_child(UiTheme.label("다른 세력이 45%를 넘으면 선거로 정권이 바뀝니다.", "Caption", true))
 	else:
 		v.add_child(UiTheme.label("선거가 없는 체제입니다. 반대 세력이 커지면 혁명으로 바뀝니다.", "Caption", true))
@@ -3583,7 +3637,7 @@ func _tab_politics(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 			var mk := _stats_icon(m.get("stats", {}))
 			var mr := _hbox(6)
 			mr.add_child(UiTheme.icon_rect(mk, 18))
-			var ml := _rich_line("%s: %s%s" % [m.get("name", ""), UiText.stats(m.get("stats", {}), sim), "" if t == 0 else " (%d턴)" % t])
+			var ml := _rich_line("%s: %s%s" % [m.get("name", ""), UiText.stats(m.get("stats", {}), sim), "" if t == 0 else " (%s)" % sim.decades_text(t)])
 			ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			mr.add_child(ml)
 			v.add_child(mr)
@@ -3600,7 +3654,7 @@ func _tab_routes(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> void:
 	v.add_child(UiTheme.label(rs.get("name", "노선 없음"), "Lead"))
 	if n.route_node != "":
 		var node := sim.rules.route_node(n.route_set, n.route_node)
-		v.add_child(UiTheme.label("진행 중: %s (%d/%d턴)" % [node.get("name", ""), n.route_progress, int(node.get("turns", 1))], "", true))
+		v.add_child(UiTheme.label("진행 중: %s (%s 남음)" % [node.get("name", ""), sim.decades_text(maxi(int(node.get("turns", 1)) - n.route_progress, 0))], "", true))
 	elif own:
 		var avail: Array = sim.politics.available_nodes(n)
 		var l := UiTheme.label("빛나는 칸을 눌러 다음 노선을 고르세요." if not avail.is_empty() else "이 노선에서 고를 칸이 없습니다.", "", true)
@@ -3701,7 +3755,7 @@ func _diplo_target(v: VBoxContainer, me: NationRegistry.Nation, t: NationRegistr
 	var w := sim.diplomacy.war_of(me.id, t.id)
 	if not w.is_empty():
 		var ws := sim.diplomacy.warscore_for(w, me.id)
-		v.add_child(UiTheme.label("전쟁 점수 %s, %d턴째" % [UiText.signed(ws), sim.turn - int(w["start"])], "Lead"))
+		v.add_child(UiTheme.label("전쟁 점수 %s, %s" % [UiText.signed(ws), _war_age(w)], "Lead"))
 		if sim.diplomacy.leader(w, me.id) == me.id and sim.diplomacy.enemy_leader(w, me.id) == t.id:
 			var gain := sim.diplomacy.demand_provinces(w, me.id).size()
 			var loss := sim.diplomacy.demand_provinces(w, t.id).size()
@@ -3743,11 +3797,11 @@ func _diplo_target(v: VBoxContainer, me: NationRegistry.Nation, t: NationRegistr
 				toast("%s 거절했습니다. 관계 -10" % Simulation.jo(t.name, "가"))
 			refresh())
 		if ur == "":
-			ub.tooltip_text = "전쟁 없이 땅을 넓히는 길입니다. 저쪽 땅, 장정, 금이 모두 우리 것이 됩니다.\n성사 이유: %s\n거절당하면 관계 -10, 3턴 뒤 다시 청할 수 있습니다." % ", ".join(odds[1])
+			ub.tooltip_text = "전쟁 없이 땅을 넓히는 길입니다. 저쪽 땅, 장정, 금이 모두 우리 것이 됩니다.\n성사 이유: %s\n거절당하면 관계 -10, 30년 뒤 다시 청할 수 있습니다." % ", ".join(odds[1])
 		v.add_child(ub)
 	if sim.diplomacy.is_small(me):
 		var pr := sim.diplomacy.protection_refusal(me.id, t.id)
-		var pb := _ibtn("walls", "보호 요청 (10턴 동안 세금 15% 바침)", pr, func():
+		var pb := _ibtn("walls", "보호 요청 (100년 동안 세금 15% 바침)", pr, func():
 			sim.diplomacy.ask_protection(me.id, t.id)
 			toast("%s의 보호를 받습니다" % t.name)
 			refresh())
@@ -3760,7 +3814,7 @@ func _diplo_target(v: VBoxContainer, me: NationRegistry.Nation, t: NationRegistr
 			toast("용병을 보내고 금 %d를 받았습니다" % int(got))
 			refresh())
 		if mr == "":
-			mb.tooltip_text = "관계 +15. 저쪽의 적들과는 관계가 8씩 나빠집니다. 4턴 뒤 다시 보낼 수 있습니다."
+			mb.tooltip_text = "관계 +15. 저쪽의 적들과는 관계가 8씩 나빠집니다. 40년 뒤 다시 보낼 수 있습니다."
 		v.add_child(mb)
 
 
@@ -3798,8 +3852,8 @@ func _tab_tech(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> void:
 		h.add_child(_tech_badge(String(rt.get("icon", "research")), col, 48))
 		var hv := _vbox(2)
 		hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var left := int(ceil(maxf(cost - n.research_progress, 0.0) / per_turn))
-		hv.add_child(UiTheme.label("연구 중, %s. %d턴 남음" % [rc["name"], left], "Caption"))
+		var left := sim.economy.steps_to(cost - n.research_progress, per_turn)
+		hv.add_child(UiTheme.label("연구 중, %s. %s 남음" % [rc["name"], sim.economy.time_text(left)], "Caption"))
 		var nm := UiTheme.label(String(rt["name"]), "Lead")
 		nm.add_theme_color_override("font_color", col.lerp(UiTheme.IVORY, 0.35))
 		hv.add_child(nm)
@@ -3943,8 +3997,8 @@ func _tech_tile(n: NationRegistry.Nation, tid: String, own: bool, per_turn: floa
 	nm.clip_text = true
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tv.add_child(nm)
-	var turns := int(ceil(maxf(cost - (n.research_progress if tid == n.research_tech else 0.0), 0.0) / per_turn))
-	var cl := UiTheme.label("%d턴 (%d점)" % [turns, int(cost)], "Caption")
+	var turns := sim.economy.steps_to(cost - (n.research_progress if tid == n.research_tech else 0.0), per_turn)
+	var cl := UiTheme.label("%s (%d점)" % [sim.economy.time_text(turns), int(cost)], "Caption")
 	cl.add_theme_color_override("font_color", col.lerp(UiTheme.IVORY_DIM, 0.4))
 	cl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tv.add_child(cl)
@@ -4276,7 +4330,7 @@ func _refresh_notices() -> void:
 		var cnt := int(n["count"])
 		var tip := "%s\n%s" % [l.get("year", ""), l.get("text", "")]
 		if cnt > 1:
-			tip += "\n같은 일이 이번 턴에 %d번 있었습니다." % cnt
+			tip += "\n같은 일이 %d번 있었습니다." % cnt
 		tip += "\n\n왼쪽 클릭: 그곳으로\n오른쪽 클릭: 닫기 (Shift: 이런 알림 끄기)"
 		var b := _token(AlertRules.notice_icon(l), int(n["sev"]), 46, tip)
 		if cnt > 1:
@@ -4822,7 +4876,7 @@ func start_guide() -> void:
 
 
 func _show_game_menu() -> void:
-	dialog("메뉴", "스페이스: 턴 넘기기\n1~6: 지도 바꾸기 (두루마리가 떠 있으면 그 번호 고르기)\n왼쪽 클릭: 지역과 내 부대 고르기\n오른쪽 클릭: 고른 부대 보내기\nTab: 장부 접고 펴기\nU: 병종 도감\nM: 소리 끄고 켜기\nF5 저장, F9 불러오기\nF11 전체 화면", [["계속하기", func(): pass], ["길잡이 다시 보기", func():
+	dialog("메뉴", ("스페이스: 시간 멈추기와 흐르기\n+ / -: 빠르기\n" if sim.realtime else "스페이스: 턴 넘기기\n") + "1~6: 지도 바꾸기 (두루마리가 떠 있으면 그 번호 고르기)\n왼쪽 클릭: 지역과 내 부대 고르기\n오른쪽 클릭: 고른 부대 보내기\nTab: 장부 접고 펴기\nU: 병종 도감\nM: 소리 끄고 켜기\nF5 저장, F9 불러오기\nF11 전체 화면", [["계속하기", func(): pass], ["길잡이 다시 보기", func():
 		Hints.reset()
 		start_guide()], ["빠른 저장 (F5)", func(): save_requested.emit()],
 		["빠른 저장 불러오기 (F9)", func(): quickload_requested.emit()], ["만든 이와 사용 허가", func(): show_credits()], ["처음 화면으로", func(): menu_requested.emit()]], -1.0, UiTheme.GILT, _sound_panel())
@@ -4968,6 +5022,15 @@ func _sound_panel() -> Control:
 		DisplayPrefs.MOMENTS, DisplayPrefs.get_int("moments", 1, 0, 1),
 		{1: "드문 큰일이 생기면 화면 가득 보여 줍니다", 0: "알림과 소식으로만 알려 줍니다"},
 		func(v: int): DisplayPrefs.set_int("moments", v)))
+	if sim.realtime:
+		box.add_child(_choice_row("전투가 시작되면", "우리 군대의 전투가 시작될 때 시간을 멈출지 정합니다.",
+			[[1, "멈추기"], [0, "계속 흐르기"]], DisplayPrefs.get_int("pause_battle", 0, 0, 1),
+			{1: "전투가 시작되면 시계를 멈추고 알려 줍니다", 0: "소리로만 알리고 시간은 계속 흐릅니다"},
+			func(v: int): DisplayPrefs.set_int("pause_battle", v)))
+		box.add_child(_choice_row("전투 결과 카드", "우리 전투가 끝나면 왜 이기고 졌는지 카드로 보여 줍니다. 카드가 떠 있는 동안은 시간이 멈춥니다.",
+			[[2, "모두"], [1, "큰 전투만"], [0, "끄기"]], DisplayPrefs.get_int("battle_card", 1, 0, 2),
+			{2: "우리 전투가 끝날 때마다 보여 줍니다", 1: "부대 넷 이상이 싸운 전투만 보여 줍니다", 0: "알림으로만 남기고, 알림을 누르면 볼 수 있습니다"},
+			func(v: int): DisplayPrefs.set_int("battle_card", v)))
 	box.add_child(_choice_row("지도 효과", "지도를 그리는 정도입니다. 화면이 끊기면 낮음으로 바꿔 보세요.",
 		DisplayPrefs.EFFECTS, DisplayPrefs.effects(),
 		{0: "물결, 구름 그림자, 깃발 펄럭임, 붓 자국을 끄고 가장 빠르게 그립니다",

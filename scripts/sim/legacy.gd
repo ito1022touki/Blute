@@ -177,7 +177,7 @@ func process_turn() -> void:
 			else:
 				keep.append(a)
 				if n.id == sim.player and int(a["until"]) - sim.turn == 3:
-					sim.notify("야망 \"%s\": 3턴 남았습니다 (%s / %s)" % [AMBITIONS[a["id"]]["name"], p[0], p[1]],
+					sim.notify("야망 \"%s\": %s 남았습니다 (%s / %s)" % [AMBITIONS[a["id"]]["name"], sim.decades_text(3), p[0], p[1]],
 						"world", [n.id], -1, "ambition_due")
 		e["active"] = keep
 		_fill(n)
@@ -321,7 +321,7 @@ func describe(a: Dictionary) -> String:
 			var t := sim.nation(int(a["target"]))
 			return "%s의 전쟁에서 이겨 땅이나 배상을 받아 내기" % Simulation.jo(t.name if t else "숙적", "와")
 		"golden_age":
-			return "전쟁 없이 안정 60 이상으로 %d턴 이어 가기" % int(a["target"])
+			return "전쟁 없이 안정 60 이상으로 %s 이어 가기" % sim.decades_text(int(a["target"]))
 		"warlord":
 			return "전투에서 %d번 이기기" % int(a["target"])
 		"treasury":

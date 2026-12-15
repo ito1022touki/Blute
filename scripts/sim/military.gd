@@ -362,6 +362,60 @@ func recruit_cost(n: NationRegistry.Nation, t: int) -> Dictionary:
 	return {"gold": float(u["cost_gold"]), "production": float(u["cost_prod"]), "manpower": float(u["manpower"])}
 
 
+## Strategic resources (real time): mounted units need horses from open
+## grassland, swordsmen need iron from hills and mountains, elephants need a
+## land that keeps them. Each owned source province carries a few units.
+const RESOURCE_OF := {"light_cav": "horses", "heavy_cav": "horses", "horse_archer": "horses", "chariot": "horses",
+	"heavy_inf": "iron", "elephant": "elephants"}
+const RESOURCE_NAME := {"horses": "말", "iron": "철", "elephants": "코끼리"}
+var _res_cache := {}
+
+
+func resource_of(t: int) -> String:
+	if t < 0:
+		return ""
+	return RESOURCE_OF.get(String(sim.rules.units[t].get("class", "")), "")
+
+
+## How many units of this kind the nation's land can keep.
+func resource_supply(n: NationRegistry.Nation, kind: String) -> int:
+	var key := "%d|%s|%d" % [n.id, kind, sim.day / 7]
+	if _res_cache.has(key):
+		return _res_cache[key]
+	if _res_cache.size() > 2000:
+		_res_cache.clear()
+	var c := {"plains": 0, "hills": 0, "mountains": 0, "desert": 0, "all": 0}
+	for pid in sim.nations.provinces_of(n.id):
+		var tk := terrain_key(pid)
+		if c.has(tk):
+			c[tk] += 1
+		c["all"] += 1
+	var v := 0
+	match kind:
+		"horses":
+			v = 1 + c["plains"] / 3 + c["desert"] / 6
+			if n.culture == "steppe":
+				v = v * 2 + 2
+		"iron":
+			v = 1 + (c["hills"] + c["mountains"]) / 3
+		"elephants":
+			v = 1 + c["all"] / 6
+	_res_cache[key] = v
+	return v
+
+
+## Units of this kind the nation has, in the field and in training.
+func resource_used(n: NationRegistry.Nation, kind: String) -> int:
+	var k := 0
+	for u in units_of(n.id):
+		if RESOURCE_OF.get(String(unit_def(u).get("class", "")), "") == kind:
+			k += 1
+	for r in sim.recruit_queue:
+		if int(r["n"]) == n.id and resource_of(int(r["t"])) == kind:
+			k += 1
+	return k
+
+
 func can_recruit(n: NationRegistry.Nation, pid: int, t: int) -> String:
 	if t >= 0:
 		if sim.era_rule("war_mode") != "units":
@@ -376,6 +430,11 @@ func can_recruit(n: NationRegistry.Nation, pid: int, t: int) -> String:
 			return "배는 해안에서만 만듭니다"
 		if sim.civ.on() and not d.get("naval", false) and sim.civ.free_places(n.id) <= 0:
 			return "부대를 둘 빈 땅이 없습니다 (한 땅에 한 부대)"
+		if sim.realtime:
+			var res := resource_of(t)
+			if res != "" and resource_used(n, res) >= resource_supply(n, res):
+				return "%s 모자랍니다 (%d/%d). %s" % [Simulation.jo(RESOURCE_NAME[res], "가"), resource_used(n, res), resource_supply(n, res),
+					{"horses": "평원을 더 가지면 늘어납니다", "iron": "언덕과 산을 더 가지면 늘어납니다", "elephants": "땅을 더 넓히면 늘어납니다"}[res]]
 	var c := recruit_cost(n, t)
 	if n.gold < c["gold"] or n.production < c["production"] or n.manpower < c["manpower"]:
 		return "금 %d, 생산 %d, 인력 %d가 필요합니다" % [int(c["gold"]), int(c["production"]), int(c["manpower"])]

@@ -191,7 +191,7 @@ func _on_nation_chosen(nid: int) -> void:
 		sim.notify("%s 이끌게 되었습니다." % Simulation.jo(n.name, "를"), "world")
 		_center_on(n.capital, true)
 	else:
-		sim.notify("세계를 지켜봅니다. 자동 진행을 누르면 턴이 저절로 넘어갑니다.", "world")
+		sim.notify("세계를 지켜봅니다. 스페이스를 누르면 시간이 흐릅니다." if sim.realtime else "세계를 지켜봅니다. 자동 진행을 누르면 턴이 저절로 넘어갑니다.", "world")
 	ui.show_hud()
 	_set_mode(MapView.Mode.POLITICAL)
 	if n != null and not OS.get_cmdline_user_args().has("--no-guide"):
@@ -894,7 +894,10 @@ var _rt_ui_parts := []
 
 
 func _rt_day() -> void:
+	var nb := sim.next_battle_id
 	sim.advance_day()
+	if sim.next_battle_id > nb:
+		_rt_battle_cards(nb)
 	# a battle of ours begins: say so once, and stop the clock if the player wants that
 	for f in sim.campaign.fights:
 		var fid := int(f["id"])
@@ -917,6 +920,30 @@ func _rt_day() -> void:
 	if mi != _rt_month:
 		_rt_month = mi
 		_rt_new_month()
+
+
+var _rt_card_day := -999
+
+
+## A battle of ours just ended: show the card that says why, at most one a
+## fortnight so a long war does not bury the map in cards.
+func _rt_battle_cards(first_id: int) -> void:
+	var mode := DisplayPrefs.get_int("battle_card", 1, 0, 2)
+	if mode == 0 or sim.player == 0 or sim.day - _rt_card_day < 14 or ui.no_moments:
+		return
+	for i in range(sim.battles.size() - 1, -1, -1):
+		var r: Dictionary = sim.battles[i]
+		if int(r.get("id", -1)) < first_id:
+			break
+		if not bool(r.get("realtime", false)):
+			continue
+		if int(r["a"]["nid"]) != sim.player and int(r["d"]["nid"]) != sim.player:
+			continue
+		if mode == 1 and int(r["a"]["count"]) + int(r["d"]["count"]) < 4:
+			continue
+		_rt_card_day = sim.day
+		ui.show_battle(r)
+		return
 
 
 ## What the old end of a turn did, once a month: lost cities, peace offers,

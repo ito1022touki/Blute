@@ -781,6 +781,29 @@ func _training() -> void:
 		sim.units_changed.emit()
 
 
+## Gold to finish a queued recruit next week: half its price for every
+## remaining month, at least a quarter of the price.
+func rush_cost(r: Dictionary) -> float:
+	var t := int(r["t"])
+	var price := float(sim.rules.units[t]["cost_gold"]) if t >= 0 else float(sim.rules.division["cost_gold"])
+	return maxf(price * 0.25, price * 0.5 * float(int(r["left"]) - 1) / 4.0)
+
+
+func rush(r: Dictionary) -> bool:
+	var n := sim.nation(int(r["n"]))
+	if n == null or int(r["left"]) <= 1:
+		return false
+	var c := rush_cost(r)
+	if n.gold < c:
+		return false
+	n.gold -= c
+	r["left"] = 1
+	# move it to the front of its province's line, so it really is next
+	sim.recruit_queue.erase(r)
+	sim.recruit_queue.push_front(r)
+	return true
+
+
 ## Weeks until a queued recruit is ready, counting those ahead of it in the same place.
 func weeks_until(r: Dictionary) -> int:
 	var total := 0

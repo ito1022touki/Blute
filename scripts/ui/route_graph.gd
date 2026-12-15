@@ -160,7 +160,7 @@ func _draw() -> void:
 		while fs > 11 and font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
 			fs -= 1
 		draw_string(font, r.position + Vector2(tx0, 19), label, HORIZONTAL_ALIGNMENT_LEFT, room, fs, text_col)
-		var sub := "%d턴" % int(node.get("turns", 1))
+		var sub := sim.decades_text(int(node.get("turns", 1)))
 		if node.get("branch", false):
 			sub += ", 갈림길"
 		draw_string(font, r.position + Vector2(tx0, 37), sub, HORIZONTAL_ALIGNMENT_LEFT, room, 13, UiTheme.IVORY_DIM.darkened(0.1) if st in ["closed", "locked"] else UiTheme.IVORY_DIM)

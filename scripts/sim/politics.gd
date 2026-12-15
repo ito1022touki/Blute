@@ -757,7 +757,7 @@ func can_respond(n: NationRegistry.Nation, key: String) -> String:
 	if r.is_empty():
 		return "알 수 없는 대응입니다"
 	if n.response_cooldown > 0:
-		return "%d턴 뒤에 다시 쓸 수 있습니다" % n.response_cooldown
+		return "%s 뒤에 다시 쓸 수 있습니다" % sim.decades_text(n.response_cooldown)
 	if r.get("needs_patron", false) and patron_for(n) == null:
 		return "도와줄 동맹이나 같은 이념의 큰 나라가 없습니다"
 	var cost := response_cost(n, key)

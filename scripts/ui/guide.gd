@@ -35,6 +35,20 @@ const STEPS := [
 ]
 
 
+## In real time the last two steps teach the clock instead of the turn button.
+const RT_STEPS := {
+	4: ["부대를 움직여 보세요", "지도에서 우리 병사를 왼쪽 클릭해 고르세요. 가고 싶은 곳을 오른쪽 클릭하면 길과 걸리는 날수가 나오고, 시간이 흐르면 그 길로 걸어갑니다. 적군이 있는 곳으로 보내면 며칠에 걸쳐 싸웁니다.", "", "moved"],
+	5: ["시간을 흐르게 하세요", "왼쪽 위 시계 단추(또는 스페이스)로 시간을 흐르게 하고 멈춥니다. +와 -로 빠르기를 바꿉니다. 전투나 큰 일이 생기면 알림이 뜨고, 멈춰 놓고 천천히 명령해도 됩니다.", "next_btn", "turn_passed"],
+	6: ["이제 혼자서 해 보세요", "아래 명령 칸이 지금 할 일을 알려 줍니다. 빨간 숫자는 나빠지는 것, 초록은 좋아지는 것입니다. 마우스를 올리면 왜 그런지 나옵니다.", "", ""],
+}
+
+
+func _step(i: int) -> Array:
+	if sim != null and sim.realtime and RT_STEPS.has(i):
+		return RT_STEPS[i]
+	return STEPS[i]
+
+
 static func should_offer() -> bool:
 	var c := ConfigFile.new()
 	if c.load(SETTINGS) != OK:
@@ -121,11 +135,11 @@ func _build() -> void:
 func _begin(i: int) -> void:
 	step = i
 	var me := sim.player_nation()
-	_start = {"turn": sim.turn, "units": sim.military.units_of(me.id).size() if me != null else 0,
+	_start = {"turn": sim.turn, "day": sim.day, "units": sim.military.units_of(me.id).size() if me != null else 0,
 		"builds": _builds(), "research": me.research_tech if me != null else ""}
 	_goals_seen = false
 	_research_picked = false
-	var s: Array = STEPS[i]
+	var s: Array = _step(i)
 	_count.text = "길잡이 %d / %d" % [i + 1, STEPS.size()]
 	_title.text = s[0]
 	_body.text = s[1]
@@ -193,18 +207,18 @@ func _done(check: String) -> bool:
 					return true
 			return false
 		"turn_passed":
-			return sim.turn > int(_start["turn"])
+			return (sim.day > int(_start.get("day", 0)) + 20) if sim.realtime else sim.turn > int(_start["turn"])
 	return false
 
 
 func _target() -> Control:
-	var s: Array = STEPS[step]
+	var s: Array = _step(step)
 	match String(s[2]):
 		"research_btn": return ui._action_btns.get("연구")
 		"build_btn": return ui._action_btns.get("건설")
 		"recruit_btn": return ui._action_btns.get("징병")
 		"goals_btn": return ui._drawer_btns[1] if ui._drawer_btns.size() > 1 else null
-		"next_btn": return ui._speed_btns.get("next")
+		"next_btn": return ui._speed_btns.get("toggle" if sim.realtime else "next")
 	return null
 
 
@@ -215,7 +229,7 @@ func _process(delta: float) -> void:
 	if _poll < 0.25:
 		return
 	_poll = 0.0
-	var check: String = STEPS[step][3]
+	var check: String = _step(step)[3]
 	if check != "" and _done(check):
 		Sfx.play("coin")
 		_advance()

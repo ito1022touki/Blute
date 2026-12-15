@@ -846,7 +846,44 @@ func _move_group(n: NationRegistry.Nation, units: Array, mode: String) -> void:
 			cur = best
 			if bd == 0:
 				break
+		if sim.realtime and not path.is_empty() and not _rt_attack_ok(n, u, path, enemies):
+			u["path"] = []     # not strong or rested enough: wait for more men
+			continue
 		u["path"] = path
+
+
+## Real time: march into an enemy army only when rested and clearly stronger,
+## counting the ground and how long the enemy has dug in. A beaten army does
+## not throw itself at the same hill every week.
+func _rt_attack_ok(n: NationRegistry.Nation, u: Dictionary, path: Array, enemies: Array) -> bool:
+	var q := -1
+	for step in path:
+		for v in sim.units:
+			if int(v["p"]) == int(step) and int(v["n"]) in enemies and not sim.military.is_naval(v):
+				q = int(step)
+				break
+		if q >= 0:
+			break
+	if q < 0:
+		return true
+	if sim.campaign.org_ratio(u) < 0.7 or sim.campaign.routing(u):
+		return false
+	var ours := 0.0
+	var from := int(path[path.find(q) - 1]) if path.find(q) > 0 else int(u["p"])
+	for v in sim.units:
+		if int(v["n"]) == n.id and (int(v["p"]) == int(u["p"]) or int(v["p"]) == from) and not sim.military.is_naval(v):
+			ours += float(sim.military.unit_def(v)["attack"]) * float(v["hp"]) / 100.0 * (0.5 + 0.5 * sim.campaign.org_ratio(v))
+	var theirs := 0.0
+	var dug := 0
+	for v in sim.units:
+		if int(v["p"]) == q and int(v["n"]) in enemies and not sim.military.is_naval(v):
+			theirs += float(sim.military.unit_def(v)["defense"]) * float(v["hp"]) / 100.0 * (0.5 + 0.5 * sim.campaign.org_ratio(v))
+			dug = maxi(dug, int(v.get("dug", 0)))
+	var ground: float = {"hills": 1.3, "mountains": 1.6, "marsh": 1.3}.get(sim.military.terrain_key(q), 1.0)
+	theirs *= ground * (1.0 + minf(dug, 60) / 200.0)
+	# a desperate defender of its own capital still fights back
+	var home := sim.nations.owner_of[q] == n.id
+	return ours >= theirs * (1.05 if home else 1.25)
 
 
 func _steps(n: NationRegistry.Nation, u: Dictionary, to: int) -> int:

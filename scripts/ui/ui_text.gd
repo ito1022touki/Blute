@@ -50,7 +50,7 @@ static func stat_line(key: String, v: float, sim: Simulation) -> String:
 	if key.begins_with("support:"):
 		var ideo := key.substr(8)
 		name = "%s 지지" % (sim.rules.ideology_name(ideo) if ideo != "ruling" else "집권 세력")
-		return "%s %s%.1f/턴" % [name, "+" if v >= 0 else "", v]
+		return "%s %s%.1f%s" % [name, "+" if v >= 0 else "", v, "" if sim.realtime else "/턴"]
 	name = STAT_NAMES.get(key, key)
 	var mark := WORSE if key in ["upkeep", "war_exhaustion"] else ""
 	if key in ["stability", "siege", "move"]:
@@ -89,7 +89,7 @@ static func effects(eff: Dictionary, sim: Simulation) -> String:
 					lines.append("%s 지지 %s" % [nm, signed(float(v[ideo]))])
 			"modifier":
 				var t := int(v.get("turns", 0))
-				lines.append("%s: %s%s" % [v.get("name", ""), stats(v.get("stats", {}), sim), "" if t == 0 else " (%d턴)" % t])
+				lines.append("%s: %s%s" % [v.get("name", ""), stats(v.get("stats", {}), sim), "" if t == 0 else " (%s)" % sim.decades_text(t)])
 			"units":
 				lines.append("부대 %d개" % int(v))
 			"divisions":
