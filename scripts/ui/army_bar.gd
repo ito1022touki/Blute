@@ -428,6 +428,7 @@ func _designer(aid: int) -> void:
 	dlg.popup_centered(Vector2i(520, 440))
 	dlg.size = Vector2i(520, 440)
 
+
 # ------------------------------------------------------------------ general's orders
 
 var _abil: HBoxContainer

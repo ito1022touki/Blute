@@ -409,11 +409,6 @@ func _research(n: NationRegistry.Nation, points: float) -> void:
 			n.research_progress = minf(n.research_progress, 400.0)
 
 
-## AI nations always choose their next research; the player only with the setting on.
-func _auto_picks(n: NationRegistry.Nation) -> bool:
-	return n.id != sim.player or sim.player_auto_pick or n.exiled
-
-
 ## The player's next research from the queue made on the research page, or "".
 func queued_tech(n: NationRegistry.Nation) -> String:
 	if n.id != sim.player:
@@ -429,6 +424,11 @@ func queued_tech(n: NationRegistry.Nation) -> String:
 			return tid
 		return ""
 	return ""
+
+
+## AI nations always choose their next research; the player only with the setting on.
+func _auto_picks(n: NationRegistry.Nation) -> bool:
+	return n.id != sim.player or sim.player_auto_pick or n.exiled
 
 
 func tech_cost(n: NationRegistry.Nation, tid: String) -> float:
