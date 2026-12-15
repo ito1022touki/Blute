@@ -60,6 +60,15 @@ func _process_body(d: float) -> void:
 	if not is_equal_approx(z, _laid_z) or (z >= SHOW_GREAT and not _laid.encloses(view)):
 		queue_redraw()
 		return
+	_army_acc += d
+	if _army_acc >= 0.3 and z >= SHOW_GREAT:
+		# names make room for the armies standing still; when one settles elsewhere, lay out again
+		_army_acc = 0.0
+		var sig := _army_sig()
+		if sig != _army_seen:
+			_army_seen = sig
+			queue_redraw()
+			return
 	var fx := DisplayPrefs.effects()
 	var rate := 15.0 if fx >= 2 else 6.0
 	if fx > 0 and _wind_acc >= 1.0 / rate and z >= SHOW_GREAT:
@@ -97,23 +106,9 @@ func _draw_body() -> void:
 			var gp: Vector2 = g[0] * z + t.origin
 			if screen_area.grow(80).has_point(gp):
 				glyphs.append([gp, float(g[1]) * z * 0.8])
-	var obst := []            ## army standards: other towns give way, a great city may overlap a little
-	# army standards (drawn by the unit layer at province centres) are obstacles too
-	if map_data != null and sim.era_rule("war_mode") == "units":
-		var us := 17.0                       ## the unit layer's standard size on screen
-		var slots := {}
-		var seen := {}
-		for u in sim.units:
-			var k := "%d:%d" % [int(u["p"]), int(u["n"])]
-			if seen.has(k):
-				continue
-			seen[k] = true
-			var pid := int(u["p"])
-			var slot := int(slots.get(pid, 0))
-			slots[pid] = slot + 1
-			var cp: Vector2 = map_data.get_province(pid)["center"] * z + t.origin
-			cp += Vector2(slot * us * 1.3, -slot * us * 0.4)
-			obst.append(Rect2(cp + Vector2(-us * 0.75, -us * 1.35), Vector2(us * 1.9, us * 2.0)))
+	var obst := _army_marks(z, t)   ## army marks on screen: other towns give way, a great city may overlap a little
+	army_rects = obst
+	name_rects.clear()
 	# great cities first, then bigger towns, so they win any overlap
 	var order: Array = sim.cities.list.filter(func(c): return view.has_point(c["pos"]))
 	order.sort_custom(func(a, b): return (1 if a["great"] else 0) * 1e9 + sim.cities.city_pop(a) > (1 if b["great"] else 0) * 1e9 + sim.cities.city_pop(b))
@@ -182,6 +177,11 @@ func _draw_body() -> void:
 		var offs := [Vector2(-w * 0.5, 5.0), Vector2(-w * 0.5, -isz * 0.62 - h - 1.0),
 				Vector2(isz * 0.45, -h * 0.5 - 4.0), Vector2(-w - isz * 0.45, -h * 0.5 - 4.0),
 				Vector2(isz * 0.45, 2.0), Vector2(-w - isz * 0.45, 2.0)]
+		# an army standing in the town: the name may also go just under or over its mark
+		for r in obst:
+			if absf(r.get_center().x - sp.x) < w * 0.5 + r.size.x * 0.5 and absf(r.get_center().y - sp.y) < isz + 30.0:
+				offs.append(Vector2(-w * 0.5, r.end.y + 2.0 - sp.y))
+				offs.append(Vector2(-w * 0.5, r.position.y - h - 2.0 - sp.y))
 		var chosen = null
 		var best := INF
 		for o in offs:
@@ -208,13 +208,14 @@ func _draw_body() -> void:
 				chosen = o
 				break
 			# a great city may sit on a name or a standard if nothing else fits; other towns give way
-			if great and cost < best:
+			if (great or capital) and cost < best:
 				best = cost
 				chosen = o
 		if chosen == null:
 			continue
 		drawn.append(icon_r)
 		drawn.append(Rect2(sp + chosen, Vector2(w, h)).grow(3.0))
+		name_rects[pid] = Rect2(sp + chosen, Vector2(w, h))
 		dots.append(sp)
 		placements.append([c, chosen, w, h, fs, f, sc, great])
 		budget -= 1
@@ -229,6 +230,67 @@ func _draw_body() -> void:
 		for pl in placements:
 			_banner(pl, z, phase)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+var _army_acc := 0.0
+var _army_seen := 0
+var name_rects := {}      ## province id -> the screen rect of its town's name, as last laid out (tests read it)
+var army_rects: Array = []   ## the army marks the names kept off, as last laid out
+
+
+## Where armies stand still, folded to one number: it changes when one arrives or leaves.
+func _army_sig() -> int:
+	if sim == null or sim.era_rule("war_mode") != "units":
+		return 0
+	var sig := 0
+	for u in sim.units:
+		if (u["path"] as Array).is_empty():
+			sig = (sig * 31 + int(u["p"]) * 7 + int(u["n"])) % 1000000007
+	return sig
+
+
+## The marks the unit layer draws for armies standing in a province, as
+## screen rects, so a town's name keeps off them. The sizes follow the unit
+## layer's drawing (chip, counter plate or figure) at this zoom; armies on
+## the march are left out (they pass by).
+func _army_marks(z: float, t: Transform2D) -> Array:
+	var obst := []
+	if map_data == null or sim.era_rule("war_mode") != "units":
+		return obst
+	var slots := {}
+	var seen := {}
+	var vs := get_viewport_rect().size
+	var area := Rect2(-vs * 0.6, vs * 2.2)       ## the laid-out area (half a screen past each edge)
+	for u in sim.units:
+		if sim.realtime and not (u["path"] as Array).is_empty():
+			continue
+		var k := "%d:%d" % [int(u["p"]), int(u["n"])]
+		if seen.has(k):
+			continue
+		seen[k] = true
+		var pid := int(u["p"])
+		var slot := int(slots.get(pid, 0))
+		slots[pid] = slot + 1
+		var cp: Vector2 = map_data.get_province(pid)["center"] * z + t.origin
+		if not area.has_point(cp):
+			continue
+		if not sim.realtime:
+			# the turn-based standard: a flag on a pole, stacks stepped to the right
+			var us := 17.0
+			cp += Vector2(slot * us * 1.3, -slot * us * 0.4)
+			obst.append(Rect2(cp + Vector2(-us * 0.75, -us * 1.35), Vector2(us * 1.9, us * 2.0)))
+			continue
+		var r: Rect2
+		if z < UnitLayer.CHIP_ZOOM:
+			r = Rect2(cp - Vector2(11, 11), Vector2(22, 22))
+		elif DisplayPrefs.counters():
+			r = Rect2(cp - Vector2(29, 14), Vector2(58, 29))
+		else:
+			var px := clampf(24.0 * z, 30.0, 60.0)
+			r = Rect2(cp + Vector2(-px * 0.55, -px), Vector2(px * 1.1, px * 1.22 + 14.0))
+		# a second realm's army in the same place is nudged aside a little
+		obst.append(r.grow(1.0) if slot == 0 else r.grow(12.0))
+	return obst
 
 
 func _is_capital(c: Dictionary) -> bool:
