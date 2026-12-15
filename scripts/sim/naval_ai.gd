@@ -118,7 +118,6 @@ static func home_port(sim, n) -> int:
 ## Every other week: the fleet goes after enemy ships near our coasts, else
 ## blockades an enemy port next to ours, else waits at home.
 static func operate(sim, n) -> void:
-	yearly(sim, n, 1)    # gold comes in all year: top the fleet up when it is there
 	var ships := []
 	var others := []
 	for u in sim.military.units_of(n.id):

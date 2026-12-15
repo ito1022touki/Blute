@@ -164,5 +164,16 @@ func _init() -> void:
 	NA.yearly(sim, me)
 	sim.realtime = false
 	ok(sim.recruit_queue.size() > q0 or NA.warships_of(sim, me.id).size() >= NA.fleet_target(sim, me), "the computer orders warships")
+	# transports: a friendly ship at the harbor is a lift across the sea
+	var NW = load("res://scripts/sim/naval_war.gd")
+	ok(NW.has_lift(sim, me.id, port), "our ship at our harbor can carry soldiers")
+	ok(not NW.has_lift(sim, foe.id, port) or sim.diplomacy.allied(foe.id, me.id), "an enemy's harbor without its ships gives it no lift")
+	if not NW.NEED_TRANSPORT:
+		var crossing := 0
+		for p in sim.sea_links:
+			if sim.nations.owner_of[int(p)] == me.id:
+				crossing = int(p)
+				break
+		ok(crossing == 0 or not me.techs.has("sailing") or (sim.sea_links[crossing][0] in sim.military.step_targets(me.id, crossing)), "with the transport rule off, armies cross the sea as before")
 	print("FAILURES: %d" % fails)
 	quit()

@@ -40,6 +40,7 @@ func operate(n: NationRegistry.Nation) -> void:
 	if not n.is_alive():
 		return
 	if sim.realtime and not sim.civ.on():
+		NavalAI.yearly(sim, n, 1)    # top the fleet up before the army spends the chest
 		sim.fronts.ai_run(n)
 		_move_fleet(n)
 		return
