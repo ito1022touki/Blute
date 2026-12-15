@@ -150,7 +150,8 @@ func hover_province(pid: int, delta: float, at_screen := Vector2(-1, -1)) -> voi
 		head.add_child(nm)
 		v.add_child(head)
 		var terrain: Dictionary = sim.map.terrain_of(pid)
-		v.add_child(UiTheme.label("%s, %s" % [owner.name if owner else "주인 없는 땅", terrain.get("name", "")], "Caption"))
+		var river_note := (", %s 유역" % Rivers.river_name(pid)) if Rivers.on_river(pid) else ""
+		v.add_child(UiTheme.label("%s, %s%s" % [owner.name if owner else "주인 없는 땅", terrain.get("name", ""), river_note], "Caption"))
 		if ctrl != null and owner != null and ctrl.id != owner.id:
 			var oc := UiTheme.label("%s 점령 중" % ctrl.name, "Caption")
 			oc.add_theme_color_override("font_color", UiTheme.BAD)
@@ -2352,7 +2353,10 @@ func _fill_province() -> void:
 	if owner != null:
 		var y := sim.economy.province_yield(pid, owner)
 		var fsur := float(y["food"]) - float(y["need"])
-		chips.add_child(_chip("food", ("+" if fsur >= 0 else "") + UiText.num(fsur / 10.0), "식량 (만 명분): 거두는 %s, 먹는 %s" % [UiText.num(float(y["food"]) / 10.0), UiText.num(float(y["need"]) / 10.0)], UiTheme.GOOD if fsur >= 0 else UiTheme.BAD))
+		var food_tip := "식량 (만 명분): 거두는 %s, 먹는 %s" % [UiText.num(float(y["food"]) / 10.0), UiText.num(float(y["need"]) / 10.0)]
+		if float(y.get("river_food", 0.0)) > 0.0:
+			food_tip += "\n%s 강가의 기름진 땅: ▲ +%s (+%d%%)" % [Rivers.river_name(pid), UiText.num(float(y["river_food"]) / 10.0), int(Rivers.FOOD_BONUS * 100.0)]
+		chips.add_child(_chip("food", ("+" if fsur >= 0 else "") + UiText.num(fsur / 10.0), food_tip, UiTheme.GOOD if fsur >= 0 else UiTheme.BAD))
 		chips.add_child(_chip("gold", _plus(float(y["tax"]), "%.1f"), _parts_tip("세금 (%s)" % sim.each_word(), [["기본", y["tax_base"]], ["농촌", y["tax_rural"]], ["도시", y["tax_town"]], ["건물, 기술 ×%.2f" % y["tax_mult"], (y["tax_base"] + y["tax_rural"] + y["tax_town"]) * (y["tax_mult"] - 1.0)]])))
 		chips.add_child(_chip("production", _plus(float(y["production"]), "%.1f"), _parts_tip("생산 (%s)" % sim.each_word(), [["기본 (지형)", y["prod_base"]], ["농촌", y["prod_rural"]], ["도시 공방", y["prod_town"]], ["건물, 기술 ×%.2f" % y["prod_mult"], (y["prod_base"] + y["prod_rural"] + y["prod_town"]) * (y["prod_mult"] - 1.0)]])))
 		chips.add_child(_chip("manpower", _plus(float(y["manpower"]), "%.2f"), "인력 (%s, 천 명)" % sim.each_word()))

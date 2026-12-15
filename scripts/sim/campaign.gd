@@ -447,6 +447,13 @@ func _fight_day(f: Dictionary) -> void:
 		if bool(a.get("landed", false)):
 			m()._mod(A, "바다에서 상륙하며 싸움", -20.0)
 			break
+	# a great river between the attackers and the place: the share of the front that wades it
+	var wet := 0
+	for a in fa:
+		if Rivers.between(int(a["p"]), pid):
+			wet += 1
+	if wet > 0:
+		m()._mod(A, Rivers.LABEL, -Rivers.ATTACK_PENALTY * 100.0 * float(wet) / float(fa.size()))
 	if m().supply_level(dn.id, pid) == 0:
 		m()._mod(D, "포위되어 보급이 끊김", -15.0)
 	if sim.officers.has_trait(ag, "horse"):

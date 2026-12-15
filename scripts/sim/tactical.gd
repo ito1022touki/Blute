@@ -133,6 +133,9 @@ func _make_field() -> void:
 		field = ["", "", ""]
 		field[rs] = "river"
 		field[1] = "river"
+	# a great river on the map between the two lands runs across the whole field
+	if Rivers.between(from_pid, pid):
+		field = ["river", "river", "river"]
 	# a walled or large town stands behind the defender's centre
 	if sim.has_building(pid, "walls") or sim.pop[pid] > 300.0:
 		field[1] = "town"

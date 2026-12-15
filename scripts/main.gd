@@ -111,6 +111,11 @@ func _ready() -> void:
 	add_child(drag_layer)
 	labels.setup(sim, map_data)
 	city_layer.setup(sim, labels, map_data)
+	var river_layer := RiverLayer.new()     # great rivers: over the ground, under towns and armies
+	river_layer.name = "RiverLayer"
+	add_child(river_layer)
+	move_child(river_layer, map_view.get_index() + 1)
+	river_layer.setup(map_data)
 	camera.setup(Vector2(map_data.width, map_data.height))
 	ui.bind(sim)
 	ui.attach_map(map_data, camera)

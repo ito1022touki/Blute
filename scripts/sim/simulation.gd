@@ -617,6 +617,11 @@ func neighbors_of(pid: int) -> Array:
 	return map.get_province(pid).get("neighbors", [])
 
 
+## Does a great river run between these neighbouring provinces? (see Rivers)
+func river_between(a: int, b: int) -> bool:
+	return Rivers.between(a, b)
+
+
 ## Nations that share a land border (or a sea link) with this one.
 func neighbor_nations(nid: int, include_sea := true) -> Dictionary:
 	var out := {}

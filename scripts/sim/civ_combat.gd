@@ -794,6 +794,9 @@ func preview(u: Dictionary, pid: int) -> Dictionary:
 				if not (pid in sim.neighbors_of(int(u["p"]))):
 					a_mods.append(["바다를 건너 공격", -10])
 					a_str -= 10
+				elif Rivers.between(int(u["p"]), pid):
+					a_mods.append([Rivers.LABEL, -Rivers.CIV_PENALTY])
+					a_str -= Rivers.CIV_PENALTY
 	var to_def := _dmg(a_str - d_str)
 	var to_att := 0.0 if ranged else _dmg(d_str - a_str)
 	var att_hp := float(u["hp"])

@@ -182,7 +182,7 @@ func province_yield(pid: int, n: NationRegistry.Nation, ti := -1.0) -> Dictionar
 func income(n: NationRegistry.Nation, detail := false) -> Dictionary:
 	var acc := {}
 	for k in ["tax", "production", "manpower", "food", "need", "urban", "tax_base", "tax_rural", "tax_town",
-			"prod_base", "prod_rural", "prod_town", "mp_rural", "mp_town"]:
+			"prod_base", "prod_rural", "prod_town", "mp_rural", "mp_town", "river_food"]:
 		acc[k] = 0.0
 	var tax_bonus := 0.0
 	var prod_bonus := 0.0
@@ -243,7 +243,9 @@ func income(n: NationRegistry.Nation, detail := false) -> Dictionary:
 		parts["manpower"] = [["농촌 장정", acc["mp_rural"]], ["도시 장정", acc["mp_town"]], ["건물, 기술, 이념", mp_bonus]]
 		parts["research"] = [["기본", r_base * k_res], ["도시 인구", r_town * k_res], ["전체 인구", r_pop * k_res],
 			["도서관, 기술", (r_base + r_town + r_pop) * (r_mult - 1.0) * k_res]]
-		parts["food"] = [["생산", acc["food"]], ["백성이 먹는 양", -(acc["need"] - army_food)], ["군량 (병사와 말)", -army_food]]
+		parts["food"] = [["생산", acc["food"] - acc["river_food"]], ["백성이 먹는 양", -(acc["need"] - army_food)], ["군량 (병사와 말)", -army_food]]
+		if acc["river_food"] > 0.0:
+			parts["food"].insert(1, ["강가의 기름진 땅 (+%d%%)" % int(Rivers.FOOD_BONUS * 100.0), acc["river_food"]])
 		parts["trade"] = [["기본", 1.0]] + tb[1]
 		if occ > 0:
 			parts["tax"].append(["점령당한 땅 %d곳 (거두지 못함)" % occ, 0.0])

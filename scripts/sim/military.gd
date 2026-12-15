@@ -896,6 +896,8 @@ func battle(attackers: Array, pid: int, defenders: Array) -> bool:
 			landed = true
 	if landed:
 		_mod(A, "바다에서 상륙하며 싸움", -20.0)
+	elif Rivers.between(from, pid):
+		_mod(A, Rivers.LABEL, -Rivers.ATTACK_PENALTY * 100.0)
 	if sim.officers.has_trait(ag, "horse"):
 		A["flank"] = float(A["flank"]) * 1.3
 	if sim.officers.has_trait(dg, "horse"):
