@@ -1450,6 +1450,13 @@ func _save_screenshot(path: String) -> void:
 				ui.rt_speed = int(opts.get("speed", "3"))
 				ui._sync_speed()
 				ui.refresh_clock()
+			if opts.has("fleetdemo") and sim.player_nation() != null:      # screenshot only: a fleet picked, its card shown
+				var fdf := int(preload("res://scripts/sim/fleets.gd").demo(sim, sim.player_nation()))
+				if fdf > 0 and ui.fleet_bar != null:
+					ui.fleet_bar._pick_fleet(fdf)
+					var fds: Array = preload("res://scripts/sim/fleets.gd").ships_of(sim, sim.player, fdf)
+					if not fds.is_empty():
+						_center_on.call_deferred(int(fds[0]["p"]), true)
 			if opts.has("busy") and sim.player_nation() != null:
 				_shot_busy()      # screenshot only: work under way in our towns (progress chips, cranes)
 			if opts.has("eventscene") and event_cam != null:
