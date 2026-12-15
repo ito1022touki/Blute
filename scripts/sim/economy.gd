@@ -372,7 +372,8 @@ func _research(n: NationRegistry.Nation, points: float) -> void:
 	if n.research_tech == "" or n.techs.has(n.research_tech) or not can_research(n, n.research_tech):
 		n.research_tech = ""
 		var opts := available_techs(n)
-		if opts.is_empty():
+		# The player picks by hand (setting "연구·노선 자동 선택" off): points wait in the bank.
+		if opts.is_empty() or not _auto_picks(n):
 			n.research_progress = minf(n.research_progress + points, 400.0)
 			return
 		n.research_tech = sim.ai.pick_tech(n, opts)
@@ -385,7 +386,14 @@ func _research(n: NationRegistry.Nation, points: float) -> void:
 		sim.notify("%s: %s 연구를 마쳤습니다." % [n.name, sim.rules.tech(n.research_tech)["name"]], "tech", [n.id])
 		# Start the next one straight away so research never sits idle; the player can change it.
 		var next := available_techs(n)
-		n.research_tech = sim.ai.pick_tech(n, next) if not next.is_empty() else ""
+		n.research_tech = sim.ai.pick_tech(n, next) if not next.is_empty() and _auto_picks(n) else ""
+		if n.research_tech == "":
+			n.research_progress = minf(n.research_progress, 400.0)
+
+
+## AI nations always choose their next research; the player only with the setting on.
+func _auto_picks(n: NationRegistry.Nation) -> bool:
+	return n.id != sim.player or sim.player_auto_pick or n.exiled
 
 
 func tech_cost(n: NationRegistry.Nation, tid: String) -> float:

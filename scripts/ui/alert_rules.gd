@@ -187,8 +187,10 @@ static func collect(sim: Simulation) -> Array:
 	if not building and not provs.is_empty():
 		out.append(_a("build", "settle", WARN, "아무것도 짓고 있지 않습니다",
 			"짓는 건물이 없습니다.\n수도를 눌러 건물을 고르세요.", "", me.capital))
-	if me.research_tech == "":
-		out.append(_a("research", "research", WARN, "연구할 기술을 고르세요", "연구가 멈췄습니다.\n기술을 하나 고르세요.", "기술"))
+	if me.research_tech == "" and not sim.economy.available_techs(me).is_empty():
+		out.append(_a("research", "research", WARN, "빈 연구 슬롯", "하던 연구가 끝났습니다.\n눌러서 연구 나무를 열고 다음 기술을 고르세요.\n고를 때까지 연구 점수는 모아 둡니다.", "기술"))
+	if me.route_node == "" and not sim.politics.available_nodes(me).is_empty():
+		out.append(_a("route", "route", WARN, "빈 노선 슬롯", "하던 노선이 끝났습니다.\n눌러서 노선 나무를 열고 다음 칸을 고르세요.", "노선"))
 	# the worst first
 	out.sort_custom(func(a, b): return int(a["sev"]) > int(b["sev"]))
 	return out

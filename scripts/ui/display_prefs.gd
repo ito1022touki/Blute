@@ -233,3 +233,8 @@ static func show_fps() -> bool:
 
 static func label_density() -> int:
 	return get_int("labels", 1, 0, 2)
+
+
+## "연구·노선 자동 선택": off by default, so a finished research or 노선 leaves an empty slot.
+static func auto_pick() -> bool:
+	return get_int("auto_pick", 0, 0, 1) == 1

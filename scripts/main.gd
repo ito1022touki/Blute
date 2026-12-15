@@ -196,6 +196,7 @@ func _on_nation_chosen(nid: int) -> void:
 		sim.apply_difficulty(nid, ui.difficulty_level())
 		sim.player_auto_build = DisplayPrefs.auto_build()
 		sim.player_auto_army = DisplayPrefs.simple()
+		sim.player_auto_pick = DisplayPrefs.auto_pick()
 		if n.research_tech == "":
 			var opts := sim.economy.available_techs(n)
 			if not opts.is_empty():
@@ -511,6 +512,7 @@ func _quick_load(prefer_quick := false) -> void:
 	_rt_reset()
 	sim.player_auto_build = DisplayPrefs.auto_build()
 	sim.player_auto_army = DisplayPrefs.simple()
+	sim.player_auto_pick = DisplayPrefs.auto_pick()
 	picking = false
 	in_game = true
 	ui.autoplay = false

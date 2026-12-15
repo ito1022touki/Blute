@@ -622,7 +622,7 @@ func _routes(n: NationRegistry.Nation) -> void:
 	if n.route_node == "":
 		if available_nodes(n).is_empty():
 			_next_set(n)
-		if n.id != sim.player or n.exiled:
+		if n.id != sim.player or n.exiled or sim.player_auto_pick:
 			sim.ai.pick_route_node(n)
 		return
 	var node: Dictionary = sim.rules.route_node(n.route_set, n.route_node)
