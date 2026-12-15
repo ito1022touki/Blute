@@ -15,6 +15,7 @@ var sim = null
 var map_view = null
 var map_width := 8192.0
 var pin_tip := Vector2(-1, -1)   ## screenshots: show the card at this map point
+var no_mouse := false            ## screenshots: the parked cursor shows no card
 var _z := -1.0
 var _font: FontVariation
 var _font_wide: FontVariation
@@ -55,7 +56,7 @@ func _watch_hover() -> void:
 	if pin_tip.x >= 0.0:
 		at = pin_tip
 		zone = sim.sea_zones.zone_at(at)
-	elif visible and map_view != null and int(map_view.hovered_id) == 0 \
+	elif visible and not no_mouse and map_view != null and int(map_view.hovered_id) == 0 \
 			and get_viewport().gui_get_hovered_control() == null:
 		at = get_global_mouse_position()
 		zone = sim.sea_zones.zone_at(at)
