@@ -1889,6 +1889,9 @@ func refresh_part(part: String) -> void:
 					_held_parts["wars"] = true
 				else:
 					army_bar.refresh()
+					# the fleet cards follow time too (they were only rebuilt on a click)
+					if fleet_bar != null and is_instance_valid(fleet_bar):
+						fleet_bar.refresh()
 		"tips":
 			RichTip.apply_tree(_hud)
 			_show_big_next()
