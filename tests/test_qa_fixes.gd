@@ -96,5 +96,18 @@ func _initialize() -> void:
 	await process_frame
 	check(not main.ui._nation_panel.visible and not main.ui.has_dialog(), "Esc closes the ledger, no menu")
 
+	# hovering a unit mark lights it; off the mark it goes dark again
+	main.unit_layer.queue_redraw()
+	await process_frame
+	await process_frame
+	var hs: Array = main.unit_layer.hits
+	check(not hs.is_empty(), "unit marks recorded (%d)" % hs.size())
+	if not hs.is_empty():
+		var h: Array = hs[0]
+		main.unit_layer.hover_at((h[0] as Rect2).get_center(), false)
+		check(main.unit_layer._hover_key == int((main.unit_layer.hit_ids((h[0] as Rect2).get_center()) as Array)[0]), "hovered mark lit")
+		main.unit_layer.hover_at((h[0] as Rect2).get_center(), true)
+		check(main.unit_layer._hover_key == -1, "over a panel nothing is lit")
+
 	print("FAILURES ", fails)
 	quit(1 if fails > 0 else 0)

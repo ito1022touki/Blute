@@ -112,6 +112,7 @@ func _draw() -> void:
 	hits.clear()
 	var _pt := Prof.t()
 	_draw_body()
+	_draw_hover_mark()
 	Prof.add("unit draw", _pt)
 
 
@@ -1964,3 +1965,39 @@ func _draw_arrow(a: Dictionary, tgt: int, zoom: float, view: Rect2, shifts: Arra
 			draw_rect(Rect2(Vector2(-tw * 0.5 - 6, 4), Vector2((tw + 12) * clampf(float(a["plan"]) / Fronts.PLAN_MAX, 0.0, 1.0), 2)), UiTheme.GILT)
 		draw_string(font, Vector2(-tw * 0.5, -1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiTheme.IVORY)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+# ================================================================== hovered mark
+
+## The mark under the cursor is lit and outlined, so the player sees what a
+## click would pick. The layer redraws only when the mark under it changes.
+var _hover_key := -1          ## first unit id of the hovered mark, -1 for none
+var _hover_at := Vector2.ZERO
+
+
+func hover_at(local: Vector2, off: bool) -> void:
+	var key := -1
+	if not off:
+		var ids := hit_ids(local)
+		if not ids.is_empty():
+			key = int(ids[0])
+	_hover_at = local
+	if key != _hover_key:
+		_hover_key = key
+		queue_redraw()
+
+
+func _draw_hover_mark() -> void:
+	if _hover_key < 0:
+		return
+	for i in range(hits.size() - 1, -1, -1):
+		var h: Array = hits[i]
+		var ids: Array = h[1]
+		if not ids.is_empty() and int(ids[0]) == _hover_key:
+			var r: Rect2 = h[0]
+			var z := maxf(get_global_transform_with_canvas().get_scale().x, 0.01)
+			var g := r.grow(2.0 / z)
+			draw_rect(g, Color(1.0, 0.96, 0.75, 0.16), true)
+			draw_rect(g, Color(1.0, 0.9, 0.55, 0.95), false, 2.0 / z)
+			return
+	_hover_key = -1     # the mark is gone (moved off screen, died)

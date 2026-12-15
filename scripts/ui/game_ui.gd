@@ -1958,6 +1958,9 @@ func _refresh_top() -> void:
 	_pt = Prof.t()
 	_refresh_ruler(me)
 	Prof.add("    top: ruler card", _pt)
+	# the figures were just rebuilt at full width: fold them again so a big
+	# realm's bar never runs under the round buttons (changes go to the tooltip)
+	_fit_top(get_viewport().get_visible_rect().size.x)
 
 
 ## One account in the top bar: icon, the figure, and the change under it in brackets.

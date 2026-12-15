@@ -854,6 +854,8 @@ func _process_body(delta: float) -> void:
 			_rt_preview(_shot_hover)
 		else:
 			var over_ui := get_viewport().gui_get_hovered_control() != null
+			if in_game and unit_layer.visible:
+				unit_layer.hover_at(get_global_mouse_position(), over_ui)
 			var hp_id: int = 0 if over_ui else map_view.hovered_id
 			if _civ_hover(hp_id):
 				ui.hover_province(0, delta)
