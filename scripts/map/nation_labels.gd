@@ -617,7 +617,8 @@ static var _shot := -1
 ## Screenshots are taken a few frames after a turn: there names are placed at once.
 static func _budget() -> float:
 	if _shot < 0:
-		_shot = 1 if Array(OS.get_cmdline_user_args()).any(func(a): return String(a).begins_with("--screenshot")) else 0
+		var args := Array(OS.get_cmdline_user_args())
+		_shot = 1 if args.any(func(a): return String(a).begins_with("--screenshot")) and not args.any(func(a): return String(a).begins_with("--bench")) else 0
 	return -1.0 if _shot == 1 else FRAME_BUDGET_MS
 var _drain_frames := 0
 var _queue: Array = []
