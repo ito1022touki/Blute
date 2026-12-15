@@ -1447,6 +1447,10 @@ func _save_screenshot(path: String) -> void:
 		await get_tree().process_frame
 	if opts.has("guide_units"):
 		ui.show_unit_guide()
+	if opts.get("menu", "") == "1":
+		ui._show_game_menu()
+		for i in 4:
+			await get_tree().process_frame
 	if opts.has("thinking"):
 		ui.thinking(true)
 	if opts.has("triumph"):

@@ -1298,7 +1298,7 @@ func show_hud() -> void:
 	# --- the ledger, opened by the menu
 	_nation_panel = PanelContainer.new()
 	_nation_panel.add_theme_stylebox_override("panel", UiFrames.panel(false, true, 0.97))
-	_place(_nation_panel, Control.PRESET_TOP_LEFT, MENU_W + 6, TOP_H + 8, MENU_W + 6 + LEDGER_W, 600)
+	_place(_nation_panel, Control.PRESET_TOP_LEFT, MENU_W + 6, TOP_H + 16, MENU_W + 6 + LEDGER_W, 600)
 	_nation_panel.set_meta("ui_name", "나라 창")
 	_hud.add_child(_nation_panel)
 	var ledger := _vbox(4)
@@ -1953,7 +1953,9 @@ func _stat(icon: String, big: String, small: Array, tip: String, col := UiTheme.
 		if UiTheme.bold != null and (small[1] == UiTheme.GOOD or small[1] == UiTheme.BAD):
 			b.add_theme_font_override("font", UiTheme.bold)
 		v.add_child(b)
+		wrap.set_meta("small", b)
 	h.add_child(v)
+	wrap.set_meta("stat", icon)
 	_top_stats.add_child(wrap)
 
 
@@ -2158,8 +2160,10 @@ func refresh_province() -> void:
 func _fit_province() -> void:
 	if _prov_scroll == null or not is_instance_valid(_prov_scroll):
 		return
-	var limit := root.size.y - (TOP_H + 40.0) - BOTTOM_H - 12.0
-	_prov_scroll.custom_minimum_size = Vector2(PROV_W - 40.0, minf(_prov_box.get_combined_minimum_size().y, limit))
+	_prov_scroll.custom_minimum_size = Vector2(PROV_W - 40.0, 0.0)
+	var chrome := _prov_panel.get_combined_minimum_size().y
+	var limit := root.size.y - _prov_panel.offset_top - BOTTOM_H - 12.0 - chrome
+	_prov_scroll.custom_minimum_size = Vector2(PROV_W - 40.0, clampf(_prov_box.get_combined_minimum_size().y, 60.0, maxf(limit, 60.0)))
 	_prov_panel.reset_size()
 	_prov_panel.offset_bottom = _prov_panel.offset_top + _prov_panel.get_combined_minimum_size().y
 
@@ -3415,6 +3419,8 @@ func _fit_ledger() -> void:
 	if page is ScrollContainer and page.get_child_count() > 0:
 		content = (page.get_child(0) as Control).get_combined_minimum_size().y
 	var limit := root.size.y - _nation_panel.offset_top - BOTTOM_H - 8.0
+	if army_bar != null and is_instance_valid(army_bar) and army_bar.visible:
+		limit -= army_bar.get_combined_minimum_size().y + 6.0    # keep clear of the army cards
 	var chrome := 32.0 + 34.0 + 2.0 + 8.0 + 12.0 + 8.0
 	_nation_panel.offset_bottom = _nation_panel.offset_top + minf(content + chrome, limit)
 
@@ -4461,6 +4467,19 @@ func _fit_top(w: float) -> void:
 				c.add_theme_constant_override("margin_left", 2)
 				c.add_theme_constant_override("margin_right", 2)
 		tw = _b_tc.get_combined_minimum_size().x
+	if tw > gr - gl:
+		# the changes in brackets go first (their tooltips keep them)
+		for c in _top_stats.get_children():
+			if c.has_meta("small") and is_instance_valid(c.get_meta("small")):
+				(c.get_meta("small") as Control).visible = false
+		tw = _b_tc.get_combined_minimum_size().x
+	for drop in ["laurel", "production", "research", "manpower", "food"]:
+		if tw <= gr - gl:
+			break
+		for c in _top_stats.get_children():
+			if String(c.get_meta("stat", "")) == drop:
+				(c as Control).visible = false
+		tw = _b_tc.get_combined_minimum_size().x
 	tw = maxf(tw, minf(580.0, gr - gl))
 	var left := w * 0.5 - tw * 0.5
 	left = clampf(left, gl, maxf(gl, gr - tw))
@@ -4993,6 +5012,14 @@ func dialog(title: String, body: String, options: Array, seed := -1.0, tint := U
 	bm.custom_minimum_size = Vector2(28, 40)
 	bm.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	hr.add_child(bm)
+	# the middle (art, body, extra) scrolls when the scroll is taller than the window
+	var scr := ScrollContainer.new()
+	scr.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scr.follow_focus = false
+	var mid := _vbox(10)
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scr.add_child(mid)
+	v.add_child(scr)
 	if seed >= 0.0:
 		# the illustration in a dark wooden mount
 		var mount := PanelContainer.new()
@@ -5033,15 +5060,19 @@ func dialog(title: String, body: String, options: Array, seed := -1.0, tint := U
 			art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			pic.add_child(art)
 			mat.set_shader_parameter("ink_mode", true)
-		v.add_child(mount)
+		mid.add_child(mount)
 	if body != "":
 		var b := UiTheme.label(body, "", true)
 		b.custom_minimum_size = Vector2(528, 0)
 		b.add_theme_color_override("font_color", ink)
 		b.add_theme_font_size_override("font_size", 16)
-		v.add_child(b)
+		mid.add_child(b)
 	if extra != null:
-		v.add_child(extra)
+		mid.add_child(extra)
+	var fit := func(): _fit_dialog(card, scr, mid)
+	mid.minimum_size_changed.connect(fit)
+	shade.resized.connect(fit)
+	fit.call_deferred()
 	var keys := ["1", "2", "3", "4", "5", "6"]
 	var choices: Array = []
 	shade.set_meta("choices", choices)
@@ -5090,6 +5121,22 @@ func dialog(title: String, body: String, options: Array, seed := -1.0, tint := U
 		var grow := func(): btn.custom_minimum_size.y = maxf(38.0, rt.get_content_height() + 16.0)
 		rt.resized.connect(grow)
 		rt.finished.connect(grow)
+
+
+## Caps the scrolling middle so title and choices always stay on screen.
+func _fit_dialog(card: Control, scr: ScrollContainer, mid: Control) -> void:
+	if not is_instance_valid(card) or not is_instance_valid(scr) or not is_instance_valid(mid):
+		return
+	var want := mid.get_combined_minimum_size().y
+	var vh := get_viewport().get_visible_rect().size.y
+	scr.custom_minimum_size.y = 0
+	scr.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	var chrome := card.get_combined_minimum_size().y
+	var room := vh - 24.0 - chrome
+	scr.custom_minimum_size.y = clampf(want, minf(want, 80.0), maxf(room, 80.0))
+	scr.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if want > room else ScrollContainer.SCROLL_MODE_DISABLED
+	card.offset_top = 0
+	card.offset_bottom = 0
 
 
 ## Number keys pick a choice on the topmost scroll; Enter takes a lone choice.
@@ -5337,20 +5384,23 @@ func _sound_panel() -> Control:
 	sl2.custom_minimum_size.x = 70
 	sh.add_child(sl2)
 	var now := DisplayPrefs.ui_scale()
-	var group := ButtonGroup.new()
-	for opt in DisplayPrefs.SCALES:
-		var b := Button.new()
-		b.text = opt[1]
-		b.toggle_mode = true
-		b.button_group = group
-		b.button_pressed = absf(float(opt[0]) - now) < 0.01
-		b.focus_mode = Control.FOCUS_NONE
-		b.tooltip_text = "글자와 화면을 %d%% 크기로 그립니다" % int(round(float(opt[0]) * 100))
-		var f: float = opt[0]
-		b.pressed.connect(func():
-			Sfx.play("click")
-			DisplayPrefs.set_ui_scale(f, get_tree()))
-		sh.add_child(b)
+	var ob := OptionButton.new()
+	ob.focus_mode = Control.FOCUS_NONE
+	ob.tooltip_text = "글자와 화면을 그리는 크기. '자동'은 윈도우의 디스플레이 배율과 창 크기에 맞춥니다 (지금 %d%%)." % int(round(DisplayPrefs.auto_scale(get_tree()) * 100.0))
+	var pick := 0
+	for k in DisplayPrefs.SCALES.size():
+		var opt: Array = DisplayPrefs.SCALES[k]
+		var lbl: String = opt[1]
+		if float(opt[0]) <= 0.0:
+			lbl = "자동 (%d%%)" % int(round(DisplayPrefs.auto_scale(get_tree()) * 100.0))
+		ob.add_item(lbl, k)
+		if absf(float(opt[0]) - now) < 0.01:
+			pick = k
+	ob.select(pick)
+	ob.item_selected.connect(func(idx: int):
+		Sfx.play("click")
+		DisplayPrefs.set_ui_scale(float(DisplayPrefs.SCALES[idx][0]), get_tree()))
+	sh.add_child(ob)
 	box.add_child(sh)
 	var bh := _hbox(6)
 	var bl := UiTheme.label("전투 연출", "Small")

@@ -12,7 +12,12 @@ func _initialize() -> void:
 	check(absf(DisplayPrefs.ui_scale() - 1.1) < 0.001, "1.1 is remembered")
 	check(absf(root.content_scale_factor - 1.1) < 0.001, "1.1 is applied")
 	DisplayPrefs.set_ui_scale(3.0, self)
-	check(DisplayPrefs.ui_scale() <= 1.1001, "too large is held at 1.1")
+	check(DisplayPrefs.ui_scale() <= 1.5001, "too large is held at 1.5")
+	DisplayPrefs.set_ui_scale(0.3, self)
+	check(DisplayPrefs.ui_scale() >= 0.7999, "too small is held at 0.8")
+	DisplayPrefs.set_ui_scale(0.0, self)
+	check(DisplayPrefs.ui_scale() == 0.0, "0 means automatic")
+	check(DisplayPrefs.effective_scale() >= 0.8 and DisplayPrefs.effective_scale() <= 1.5, "automatic lands in 80-150%")
 	DisplayPrefs.set_ui_scale(before, self)
 	root.content_scale_factor = 1.0
 	var main: Node = load("res://scenes/main.tscn").instantiate()

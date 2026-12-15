@@ -20,42 +20,87 @@ static func set_fullscreen(on: bool) -> void:
 	c.save(SETTINGS)
 
 
-const SCALES := [[0.9, "작게"], [1.0, "보통"], [1.1, "크게"]]
+## 0 means "자동": worked out from the screen, see auto_scale().
+const SCALES := [[0.0, "자동"], [0.8, "80%"], [0.9, "90%"], [1.0, "100%"], [1.1, "110%"], [1.25, "125%"], [1.5, "150%"]]
+const SCALE_MIN := 0.8
+const SCALE_MAX := 1.5
 
 
+## The saved choice: 0 for automatic, else the scale itself.
 static func ui_scale() -> float:
 	var c := ConfigFile.new()
 	if c.load(SETTINGS) != OK:
+		return 0.0
+	return float(c.get_value("display", "ui_scale", 0.0))
+
+
+## The window already scales the interface with its height (the layout is
+## drawn for 900 lines). Windows' own display scaling (125%, 150% on a laptop)
+## says how large the player wants things on that screen, so the automatic
+## choice is that scaling divided by what the height already gives, kept
+## between 90% (smaller gets hard to read) and 150%.
+static func auto_scale(tree: SceneTree = null) -> float:
+	if tree == null:
+		tree = Engine.get_main_loop() as SceneTree
+	if DisplayServer.get_name() == "headless" or tree == null or tree.root == null:
 		return 1.0
-	return float(c.get_value("display", "ui_scale", 1.0))
+	var dpi := float(DisplayServer.screen_get_dpi(DisplayServer.window_get_current_screen()))
+	var os_scale := clampf(dpi / 96.0, 1.0, 3.0) if dpi > 0.0 else 1.0
+	var h := float(tree.root.size.y)
+	if h < 100.0:
+		return 1.0
+	return clampf(snappedf(os_scale * 900.0 / h, 0.05), 0.9, SCALE_MAX)
+
+
+static func effective_scale(tree: SceneTree = null) -> float:
+	var s := ui_scale()
+	return auto_scale(tree) if s <= 0.0 else clampf(s, SCALE_MIN, SCALE_MAX)
 
 
 ## Draws everything larger or smaller: on a small laptop screen the captions
 ## get hard to read at the default size, on a big one there is room to spare.
+## 0 chooses the automatic size.
 static func set_ui_scale(s: float, tree: SceneTree = null) -> void:
-	s = clampf(s, 0.85, 1.1)
+	if s > 0.0:
+		s = clampf(s, SCALE_MIN, SCALE_MAX)
 	if tree == null:
 		tree = Engine.get_main_loop() as SceneTree
-	if tree != null and tree.root != null:
-		tree.root.content_scale_factor = s
 	var c := ConfigFile.new()
 	c.load(SETTINGS)
 	c.set_value("display", "ui_scale", s)
 	c.save(SETTINGS)
+	reapply(tree)
+
+
+## Puts the chosen (or automatic) size on the window; called at start and
+## whenever the window changes size, since the automatic size follows it.
+static func reapply(tree: SceneTree = null) -> void:
+	if tree == null:
+		tree = Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return
+	var f := effective_scale(tree)
+	if absf(tree.root.content_scale_factor - f) > 0.001:
+		tree.root.content_scale_factor = f
 
 
 ## At start: put the window back the way the player left it.
 static func apply_saved() -> void:
 	apply_fps_cap()
+	var tree := Engine.get_main_loop() as SceneTree
+	reapply(tree)
+	if tree != null and tree.root != null and not tree.root.size_changed.is_connected(_on_resize):
+		tree.root.size_changed.connect(_on_resize)
 	var c := ConfigFile.new()
 	if c.load(SETTINGS) != OK:
 		return
-	var s := float(c.get_value("display", "ui_scale", 1.0))
-	var tree := Engine.get_main_loop() as SceneTree
-	if tree != null and tree.root != null and absf(s - 1.0) > 0.01:
-		tree.root.content_scale_factor = clampf(s, 0.85, 1.1)
 	if bool(c.get_value("display", "fullscreen", false)) and DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+
+static func _on_resize() -> void:
+	if ui_scale() <= 0.0:
+		reapply()
 
 
 ## How the computer's blows and marches play on the map: 0 in full, 1 quicker
