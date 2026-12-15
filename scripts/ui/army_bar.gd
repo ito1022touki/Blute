@@ -106,6 +106,7 @@ func refresh() -> void:
 		_cards.add_child(hint)
 	if sel > 0:
 		_build_orders(sim.fronts.army(sel))
+	_build_abilities(sim.fronts.army(sel) if sel > 0 else {})
 	_build_roster(picked)
 
 
@@ -420,3 +421,81 @@ func _designer(aid: int) -> void:
 	add_child(dlg)
 	dlg.popup_centered(Vector2i(520, 440))
 	dlg.size = Vector2i(520, 440)
+
+# ------------------------------------------------------------------ general's orders
+
+var _abil: HBoxContainer
+
+## The picked army's general's orders (with a cooldown ring), and for a few
+## days after a win: chase the beaten enemy or rest. See BattleTactics.
+func _build_abilities(a: Dictionary) -> void:
+	if _abil == null:
+		_abil = HBoxContainer.new()
+		_abil.alignment = BoxContainer.ALIGNMENT_CENTER
+		_abil.add_theme_constant_override("separation", 4)
+		_abil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_abil)
+		move_child(_abil, _orders.get_index())
+	for c in _abil.get_children():
+		_abil.remove_child(c)
+		c.queue_free()
+	_abil.visible = false
+	if a.is_empty() or not BattleTactics.ENABLED:
+		return
+	var aid := int(a["id"])
+	for id in BattleTactics.abilities_of(sim, a):
+		var d: Dictionary = BattleTactics.ABILITIES[id]
+		var cd := BattleTactics.cooldown_left(sim, a, id)
+		var on := BattleTactics.active(sim, a, id)
+		var txt := String(d["name"])
+		if on:
+			txt += " (진행 중)"
+		elif cd > 0:
+			txt += " %d일" % cd
+		var b := _small("★ " + txt, "장군의 명령: %s\n%s\n한 번 쓰면 %d일 뒤에 다시 쓸 수 있습니다" % [d["name"], d["desc"], int(d["cd"])])
+		b.disabled = cd > 0
+		b.add_theme_color_override("font_color", UiTheme.GOOD if cd == 0 else UiTheme.IVORY_DIM)
+		var frac := float(cd) / maxf(float(d["cd"]), 1.0)
+		if frac > 0.0:
+			b.draw.connect(func():
+				var c := Vector2(b.size.x - 12.0, b.size.y * 0.5)
+				b.draw_arc(c, 8.0, 0.0, TAU, 24, Color(0, 0, 0, 0.5), 3.0)
+				b.draw_arc(c, 8.0, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - frac), 24, UiTheme.GILT, 3.0))
+			b.text += "     "
+		b.pressed.connect(func():
+			var ar := sim.fronts.army(aid)
+			if not ar.is_empty() and BattleTactics.use(sim, ar, id):
+				ui.toast("%s: %s" % [d["name"], d["desc"]])
+				Sfx.play("war")
+			_sig = ""
+			refresh())
+		_abil.add_child(b)
+	if BattleTactics.can_after_win(sim, a):
+		for k in [["chase", "추격", "달아나는 적을 쫓아 더 큰 피해를 줍니다 (적 피해 ▲, 우리 질서 ▼%d%%)" % int(BattleTactics.CHASE_ORG * 100)],
+				["rest", "정비", "이긴 뒤 숨을 고릅니다 (우리 질서 ▲%d%%)" % int(BattleTactics.REST_ORG * 100)]]:
+			var kind: String = k[0]
+			var b2 := _small("⚑ 승리 후 " + String(k[1]), String(k[2]) + "\n이긴 뒤 %d일 동안만 고를 수 있습니다" % BattleTactics.WON_DAYS)
+			b2.add_theme_color_override("font_color", Color("ffe08a"))
+			b2.pressed.connect(func():
+				var ar := sim.fronts.army(aid)
+				if not ar.is_empty():
+					var msg := BattleTactics.after_win(sim, ar, kind)
+					if msg != "":
+						ui.toast(msg)
+				_sig = ""
+				refresh())
+			_abil.add_child(b2)
+	_abil.visible = _abil.get_child_count() > 0
+
+
+## "개량": re-arm this army's old units as the better kinds now open.
+func _upgrade_army(aid: int) -> void:
+	var a := sim.fronts.army(aid)
+	if a.is_empty():
+		return
+	var r := UnitLines.upgrade_units(sim, sim.nation(int(a["n"])), sim.fronts.units_in(a))
+	if int(r["count"]) > 0:
+		ui.toast("부대 %d개를 개량했습니다 (금 %d)" % [int(r["count"]), int(r["gold"])] + ("" if int(r["left"]) == 0 else ", 금이 모자라 %d개는 남았습니다" % int(r["left"])))
+	else:
+		ui.toast("금이 모자랍니다")
+	refresh()

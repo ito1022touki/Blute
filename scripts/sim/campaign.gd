@@ -97,6 +97,7 @@ func leg_days(u: Dictionary, from: int, to: int) -> float:
 	var n := sim.nation(nid)
 	if n != null and n.techs.has("logistics"):
 		days *= 0.9
+	days *= BattleTactics.march_mult(sim, u)
 	return clampf(days, MIN_LEG, MAX_LEG)
 
 
@@ -340,6 +341,7 @@ func _attack(u: Dictionary, pid: int) -> void:
 	_next_fight += 1
 	fights.append(f)
 	u["bt"] = int(f["id"])
+	BattleTactics.ai_pick(sim, f)
 	var an_n := sim.nation(nid)
 	var dn_n := sim.nation(dn)
 	f["an_name"] = an_n.name if an_n else ""
@@ -451,6 +453,8 @@ func _fight_day(f: Dictionary) -> void:
 		A["flank"] = float(A["flank"]) * 1.3
 	if sim.officers.has_trait(dg, "horse"):
 		D["flank"] = float(D["flank"]) * 1.3
+	var a_lm := BattleTactics.side_mods(sim, f, true, A, fa)
+	var d_lm := BattleTactics.side_mods(sim, f, false, D, fd)
 	# flanks: horse against spears
 	var af := float(A["flank"]) - float(D["spear"]) * 1.6
 	var df := float(D["flank"]) - float(A["spear"]) * 1.6
@@ -494,6 +498,10 @@ func _fight_day(f: Dictionary) -> void:
 	var hp_a := clampf(2.4 / pow(r, 0.8), 0.6, 8.0)
 	var org_d := clampf(6.0 * pow(r, 0.9), 1.5, 18.0) / maxf(float(D["morale_mult"]), 0.5)
 	var org_a := clampf(6.0 / pow(r, 0.9), 1.5, 18.0) / maxf(float(A["morale_mult"]), 0.5)
+	hp_a *= a_lm
+	org_a *= a_lm
+	hp_d *= d_lm
+	org_d *= d_lm
 	f["d_loss"] = float(f["d_loss"]) + _hurt(fd, hp_d, org_d)
 	f["a_loss"] = float(f["a_loss"]) + _hurt(fa, hp_a, org_a)
 	f["days"] = day + 1
@@ -605,6 +613,7 @@ func _end_fight(f: Dictionary, att_won: bool, att: Array, dfn: Array, A := {}, D
 	m().mark_dirty()
 	if not fought:
 		return
+	BattleTactics.on_won(sim, winners, losers, pid)
 	m()._battle_result(an, dn, att_won)
 	var big := int(f.get("a_n", 0)) + int(f.get("d_n", 0)) >= 6
 	var gmsgs := []

@@ -1004,6 +1004,7 @@ func _rt_day() -> void:
 		_rt_fights[fid] = true
 		if sim.player != 0 and (int(f["an"]) == sim.player or int(f["dn"]) == sim.player):
 			Sfx.play("war")
+			_rt_tactic_card(f)
 			if DisplayPrefs.get_int("pause_battle", 0, 0, 1) == 1:
 				ui.autoplay = false
 				ui.toast("%s에서 전투가 시작되어 멈췄습니다" % sim.place_name(int(f["pid"])))
@@ -1021,6 +1022,33 @@ func _rt_day() -> void:
 
 
 var _rt_card_ms := -999999
+var _tactic_ms := -999999
+var _tactic_card: BattleCard = null
+const TACTIC_GAP_MS := 90000
+
+
+## A big battle of ours begins: a small card offers 2-3 tactics (setting "결전 선택").
+## At most one every TACTIC_GAP_MS of real time; it picks the default by itself after 10 s.
+func _rt_tactic_card(f: Dictionary, force := false) -> void:
+	if not force:
+		if not BattleTactics.ENABLED or DisplayPrefs.get_int("tactic_card", 1, 0, 1) == 0 or ui.no_moments:
+			return
+		if Time.get_ticks_msec() - _tactic_ms < TACTIC_GAP_MS:
+			return
+		var c := sim.campaign
+		if c.attackers_of(f).size() + c.defenders_of(f).size() < 3:
+			return
+	if _tactic_card != null and is_instance_valid(_tactic_card):
+		return
+	_tactic_ms = Time.get_ticks_msec()
+	var card := BattleCard.new()
+	ui._hud.add_child(card)
+	card.setup(sim, ui, f, int(f["an"]) == sim.player)
+	card.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	card.position = Vector2((ui._hud.size.x - card.get_combined_minimum_size().x) * 0.5, 96)
+	_tactic_card = card
+
 
 
 ## A battle of ours just ended. By default a short notice says who won and
@@ -1279,6 +1307,11 @@ func _save_screenshot(path: String) -> void:
 					sim.politics.fire_event(n, sim.politics.event_by_id(String(opts["hist"])))
 					ui.show_next_event()
 				sim.day_frac = float(opts.get("frac", "0.5"))
+				if opts.get("tactic", "") == "1":
+					for f in sim.campaign.fights:
+						if int(f["an"]) == n.id or int(f["dn"]) == n.id:
+							_rt_tactic_card(f, true)
+							break
 				if opts.get("focus", "") == "battle" and not sim.campaign.fights.is_empty():
 					var bf: Dictionary = sim.campaign.fights[0]
 					for f in sim.campaign.fights:

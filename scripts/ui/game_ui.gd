@@ -5510,6 +5510,10 @@ func _sound_panel() -> Control:
 			[[2, "창으로 보기"], [1, "짧은 알림"], [0, "끄기"]], DisplayPrefs.get_int("battle_card", 1, 0, 2),
 			{2: "우리 전투가 끝날 때마다 보여 줍니다", 1: "부대 넷 이상이 싸운 전투만 보여 줍니다", 0: "알림으로만 남기고, 알림을 누르면 볼 수 있습니다"},
 			func(v: int): DisplayPrefs.set_int("battle_card", v)))
+		box.add_child(_choice_row("결전 선택", "우리 큰 전투가 시작되면 작전(정면 돌격, 방어 진형 등)을 고르는 작은 카드를 띄웁니다. 10초 안에 안 고르면 장군에게 맡깁니다.",
+			[[1, "켜기"], [0, "끄기"]], DisplayPrefs.get_int("tactic_card", 1, 0, 1),
+			{1: "큰 전투가 시작되면 작전을 고릅니다 (몇 분에 한 번)", 0: "장군이 알아서 싸웁니다"},
+			func(v: int): DisplayPrefs.set_int("tactic_card", v)))
 	box.add_child(_choice_row("지도 효과", "지도를 그리는 정도입니다. 화면이 끊기면 낮음으로 바꿔 보세요.",
 		DisplayPrefs.EFFECTS, DisplayPrefs.effects(),
 		{0: "물결, 구름 그림자, 깃발 펄럭임, 붓 자국을 끄고 가장 빠르게 그립니다",
