@@ -262,7 +262,13 @@ func _draw() -> void:
 	draw_rect(rr.grow(6.0 + pulse * 4.0), Color(gold, 0.35 * (1.0 - pulse)), false, 2.0)
 	# A small pointer above the target, bobbing with the pulse.
 	var tip := Vector2(rr.get_center().x, rr.position.y - 6.0 - pulse * 6.0)
-	if rr.position.y < 60.0:
+	if rr.position.x < 120.0 and rr.size.x > rr.size.y * 2.5:
+		# a button in the left-hand list: point from the right, so the arrow
+		# does not sit on the words of the button above
+		tip = Vector2(rr.end.x + 6.0 + pulse * 6.0, rr.get_center().y)
+		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(16, -11), tip + Vector2(16, 11)]), Color(0, 0, 0, 0.55))
+		draw_colored_polygon(PackedVector2Array([tip + Vector2(2, 0), tip + Vector2(14, -8), tip + Vector2(14, 8)]), gold)
+	elif rr.position.y < 60.0:
 		tip = Vector2(rr.get_center().x, rr.end.y + 6.0 + pulse * 6.0)
 		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-11, 16), tip + Vector2(11, 16)]), Color(0, 0, 0, 0.55))
 		draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 2), tip + Vector2(-8, 14), tip + Vector2(8, 14)]), gold)
