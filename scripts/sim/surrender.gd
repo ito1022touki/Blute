@@ -125,6 +125,8 @@ func capitulate(n: NationRegistry.Nation) -> void:
 	n.divisions = 0.0
 	for c in by_new:
 		sim.nations.transfer(by_new[c], c)
+		for pid in by_new[c]:
+			sim.siege[pid] = 0
 	for w in wars:
 		if not (w in sim.wars):
 			continue
@@ -144,6 +146,8 @@ func capitulate(n: NationRegistry.Nation) -> void:
 			if sim.pop[pid] > sim.pop[best]:
 				best = pid
 		n.capital = best
+	sim.military.mark_dirty()
+	sim.map_changed.emit()
 	n.stability = maxf(0.0, n.stability - 10.0)
 	n.war_exhaustion = maxf(0.0, n.war_exhaustion - 30.0)
 	var names := []
