@@ -10,6 +10,7 @@ signal load_requested
 signal quickload_requested
 signal end_turn_requested
 signal moment_done                  ## a big moment has left the screen
+signal graphics_changed             ## map effects or label density changed in settings
 signal save_requested
 signal menu_requested
 signal mode_requested(mode: int)
@@ -764,6 +765,13 @@ var _pick_pins: Control
 
 
 func _process(_delta: float) -> void:
+	_tick_fps(_delta)
+	var _pt := Prof.t()
+	_process_body(_delta)
+	Prof.add("ui process", _pt)
+
+
+func _process_body(_delta: float) -> void:
 	if _pick_pins == null or not is_instance_valid(_pick_pins) or _map_data == null:
 		return
 	_pick_pins.visible = not has_dialog()
@@ -1272,6 +1280,7 @@ func show_hud() -> void:
 	_tabs.tabs_visible = false
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	ledger.add_child(_tabs)
+	_tabs.tab_changed.connect(func(_i): _fill_open_tab())
 	_nation_panel.visible = false
 
 	# --- right: the province card, only while something is selected
@@ -1503,6 +1512,7 @@ func open_drawer(title: String) -> void:
 		if not _nation_panel.visible:
 			_nation_panel.visible = true
 			_drawer_in(_nation_panel)
+	_fill_open_tab()
 	_sync_drawers()
 	_fit_ledger.call_deferred()
 	_fit_province.call_deferred()
@@ -1525,6 +1535,7 @@ func toggle_ledger() -> void:
 	_nation_panel.visible = not _nation_panel.visible
 	if _nation_panel.visible:
 		_drawer_in(_nation_panel)
+	_fill_open_tab()
 	_sync_drawers()
 	_fit_ledger.call_deferred()
 	_fit_province.call_deferred()
@@ -1560,14 +1571,26 @@ func refresh() -> void:
 	if _hud == null or not is_instance_valid(_hud):
 		refresh_pick()
 		return
+	var _pt := Prof.t()
 	_refresh_top()
+	Prof.add("  ui: top bar", _pt)
+	_pt = Prof.t()
 	refresh_province()
+	Prof.add("  ui: province card", _pt)
+	_pt = Prof.t()
 	_refresh_nation_panel()
+	Prof.add("  ui: nation panel", _pt)
+	_pt = Prof.t()
 	_refresh_attention()
 	_refresh_alerts()
+	Prof.add("  ui: alerts", _pt)
+	_pt = Prof.t()
 	_refresh_wars()
 	_refresh_notices()
+	Prof.add("  ui: wars, notices", _pt)
+	_pt = Prof.t()
 	RichTip.apply_tree(_hud)
+	Prof.add("  ui: tooltips", _pt)
 	_show_big_next()
 
 
@@ -1593,8 +1616,10 @@ func _refresh_top() -> void:
 	_top_name.text = "%s %d턴" % [sim.rules.eras[sim.era]["name"], sim.turn + 1]
 	_clear(_top_stats)
 	_sync_speed()
+	var _pt := Prof.t()
 	if _minimap != null and is_instance_valid(_minimap):
 		_minimap.refresh_owners()
+	Prof.add("    top: minimap", _pt)
 	if me == null:
 		_banner.texture = UiFrames.banner(Color("6b5a3a"), 96)
 		_top_arms.texture = UiIcons.tex("nation", 34, UiTheme.GILT)
@@ -1603,9 +1628,11 @@ func _refresh_top() -> void:
 		_stat("war", str(sim.wars.size()), [], "지금 벌어지는 전쟁 수")
 		_refresh_ruler(null)
 		return
+	_pt = Prof.t()
 	_banner.texture = UiFrames.banner(me.color.darkened(0.1), 96)
 	_top_arms.texture = UiIcons.arms(me.tag, me.color, 34)
 	_portrait.texture = _ruler_face(me, 104)
+	Prof.add("    top: banner, face", _pt)
 	_portrait.tooltip_text = "%s의 %s %s" % [me.name, sim.rulers.title_of(me), sim.rulers.display_name(me)]
 	if me.exiled:
 		# no land: food, production and stability mean nothing, and a red 0%
@@ -1617,7 +1644,9 @@ func _refresh_top() -> void:
 				"명성: 나라를 잃어도 지금까지 쌓은 명성은 남습니다.")
 		_refresh_ruler(me)
 		return
+	_pt = Prof.t()
 	var inc := sim.economy.income(me, true)
+	Prof.add("    top: income", _pt)
 	var parts: Dictionary = inc["parts"]
 	var net := float(inc["net"])
 	var ti := float(inc["trade_index"])
@@ -1647,7 +1676,9 @@ func _refresh_top() -> void:
 		_parts_tip("안정: 목표 %d를 향해 매 턴 움직입니다.\n낮으면 세금이 줄고 위기가 다가옵니다." % int(tgt), sb[1], "%+.0f"),
 		UiTheme.BAD if me.stability < 35 else UiTheme.IVORY)
 	if sim.era == "ancient":
+		_pt = Prof.t()
 		var rank := sim.legacy.rank_of(me.id)
+		Prof.add("    top: fame rank", _pt)
 		var total := sim.alive_nations().size()
 		_stat("laurel", UiText.num(sim.legacy.score(me.id)), ["%d위" % rank, UiTheme.GOOD if rank <= 5 else UiTheme.IVORY_DIM],
 			_parts_tip("명성: 세계 %d위 (%d나라 중). 서기 500년까지 %d턴.\n야망을 이루고, 땅과 큰 도시를 늘리고, 전쟁에서 이기면 오릅니다." % [rank, total, sim.legacy.turns_left()],
@@ -1655,7 +1686,9 @@ func _refresh_top() -> void:
 	var wars := sim.diplomacy.wars_of(me.id).size()
 	if wars > 0:
 		_stat("war", str(wars), ["전쟁 중", UiTheme.BAD], "우리가 치르는 전쟁", UiTheme.BAD)
+	_pt = Prof.t()
 	_refresh_ruler(me)
+	Prof.add("    top: ruler card", _pt)
 
 
 ## One account in the top bar: icon, the figure, and the change under it in brackets.
@@ -1697,9 +1730,20 @@ func _stat(icon: String, big: String, small: Array, tip: String, col := UiTheme.
 
 
 ## The ruler's card: portrait, a crimson name plate, and the realm at a glance.
+var _ruler_key := ""
+
 func _refresh_ruler(me: NationRegistry.Nation) -> void:
 	if _ruler_box == null or not is_instance_valid(_ruler_box):
 		return
+	# the card is a dozen widgets; rebuild it only when something on it changed
+	var key := "none"
+	if me != null:
+		key = "%d|%s|%s|%d|%s|%d|%d|%d|%d|%d|%d" % [me.id, str(me.ruler), me.gov, me.capital, str(me.exiled),
+			int(me.stability), int(me.discontent), int(me.war_exhaustion), me.province_count,
+			sim.military.units_of(me.id).size(), int(sim.total_pop(me.id) / 10.0)]
+	if key == _ruler_key and _ruler_box.get_child_count() > 0:
+		return
+	_ruler_key = key
 	_clear(_ruler_box)
 	if me == null:
 		_ruler_pic.texture = UiFrames.portrait(Color("4a4a4a"), "none", 1, 160)
@@ -2942,6 +2986,7 @@ func _refresh_nation_panel() -> void:
 	if sim.era_rule("war_mode") == "units":
 		_tabs.add_child(_scroll("군사", func(v): _tab_military(v, shown, own)))
 	_tabs.current_tab = clampi(keep, 0, _tabs.get_tab_count() - 1)
+	_fill_open_tab()
 	_sync_drawers()
 	_fit_ledger.call_deferred()
 
@@ -2959,6 +3004,8 @@ func _fit_ledger() -> void:
 	_nation_panel.offset_bottom = _nation_panel.offset_top + minf(content + chrome, limit)
 
 
+## A page of the ledger. Its contents are written only when the page is looked
+## at: building all seven pages after every turn cost a fifth of a second.
 func _scroll(title: String, fill: Callable) -> ScrollContainer:
 	var s := ScrollContainer.new()
 	s.name = title
@@ -2966,8 +3013,25 @@ func _scroll(title: String, fill: Callable) -> ScrollContainer:
 	var v := _vbox(6)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.add_child(v)
-	fill.call(v)
+	s.set_meta("fill", fill)
 	return s
+
+
+func _fill_tab(i: int) -> void:
+	if _tabs == null or not is_instance_valid(_tabs) or i < 0 or i >= _tabs.get_tab_count():
+		return
+	var page := _tabs.get_tab_control(i)
+	if page == null or not page.has_meta("fill") or page.get_child_count() == 0:
+		return
+	var fill: Callable = page.get_meta("fill")
+	page.remove_meta("fill")
+	fill.call(page.get_child(0))
+	RichTip.apply_tree(page)
+
+
+func _fill_open_tab() -> void:
+	if _nation_panel != null and is_instance_valid(_nation_panel) and _nation_panel.visible:
+		_fill_tab(_tabs.current_tab)
 
 
 func _legacy_parts(nid: int) -> Array:
@@ -4713,7 +4777,69 @@ func _sound_panel() -> Control:
 		DisplayPrefs.MOMENTS, DisplayPrefs.get_int("moments", 1, 0, 1),
 		{1: "드문 큰일이 생기면 화면 가득 보여 줍니다", 0: "알림과 소식으로만 알려 줍니다"},
 		func(v: int): DisplayPrefs.set_int("moments", v)))
+	box.add_child(_choice_row("지도 효과", "지도를 그리는 정도입니다. 화면이 끊기면 낮음으로 바꿔 보세요.",
+		DisplayPrefs.EFFECTS, DisplayPrefs.effects(),
+		{0: "물결, 구름 그림자, 깃발 펄럭임, 붓 자국을 끄고 가장 빠르게 그립니다",
+			1: "보기 좋은 지도와 빠르기의 균형입니다",
+			2: "바다 물결과 국경 빛을 가장 곱게 그립니다. 그래픽 카드가 좋을 때 고르세요"},
+		func(v: int):
+			DisplayPrefs.set_int("effects", v)
+			graphics_changed.emit()))
+	box.add_child(_choice_row("도시 이름", "지도에 한꺼번에 보이는 도시 이름의 수입니다.",
+		DisplayPrefs.LABELS, DisplayPrefs.label_density(),
+		{0: "큰 도시 위주로 적게 보여 줍니다", 1: "기본", 2: "작은 도시 이름도 더 보여 줍니다"},
+		func(v: int):
+			DisplayPrefs.set_int("labels", v)
+			graphics_changed.emit()))
+	box.add_child(_choice_row("프레임 제한", "1초에 그리는 화면 수의 한도입니다. 노트북은 30으로 두면 배터리와 열이 줄어듭니다.",
+		DisplayPrefs.FPS_CAP, DisplayPrefs.fps_cap(),
+		{0: "1초에 30번까지 그립니다. 배터리와 발열이 줄어듭니다", 1: "1초에 60번까지 그립니다", 2: "그래픽 카드가 할 수 있는 만큼 그립니다 (수직 동기화 끔)"},
+		func(v: int):
+			DisplayPrefs.set_int("fps_cap", v)
+			DisplayPrefs.apply_fps_cap()))
+	box.add_child(_choice_row("FPS 표시", "화면 오른쪽 위에 1초에 그리는 화면 수를 보여 줍니다. F2로도 켜고 끕니다.",
+		[[1, "켜기"], [0, "끄기"]], DisplayPrefs.get_int("show_fps", 0, 0, 1),
+		{1: "오른쪽 위에 FPS를 보여 줍니다", 0: "숨깁니다"},
+		func(v: int): set_fps_visible(v == 1)))
 	return box
+
+
+var _fps_label: Label
+var _fps_acc := 0.0
+
+
+## A small frame counter in the top right corner, for telling how the game runs.
+func set_fps_visible(on: bool) -> void:
+	DisplayPrefs.set_int("show_fps", 1 if on else 0)
+	if on and _fps_label == null:
+		_fps_label = Label.new()
+		_fps_label.add_theme_font_size_override("font_size", 14)
+		_fps_label.add_theme_color_override("font_color", Color("fbeccb"))
+		_fps_label.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.03))
+		_fps_label.add_theme_constant_override("outline_size", 5)
+		_fps_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		_fps_label.offset_left = -150
+		_fps_label.offset_right = -8
+		_fps_label.offset_top = 2
+		_fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_fps_label.z_index = 100
+		root.add_child(_fps_label)
+	if _fps_label != null:
+		_fps_label.visible = on
+		_fps_acc = 1.0
+
+
+func _tick_fps(d: float) -> void:
+	if _fps_label == null or not _fps_label.visible:
+		return
+	_fps_acc += d
+	if _fps_acc < 0.5:
+		return
+	_fps_acc = 0.0
+	var f := Engine.get_frames_per_second()
+	_fps_label.text = "%d FPS  %.1f ms" % [f, 1000.0 / maxf(f, 1.0)]
+	_fps_label.add_theme_color_override("font_color", UiTheme.GOOD if f >= 55 else (Color("e8c060") if f >= 30 else UiTheme.BAD))
 
 
 ## A labelled row of toggle buttons for one setting in the settings box.

@@ -41,22 +41,41 @@ func setup(s: Simulation, data: MapData, cam: Camera2D) -> void:
 func refresh_owners() -> void:
 	if _owner_img == null or sim == null:
 		return
-	for y in _ch:
-		for x in _cw:
-			var id := _ids[y * _cw + x]
-			var col := Color(0, 0, 0, 0)
-			if id > 0:
-				var n := sim.nations.owner_nation(id)
-				if n != null:
-					col = Color(n.color, 0.55)
-			_owner_img.set_pixel(x, y, col)
+	# one colour per province, then the bytes in one go: set_pixel on every
+	# sample cost about 20 ms each turn
+	var cols := {}
+	var bytes := PackedByteArray()
+	bytes.resize(_cw * _ch * 4)
+	for i in _ids.size():
+		var id := _ids[i]
+		if id <= 0:
+			continue
+		var c: Variant = cols.get(id)
+		if c == null:
+			var n := sim.nations.owner_nation(id)
+			c = PackedByteArray([n.color.r8, n.color.g8, n.color.b8, 140]) if n != null else PackedByteArray([0, 0, 0, 0])
+			cols[id] = c
+		var pb: PackedByteArray = c
+		var o := i * 4
+		bytes[o] = pb[0]
+		bytes[o + 1] = pb[1]
+		bytes[o + 2] = pb[2]
+		bytes[o + 3] = pb[3]
+	_owner_img.set_data(_cw, _ch, false, Image.FORMAT_RGBA8, bytes)
 	_owners.update(_owner_img)
 	queue_redraw()
 
 
+var _last_view := Vector4()
+
+
 func _process(_d: float) -> void:
-	if is_visible_in_tree():
-		queue_redraw()
+	# redraw only when the camera box moved
+	if is_visible_in_tree() and camera != null:
+		var t := Vector4(camera.position.x, camera.position.y, camera.zoom.x, size.x)
+		if t != _last_view:
+			_last_view = t
+			queue_redraw()
 
 
 ## The world drawn into the control, keeping the map's proportions.

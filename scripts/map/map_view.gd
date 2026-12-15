@@ -25,6 +25,8 @@ var _owner_tex: ImageTexture
 var _ctrl_img: Image
 var _ctrl_tex: ImageTexture
 var _shader_mat: ShaderMaterial
+var _field_vp: SubViewport           ## half-size bake of distances to borders and coasts
+var _field_mat: ShaderMaterial
 
 
 func setup(data: MapData, registry: NationRegistry) -> void:
@@ -50,6 +52,7 @@ func setup(data: MapData, registry: NationRegistry) -> void:
 		_shader_mat.set_shader_parameter("terrain_tex", load(TERRAIN_PATH))
 		_shader_mat.set_shader_parameter("has_terrain", true)
 	material = _shader_mat
+	_make_field(data)
 
 	nations.ownership_changed.connect(_on_ownership_changed)
 	refresh_owners()
@@ -57,7 +60,45 @@ func setup(data: MapData, registry: NationRegistry) -> void:
 	queue_redraw()
 
 
+## The soft effects along borders and coasts (border wash, the gilt rim of
+## the player's realm, shallow water and ripple lines) used to search up to
+## sixty neighbours per pixel every frame. Their distances are baked here into
+## a half-size picture once per change of borders; the map shader reads one texel.
+func _make_field(data: MapData) -> void:
+	if DisplayServer.get_name() == "headless" or "--nofield" in OS.get_cmdline_user_args():
+		return
+	_field_vp = SubViewport.new()
+	_field_vp.size = Vector2i(data.width / 2, data.height / 2)
+	_field_vp.disable_3d = true
+	_field_vp.transparent_bg = false
+	_field_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var rect := ColorRect.new()
+	rect.size = Vector2(_field_vp.size)
+	_field_mat = ShaderMaterial.new()
+	_field_mat.shader = preload("res://shaders/map_field.gdshader")
+	_field_mat.set_shader_parameter("id_map", data.id_texture)
+	_field_mat.set_shader_parameter("owner_lookup", _owner_tex)
+	_field_mat.set_shader_parameter("map_size", Vector2i(data.width, data.height))
+	_field_mat.set_shader_parameter("lookup_width", LOOKUP_WIDTH)
+	rect.material = _field_mat
+	_field_vp.add_child(rect)
+	add_child(_field_vp)
+	_shader_mat.set_shader_parameter("field_tex", _field_vp.get_texture())
+	_shader_mat.set_shader_parameter("has_field", true)
+
+
+func _rebake_field() -> void:
+	if _field_vp != null:
+		_field_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
 func _draw() -> void:
+	var _pt := Prof.t()
+	_draw_body()
+	Prof.add("map draw", _pt)
+
+
+func _draw_body() -> void:
 	if map_data == null:
 		return
 	# Three copies wide so the camera can wrap east-west without a seam.
@@ -74,6 +115,11 @@ func set_mode(new_mode: Mode) -> void:
 ## Water glints cost a little GPU time every frame; the settings can switch them off.
 func set_animate_water(on: bool) -> void:
 	_shader_mat.set_shader_parameter("animate_water", on)
+
+
+## Map effects setting: 0 low, 1 normal, 2 high (see the shader's quality).
+func set_quality(q: int) -> void:
+	_shader_mat.set_shader_parameter("quality", q)
 
 
 ## Full refresh after a turn: owners are already live, colours and occupation may have changed.
@@ -131,6 +177,7 @@ func refresh_owners() -> void:
 	for id in range(1, map_data.max_id + 1):
 		_write(_owner_img, id, _encode(nations.owner_of[id]))
 	_owner_tex.update(_owner_img)
+	_rebake_field()
 
 
 func _on_ownership_changed(province_ids: PackedInt32Array) -> void:
@@ -140,6 +187,7 @@ func _on_ownership_changed(province_ids: PackedInt32Array) -> void:
 			_write(_color_img, id, _color_for(id))
 	_owner_tex.update(_owner_img)
 	_color_tex.update(_color_img)
+	_rebake_field()
 
 
 func _color_for(id: int) -> Color:

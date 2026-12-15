@@ -46,6 +46,7 @@ static func set_ui_scale(s: float, tree: SceneTree = null) -> void:
 
 ## At start: put the window back the way the player left it.
 static func apply_saved() -> void:
+	apply_fps_cap()
 	var c := ConfigFile.new()
 	if c.load(SETTINGS) != OK:
 		return
@@ -110,3 +111,60 @@ static func moments() -> bool:
 
 static func closeup() -> int:
 	return get_int("closeup", 1, 0, 2)
+
+
+## Map effects: low skips the costly parts of the map painting (sea ripple,
+## gilt edges, cloud shadows, pennant wind) for older graphics cards.
+const EFFECTS := [[0, "낮음"], [1, "보통"], [2, "높음"]]
+## How many town names the map shows at once.
+const LABELS := [[0, "적게"], [1, "보통"], [2, "많이"]]
+
+
+static func effects() -> int:
+	# no choice saved yet: a laptop's built-in graphics starts on low
+	return get_int("effects", 0 if integrated_gpu() else 1, 0, 2)
+
+
+## Built-in graphics (AMD Radeon Graphics in a Ryzen laptop, Intel UHD or Iris)
+## share the computer's memory and are several times slower than a graphics card.
+static func integrated_gpu() -> bool:
+	if DisplayServer.get_name() == "headless":
+		return false
+	var n := RenderingServer.get_video_adapter_name().to_lower()
+	if n.contains("intel") or n.contains("uhd") or n.contains("iris") or n.contains("vega"):
+		return true
+	# AMD's built-in chips report no model number: "AMD Radeon(TM) Graphics"
+	if n.contains("radeon") and (n.contains("radeon(tm) graphics") or n.contains("radeon graphics") or n.ends_with("m")):
+		return true
+	return false
+
+
+## Frame limit: 30 saves battery and heat, 60 is smooth, unlimited turns VSync off.
+const FPS_CAP := [[0, "30"], [1, "60"], [2, "제한 없음"]]
+
+
+static func fps_cap() -> int:
+	return get_int("fps_cap", 1, 0, 2)
+
+
+static func apply_fps_cap() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	match fps_cap():
+		0:
+			Engine.max_fps = 30
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+		1:
+			Engine.max_fps = 60
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+		_:
+			Engine.max_fps = 0
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+
+
+static func show_fps() -> bool:
+	return get_int("show_fps", 0, 0, 1) == 1
+
+
+static func label_density() -> int:
+	return get_int("labels", 1, 0, 2)

@@ -48,6 +48,12 @@ const NEUTRAL_ZOOM := 1.4      ## below this zoom an exiled player sees only arm
 
 
 func _draw() -> void:
+	var _pt := Prof.t()
+	_draw_body()
+	Prof.add("unit draw", _pt)
+
+
+func _draw_body() -> void:
 	if sim == null or sim.era_rule("war_mode") != "units":
 		return
 	if sim.civ.on():
@@ -160,6 +166,12 @@ func _banner(at: Vector2, s: float, col: Color, count: int, hp: float, selected:
 
 
 func _process(_d: float) -> void:
+	var _pt := Prof.t()
+	_process_body(_d)
+	Prof.add("unit process", _pt)
+
+
+func _process_body(_d: float) -> void:
 	var real := Time.get_ticks_msec() / 1000.0
 	var now := _now()
 	var busy := false

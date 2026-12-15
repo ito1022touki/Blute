@@ -39,27 +39,55 @@ var _wind_acc := 0.0
 
 
 func _process(d: float) -> void:
+	var _pt := Prof.t()
+	_process_body(d)
+	Prof.add("city process", _pt)
+
+
+var _laid := Rect2()           ## world area the banners were last laid out for
+var _laid_z := -1.0
+
+
+## Banners are drawn in map coordinates, so panning moves them for free; they
+## are laid out again only when the zoom changes, the view leaves the area
+## laid out last time, or the pennants need a new frame of wind.
+func _process_body(d: float) -> void:
 	var t := get_viewport().get_canvas_transform()
-	var key := Vector3(t.get_scale().x, t.origin.x, t.origin.y)
+	var z := t.get_scale().x
 	_wind += d
 	_wind_acc += d
-	if key != get_meta("k", Vector3.ZERO):
-		set_meta("k", key)
+	var view := Rect2(-t.origin / z, get_viewport_rect().size / z)
+	if not is_equal_approx(z, _laid_z) or (z >= SHOW_GREAT and not _laid.encloses(view)):
 		queue_redraw()
-	elif _wind_acc >= 1.0 / 15.0 and t.get_scale().x >= SHOW_GREAT:
-		# pennants stir in the wind; fifteen frames a second is enough for cloth
+		return
+	var fx := DisplayPrefs.effects()
+	var rate := 15.0 if fx >= 2 else 6.0
+	if fx > 0 and _wind_acc >= 1.0 / rate and z >= SHOW_GREAT:
+		# pennants stir in the wind; a few frames a second is enough for cloth
 		_wind_acc = 0.0
 		queue_redraw()
 
 
 func _draw() -> void:
+	var _pt := Prof.t()
+	_draw_body()
+	Prof.add("city draw", _pt)
+
+
+func _draw_body() -> void:
 	if sim == null or sim.cities == null or sim.urban.is_empty():
 		return
 	var t := get_viewport().get_canvas_transform()
 	var z := t.get_scale().x
+	_laid_z = z
 	if z < SHOW_GREAT:
 		return
-	var view := Rect2(-t.origin / z, get_viewport_rect().size / z).grow(60.0 / z)
+	# lay out half a screen beyond each edge, so a pan does not need a new layout
+	var vs := get_viewport_rect().size
+	var view := Rect2(-t.origin / z, vs / z).grow_individual(vs.x * 0.5 / z, vs.y * 0.5 / z, vs.x * 0.5 / z, vs.y * 0.5 / z)
+	_laid = view
+	var screen_area := Rect2(-vs * 0.5, vs * 2.0)
+	view = view.grow(60.0 / z)
 	var drawn := []           ## screen-space rects already used, to avoid piling banners
 	var dots := []            ## screen positions of towns already shown
 	# letters of nation names readable at this zoom, in screen space
@@ -67,7 +95,7 @@ func _draw() -> void:
 	if labels != null:
 		for g in labels.visible_glyphs(z):
 			var gp: Vector2 = g[0] * z + t.origin
-			if Rect2(Vector2.ZERO, get_viewport_rect().size).grow(80).has_point(gp):
+			if screen_area.grow(80).has_point(gp):
 				glyphs.append([gp, float(g[1]) * z * 0.8])
 	var obst := []            ## army standards: other towns give way, a great city may overlap a little
 	# army standards (drawn by the unit layer at province centres) are obstacles too
@@ -92,8 +120,10 @@ func _draw() -> void:
 	# fewer banners when zoomed out: the world view shows only the famous
 	# in the overview a capital only shows once it is close enough to read,
 	# except the player's own, so the eye finds home and the famous cities
-	var budget := int(clampf(4.0 + z * 22.0, 12.0, 90.0))
-	var gap := MIN_GAP_PX if z < SHOW_MAIN else MIN_GAP_PX * 0.7
+	# the laid-out area is four screens, so four screens' worth of banners
+	var dens: float = [0.6, 1.0, 1.5][DisplayPrefs.label_density()]
+	var budget := int(clampf(4.0 + z * 22.0, 12.0, 90.0) * dens) * 4
+	var gap := (MIN_GAP_PX if z < SHOW_MAIN else MIN_GAP_PX * 0.7) / sqrt(dens)
 	var placements: Array = []
 	for c in order:
 		if budget <= 0:
@@ -188,8 +218,11 @@ func _draw() -> void:
 		dots.append(sp)
 		placements.append([c, chosen, w, h, fs, f, sc, great])
 		budget -= 1
-	for pl in placements:
-		_banner(pl, z)
+	# one kind of thing at a time (towns, pennants, letter edges, letters), so
+	# the graphics card draws each kind in a few batches, not four per town
+	for phase in 4:
+		for pl in placements:
+			_banner(pl, z, phase)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -215,7 +248,7 @@ static func icon_tier(sc: int, great: bool) -> int:
 	return 0
 
 
-func _banner(pl: Array, z: float) -> void:
+func _banner(pl: Array, z: float, phase := -1) -> void:
 	var c: Dictionary = pl[0]
 	var o: Vector2 = pl[1]
 	var w: float = pl[2]
@@ -232,11 +265,12 @@ func _banner(pl: Array, z: float) -> void:
 	var col := owner.color if owner != null else Color(0.45, 0.42, 0.38)
 	# the town as a little model standing on the map
 	var isz := icon_px(sc, great)
-	var tex := MapSprites.town(icon_tier(sc, great), MapSprites.style_at(c["pos"], float(map_data.width), float(map_data.height)) if map_data != null else 0)
-	draw_texture_rect(tex, Rect2(Vector2(-isz * 0.5, -isz * 57.0 / 64.0), Vector2(isz, isz)), false)
+	if phase <= 0:
+		var tex := MapSprites.town(icon_tier(sc, great), MapSprites.style_at(c["pos"], float(map_data.width), float(map_data.height)) if map_data != null else 0)
+		draw_texture_rect(tex, Rect2(Vector2(-isz * 0.5, -isz * 57.0 / 64.0), Vector2(isz, isz)), false)
 	# the owner's pennant over a capital or a great city
 	var is_cap := owner != null and owner.capital == pid
-	if great or is_cap:
+	if (great or is_cap) and (phase < 0 or phase == 1):
 		var top := Vector2(-isz * 0.34, -isz * 0.86)
 		var foot := Vector2(-isz * 0.34, -isz * 0.18)
 		draw_line(top, foot, Color(0.12, 0.08, 0.05), 1.6, true)
@@ -264,5 +298,7 @@ func _banner(pl: Array, z: float) -> void:
 	if ctrl != null and owner != null and ctrl.id != owner.id:
 		tc = UiTheme.BAD.lightened(0.15)
 	var at := o + Vector2(4.0, h * 0.5 + fs * 0.36)
-	draw_string_outline(f, at, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0.07, 0.05, 0.03, 0.9))
-	draw_string(f, at, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tc)
+	if phase < 0 or phase == 2:
+		draw_string_outline(f, at, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0.07, 0.05, 0.03, 0.9))
+	if phase < 0 or phase == 3:
+		draw_string(f, at, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tc)

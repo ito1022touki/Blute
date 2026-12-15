@@ -27,6 +27,12 @@ uniform float grade_desat = 0.30;
 uniform float grade_soft = 0.16;
 uniform float relief_soften = 0.35;
 uniform float cloud_shadow = 0.13;
+// 0 low, 1 normal, 2 high: how many neighbours each pixel looks at for edges,
+// sea ripples and border washes. Low drops the brush texture and clouds too.
+uniform int quality = 1;
+// baked distances (see map_field.gdshader): r = to another realm, b = to the coast
+uniform sampler2D field_tex : filter_linear, repeat_enable;
+uniform bool has_field = false;
 uniform ivec2 map_size = ivec2(8192, 3277);
 uniform int lookup_width = 256;
 
@@ -135,18 +141,20 @@ void fragment() {
 	float pd = province_border_px * tpp;
 	float nd = nation_border_px * tpp;
 	float cd = coast_px * tpp;
-	for (int i = 0; i < 8; i++) {
-		int n1 = id_at(p + dirs[i] * pd);
+	int ndirs = quality == 0 ? 4 : 8;
+	for (int i = 0; i < ndirs; i++) {
+		int n2 = id_at(p + dirs[i] * nd);
+		// high looks at each line's own width; lower settings share one sample
+		int n1 = quality >= 2 ? id_at(p + dirs[i] * pd) : n2;
+		int nc = quality >= 2 ? id_at(p + dirs[i] * cd) : n2;
 		if (n1 != id) {
 			if (n1 != 0 && id != 0) {
 				prov_edge = true;
 			}
 		}
-		int nc = id_at(p + dirs[i] * cd);
 		if ((nc == 0) != (id == 0)) {
 			coast = true;
 		}
-		int n2 = id_at(p + dirs[i] * nd);
 		if (id != 0 && n2 != 0 && n2 != id) {
 			if (show_nation_borders && owner_of(n2) != own) {
 				nation_edge = true;
@@ -158,15 +166,23 @@ void fragment() {
 	}
 
 	vec3 col;
-	float st = strokes(p);
+	float st = quality == 0 ? 0.5 : strokes(p);
+	int rings = quality == 0 ? 0 : (quality == 1 ? 2 : 3);
+	int rdirs = quality >= 2 ? 8 : 4;   // the four straight directions first
 	if (id == 0) {
 		// distance to the nearest land, in rings of screen pixels
 		float near = 99.0;
-		for (int r = 0; r < 3; r++) {
-			float rad = ripple_px[r];
-			for (int i = 0; i < 8; i++) {
-				if (near > 90.0 && id_at(p + dirs[i] * rad * tpp) != 0) {
-					near = rad;
+		float near_px = 99.0;
+		if (has_field) {
+			near_px = texture(field_tex, p / vec2(map_size)).b * 64.0 / tpp;
+			near = near_px <= ripple_px.z ? near_px : 99.0;
+		} else {
+			for (int r = 0; r < rings; r++) {
+				float rad = ripple_px[r];
+				for (int i = 0; i < rdirs; i++) {
+					if (near > 90.0 && id_at(p + dirs[i] * rad * tpp) != 0) {
+						near = rad;
+					}
 				}
 			}
 		}
@@ -180,7 +196,7 @@ void fragment() {
 			if (coast) {
 				col = mix(col, vec3(0.80, 0.86, 0.80), 0.35);
 			}
-			if (animate_water) {
+			if (animate_water && quality > 0) {
 				float g = vnoise(p * 0.035 + vec2(TIME * 0.6, TIME * 0.25)) * vnoise(p * 0.05 - vec2(TIME * 0.3, -TIME * 0.4));
 				col += vec3(0.55, 0.65, 0.70) * smoothstep(0.42, 0.62, g) * 0.10 * (1.0 - shallow * 0.5);
 			}
@@ -194,11 +210,17 @@ void fragment() {
 		}
 		// engraved ripple lines that follow the coast, like an old chart
 		float ring_at = 0.0;
-		for (int r = 0; r < 3; r++) {
+		if (has_field) {
+			for (int r = 0; r < rings; r++) {
+				float w = 1.0 - smoothstep(0.35, 0.95, abs(near_px - ripple_px[r]));
+				ring_at = max(ring_at, w * (1.0 - float(r) * 0.28));
+			}
+		}
+		for (int r = 0; r < (has_field ? 0 : rings); r++) {
 			float rad = ripple_px[r];
 			float inside = 0.0;
 			float outside = 0.0;
-			for (int i = 0; i < 8; i += 2) {
+			for (int i = 0; i < 4; i++) {
 				inside += id_at(p + dirs[i] * (rad - 0.7) * tpp) != 0 ? 1.0 : 0.0;
 				outside += id_at(p + dirs[i] * (rad + 0.7) * tpp) != 0 ? 1.0 : 0.0;
 			}
@@ -210,8 +232,14 @@ void fragment() {
 	} else {
 		vec3 ncol = lookup(color_lookup, id).rgb;
 		bool near_other = false;
-		if (show_nation_borders) {
-			for (int i = 0; i < 8; i++) {
+		vec4 fld = has_field ? texture(field_tex, p / vec2(map_size)) : vec4(1.0);
+		if (show_nation_borders && has_field) {
+			// half-size bake: never thinner than about one and a half texels
+			near_other = fld.r * 64.0 < max(border_wash_px * tpp, 1.6);
+		} else if (show_nation_borders && quality == 0) {
+			near_other = nation_edge;
+		} else if (show_nation_borders) {
+			for (int i = 0; i < rdirs; i++) {
 				int nw = id_at(p + dirs[i] * border_wash_px * tpp);
 				if (nw != 0 && nw != id && owner_of(nw) != own) {
 					near_other = true;
@@ -282,10 +310,15 @@ void fragment() {
 		}
 		if (player_owner > 0 && own == player_owner && !nation_edge && !coast) {
 			bool rim = false;
-			for (int i = 0; i < 8; i++) {
-				int ng = id_at(p + dirs[i] * gilt_px * tpp);
-				if (ng == 0 || owner_of(ng) != own) {
-					rim = true;
+			// zoomed out the bake is fine enough; close up, look at the neighbours
+			if (has_field && gilt_px * tpp > 2.0) {
+				rim = min(fld.r, fld.b) * 64.0 < gilt_px * tpp;
+			} else {
+				for (int i = 0; i < 4; i++) {
+					int ng = id_at(p + dirs[i] * gilt_px * tpp);
+					if (ng == 0 || owner_of(ng) != own) {
+						rim = true;
+					}
 				}
 			}
 			if (rim) {
@@ -296,7 +329,7 @@ void fragment() {
 			col = select_color.rgb;
 		}
 	}
-	if (animate_water && has_terrain) {
+	if (animate_water && has_terrain && quality > 0) {
 		col *= 1.0 - cloud_shadow * clouds(p);
 	}
 	col *= mix(1.0, 0.94 + 0.08 * weave(FRAGCOORD.xy), paint);

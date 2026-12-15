@@ -85,6 +85,8 @@ func _ready() -> void:
 	_carry_old_saves()
 	if not Array(OS.get_cmdline_user_args()).any(func(a): return String(a).begins_with("--screenshot")):
 		DisplayPrefs.apply_saved()
+		if DisplayPrefs.show_fps():
+			ui.set_fps_visible(true)
 	for a in OS.get_cmdline_user_args():
 		if String(a).begins_with("--scale="):
 			get_tree().root.content_scale_factor = clampf(String(a).get_slice("=", 1).to_float(), 0.8, 1.5)
@@ -99,6 +101,7 @@ func _ready() -> void:
 	sim.new_game("res://data/scenarios/ancient.json", "", 1)
 	map_view.sim = sim
 	map_view.setup(map_data, sim.nations)
+	map_view.set_quality(DisplayPrefs.effects())
 	unit_layer.setup(sim, map_data)
 	unit_layer.visible = false
 	labels.setup(sim, map_data)
@@ -112,6 +115,9 @@ func _ready() -> void:
 		camera.clamp_view()
 		_click(pid))
 	ui.mode_requested.connect(_set_mode)
+	ui.graphics_changed.connect(func():
+		map_view.set_quality(DisplayPrefs.effects())
+		city_layer.queue_redraw())
 	ui.start_requested.connect(_on_start)
 	ui.nation_chosen.connect(_on_nation_chosen)
 	ui.load_requested.connect(_quick_load)
@@ -270,7 +276,9 @@ func _end_turn(show_wait := true) -> void:
 		for pid in sim.provinces_of(me.id):
 			if sim.civ.is_city(pid) and sim.controller[pid] == me.id:
 				my_cities[pid] = true
+	var _pt := Prof.t()
 	sim.end_turn()
+	Prof.add("turn: simulation", _pt)
 	ui.thinking(false)
 	for pid in my_cities:
 		if sim.controller[pid] != me.id:
@@ -283,9 +291,11 @@ func _end_turn(show_wait := true) -> void:
 			break
 	_busy = false
 	Sfx.play("turn")
+	_pt = Prof.t()
 	if sim.turn % AUTOSAVE_EVERY == 0:
 		DirAccess.make_dir_recursive_absolute("user://saves")
 		sim.save_to(AUTOSAVE)
+	Prof.add("turn: autosave", _pt)
 	for uid in unit_layer.selected_ids.keys():
 		if sim.military.find_unit(uid).is_empty():
 			unit_layer.selected_ids.erase(uid)
@@ -420,9 +430,13 @@ func _stage_battle() -> void:
 
 
 func _after_world_change() -> void:
+	var _pt := Prof.t()
 	_refresh_map()
+	Prof.add("turn: map refresh", _pt)
 	unit_layer.queue_redraw()
+	_pt = Prof.t()
 	ui.refresh()
+	Prof.add("turn: ui refresh", _pt)
 	_sync_music()
 
 
@@ -500,8 +514,12 @@ func _set_mode(mode: int) -> void:
 
 ## Colours and the engraved names both follow who owns what.
 func _refresh_map() -> void:
+	var _pt := Prof.t()
 	map_view.refresh_all()
+	Prof.add("  map: provinces", _pt)
+	_pt = Prof.t()
 	labels.rebuild()
+	Prof.add("  map: nation names", _pt)
 	city_layer.queue_redraw()
 
 
@@ -555,6 +573,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_TAB:
 				if in_game:
 					ui.toggle_ledger()
+			KEY_F2:
+				ui.set_fps_visible(not DisplayPrefs.show_fps())
 			KEY_F3:
 				_start_benchmark()
 			KEY_F11:
@@ -720,6 +740,12 @@ func _menu_view() -> void:
 
 
 func _process(delta: float) -> void:
+	var _pt := Prof.t()
+	_process_body(delta)
+	Prof.add("main process", _pt)
+
+
+func _process_body(delta: float) -> void:
 	if map_data.id_image == null:
 		return
 	var on_title: bool = not in_game and not picking and ui._menu != null and is_instance_valid(ui._menu)
@@ -1071,6 +1097,10 @@ func _save_screenshot(path: String) -> void:
 		var t_end := Time.get_ticks_msec() + 700
 		while Time.get_ticks_msec() < t_end:
 			await get_tree().process_frame
+	if opts.has("bench"):
+		await _game_bench(String(opts["bench"]))
+		get_tree().quit()
+		return
 	if opts.has("moment"):
 		var foe := sim.nation(int(sim.diplomacy.at_war_with_list(sim.player)[0])) if not sim.diplomacy.at_war_with_list(sim.player).is_empty() else sim.player_nation()
 		var me := sim.player_nation()
@@ -1153,3 +1183,122 @@ func _finish_benchmark() -> void:
 	ui.toast(msg)
 	if _bench_quit:
 		get_tree().quit()
+
+
+
+# ================================================================== in-game benchmark
+
+## Frames over a stretch of play, with where the time went:
+##   --bench=pan   the camera flies over the Mediterranean at three zooms
+##   --bench=turn  three turns ended with the map watching, then their replay
+func _game_bench(kind: String) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var vp_rid := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp_rid, true)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--fx="):
+			DisplayPrefs._ints["effects"] = int(a.trim_prefix("--fx="))
+			map_view.set_quality(DisplayPrefs.effects())
+		if a.begins_with("--hide="):
+			for w in a.trim_prefix("--hide=").split(","):
+				match w:
+					"map": map_view.visible = false
+					"cities": city_layer.visible = false
+					"labels": labels.visible = false
+					"units": unit_layer.visible = false
+					"hud": ui.visible = false
+	for i in 30:
+		await get_tree().process_frame
+	if kind == "turn":
+		var ms := []
+		for i in 3:
+			var t0 := Time.get_ticks_msec()
+			Prof.on = true
+			Prof.reset()
+			_end_turn(false)
+			print(Prof.report(1))
+			ms.append(Time.get_ticks_msec() - t0)
+			ui._clear(ui._dialog_layer)
+			await _bench_frames_for(3.0, vp_rid, "after turn %d (%d ms to compute)" % [i + 1, ms[-1]])
+		return
+	var home: Vector2 = map_data.get_province(sim.player_nation().capital)["center"]
+	var legs := [[home + Vector2(-900, 200), 1.0], [home + Vector2(700, -150), 1.0],
+		[home + Vector2(-300, 120), 2.5], [home + Vector2(400, -60), 2.5],
+		[home + Vector2(-120, 40), 4.5], [home + Vector2(160, -30), 4.5]]
+	for z in [1.0, 2.5, 4.5]:
+		var path := legs.filter(func(l): return float(l[1]) == z)
+		var a: Vector2 = path[0][0]
+		var b: Vector2 = path[1][0]
+		camera.zoom = Vector2.ONE * z
+		var frames := PackedFloat32Array()
+		var cpu := 0.0
+		var gpu := 0.0
+		Prof.on = true
+		Prof.reset()
+		var t := 0.0
+		while t < 4.0:
+			var f := 0.5 - 0.5 * cos(t / 4.0 * TAU)
+			camera.position = a.lerp(b, f)
+			camera.clamp_view()
+			await get_tree().process_frame
+			var d := get_process_delta_time()
+			t += d
+			frames.append(d)
+			cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp_rid) + RenderingServer.get_frame_setup_time_cpu()
+			gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp_rid)
+		_bench_print("pan at zoom %.1f" % z, frames, cpu, gpu)
+		Prof.on = false
+	# zooming in and out over the capital
+	var frames2 := PackedFloat32Array()
+	Prof.on = true
+	Prof.reset()
+	var t2 := 0.0
+	var cpu2 := 0.0
+	var gpu2 := 0.0
+	camera.position = home
+	while t2 < 4.0:
+		camera.zoom = Vector2.ONE * (1.0 + 3.5 * (0.5 - 0.5 * cos(t2 / 4.0 * TAU)))
+		camera.clamp_view()
+		await get_tree().process_frame
+		var d := get_process_delta_time()
+		t2 += d
+		frames2.append(d)
+		cpu2 += RenderingServer.viewport_get_measured_render_time_cpu(vp_rid) + RenderingServer.get_frame_setup_time_cpu()
+		gpu2 += RenderingServer.viewport_get_measured_render_time_gpu(vp_rid)
+	_bench_print("zoom in and out", frames2, cpu2, gpu2)
+	Prof.on = false
+
+
+func _bench_frames_for(secs: float, vp_rid: RID, what: String) -> void:
+	var frames := PackedFloat32Array()
+	Prof.on = true
+	Prof.reset()
+	var t := 0.0
+	var cpu := 0.0
+	var gpu := 0.0
+	while t < secs:
+		await get_tree().process_frame
+		var d := get_process_delta_time()
+		t += d
+		frames.append(d)
+		cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp_rid) + RenderingServer.get_frame_setup_time_cpu()
+		gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp_rid)
+	_bench_print(what, frames, cpu, gpu)
+	Prof.on = false
+
+
+func _bench_print(what: String, frames: PackedFloat32Array, cpu: float, gpu: float) -> void:
+	var n := frames.size()
+	var total := 0.0
+	for d in frames:
+		total += d
+	var sorted := frames.duplicate()
+	sorted.sort()
+	print("BENCH %s: %d frames, avg %.1f ms (%.0f fps), worst %.1f ms, render cpu %.2f ms, gpu %.2f ms" % [
+		what, n, total / maxf(n, 1) * 1000.0, n / maxf(total, 0.0001), sorted[-1] * 1000.0, cpu / maxf(n, 1), gpu / maxf(n, 1)])
+	print("BENCH   draw calls %d, video memory %.0f MB (textures %.0f MB)" % [
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+		Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0])
+	print(Prof.report(n))

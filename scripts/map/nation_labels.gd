@@ -40,8 +40,22 @@ func setup(s: Simulation, data: MapData) -> void:
 	rebuild()
 
 
+var _cache := {}        ## nation id -> [key of its land, the name's line]
+
+
+var _sig := 0
+
+
 func rebuild() -> void:
-	_labels.clear()
+	# where each name stood last time, kept on screen while the new places are
+	# worked out a few names a frame (all at once froze the end of a turn)
+	var was := {}
+	for l in _labels:
+		was[int(l.get("nid", 0))] = l
+	var old_labels := _labels.duplicate()
+	var old_queue := _queue.duplicate()
+	var old_sig := _sig
+	_labels = []
 	_queue.clear()
 	if sim == null:
 		return
@@ -52,11 +66,40 @@ func rebuild() -> void:
 			_important[int(o)] = true
 		for o in sim.diplomacy.at_war_with_list(focus):
 			_important[int(o)] = true
+	var _pt := Prof.t()
 	var all := []
+	var keep := {}
+	var sig := [focus]
 	for n in sim.alive_nations():
-		var l := _layout(n)
+		# working out a name's line takes a pass over the nation's land; most
+		# turns most borders stand still, so the line is kept until they move
+		var key := hash(sim.provinces_of(n.id)) ^ hash(n.name)
+		var l: Dictionary
+		if _cache.has(n.id) and int(_cache[n.id][0]) == key:
+			l = (_cache[n.id][1] as Dictionary).duplicate(true)
+			if was.has(n.id):
+				for k in ["origin", "angle", "curve", "scale", "hidden", "plate"]:
+					if (was[n.id] as Dictionary).has(k):
+						l[k] = was[n.id][k]
+		else:
+			l = _layout(n)
+		keep[n.id] = [key, l.duplicate(true)]
+		sig.append(key)
+		sig.append(_important.has(n.id))
 		if not l.is_empty():
+			l["important"] = _important.has(n.id)
 			all.append(l)
+	_cache = keep
+	Prof.add("      names: layout", _pt)
+	# no border, name or rival moved: every name stays where it stands
+	var sh := hash(sig)
+	_sig = sh
+	if sh == old_sig and not old_labels.is_empty():
+		_labels = old_labels
+		_queue = old_queue
+		_redraw()
+		return
+	_pt = Prof.t()
 	# Bigger names win; a smaller name that would sit on top of one is left out.
 	all.sort_custom(func(a, b): return (1e6 if a["important"] else 0.0) + a["size"] > (1e6 if b["important"] else 0.0) + b["size"])
 	var taken := []          ## [point, radius] of every glyph placed so far
@@ -74,9 +117,12 @@ func rebuild() -> void:
 			continue
 		taken.append_array(pts)
 		_labels.append(l)
+	Prof.add("      names: clash", _pt)
+	_pt = Prof.t()
 	set_meta("bucket", -9999)
 	if is_inside_tree():
-		_reslide(get_viewport().get_canvas_transform().get_scale().x)
+		_reslide(get_viewport().get_canvas_transform().get_scale().x, _budget() if not was.is_empty() else -1.0)
+	Prof.add("      names: reslide", _pt)
 	_redraw()
 
 
@@ -445,6 +491,12 @@ func _eff_size(l: Dictionary, zoom: float, scaled := true) -> float:
 
 
 func _draw() -> void:
+	var _pt := Prof.t()
+	_draw_body()
+	Prof.add("labels draw", _pt)
+
+
+func _draw_body() -> void:
 	_paint(self, false)
 
 
@@ -454,11 +506,23 @@ func _draw_top() -> void:
 	_paint(_top, true)
 
 
+var _drawn_area := Rect2()
+
+
 func _paint(ci: CanvasItem, plates: bool) -> void:
 	if font == null:
 		return
-	var zoom := get_viewport().get_canvas_transform().get_scale().x
+	var xf := get_viewport().get_canvas_transform()
+	var zoom := xf.get_scale().x
 	var w := float(map_data.width)
+	var vs := get_viewport_rect().size
+	# names are drawn for the view and a screen around it; a pan past that redraws
+	var area := Rect2(-xf.origin / zoom - vs / zoom, vs * 3.0 / zoom)
+	if ci == self:
+		_drawn_area = area
+	var halos := []
+	var fills := []
+	var outline_px := int(BASE_PX * 0.2)
 	for l in _labels:
 		if bool(l.get("hidden", false)):
 			continue
@@ -481,7 +545,6 @@ func _paint(ci: CanvasItem, plates: bool) -> void:
 		var base_ink := own_ink if int(l.get("nid", 0)) == focus and focus != 0 else ink
 		var ink_c := Color(base_ink, base_ink.a * alpha)
 		var halo_c := Color(halo, halo.a * alpha)
-		var outline := int(BASE_PX * 0.2)
 		if bool(l.get("plate", false)):
 			var half := Vector2(spread + size * 0.75, size * 0.62)
 			for dx in [-w, 0.0, w]:
@@ -492,6 +555,9 @@ func _paint(ci: CanvasItem, plates: bool) -> void:
 			ink_c = Color(UiTheme.GILT.lightened(0.25), alpha)
 			halo_c = Color(0, 0, 0, 0.0)
 		for dx in [-w, 0.0, w]:
+			# the copies across the date line only where the view reaches them
+			if not area.grow(spread + size).has_point(l["origin"] + Vector2(dx, 0)):
+				continue
 			for i in n:
 				var t := 0.0 if n == 1 else (float(i) / float(n - 1)) * 2.0 - 1.0
 				var u := t * spread
@@ -501,28 +567,59 @@ func _paint(ci: CanvasItem, plates: bool) -> void:
 				var ch := text.substr(i, 1)
 				var cw := font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, BASE_PX).x
 				var rot: float = 0.0 if l["vertical"] else l["angle"] + atan(slope)
-				ci.draw_set_transform(pos, rot, Vector2(k, k))
 				var at := Vector2(-cw * 0.5, BASE_PX * 0.35)
-				ci.draw_string_outline(font, at, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, BASE_PX, outline, halo_c)
-				ci.draw_string(font, at, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, BASE_PX, ink_c)
+				if halo_c.a > 0.0:
+					halos.append([pos, rot, k, at, ch, halo_c])
+				fills.append([pos, rot, k, at, ch, ink_c])
+	# every halo first, then every letter: the glyphs of one kind share a
+	# texture, so the graphics card draws each pass in a few batches instead
+	# of two per letter
+	for g in halos:
+		ci.draw_set_transform(g[0], g[1], Vector2(g[2], g[2]))
+		ci.draw_string_outline(font, g[3], g[4], HORIZONTAL_ALIGNMENT_LEFT, -1, BASE_PX, outline_px, g[5])
+	for g in fills:
+		ci.draw_set_transform(g[0], g[1], Vector2(g[2], g[2]))
+		ci.draw_string(font, g[3], g[4], HORIZONTAL_ALIGNMENT_LEFT, -1, BASE_PX, g[5])
 		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _process(_d: float) -> void:
-	var z := get_viewport().get_canvas_transform().get_scale().x
+	var _pt := Prof.t()
+	_process_body(_d)
+	Prof.add("labels process", _pt)
+
+
+func _process_body(_d: float) -> void:
+	var xf := get_viewport().get_canvas_transform()
+	var z := xf.get_scale().x
+	var view := Rect2(-xf.origin / z, get_viewport_rect().size / z)
+	if not _drawn_area.encloses(view):
+		_redraw()
 	if absf(z - float(get_meta("z", 0.0))) > 0.0005:
 		set_meta("z", z)
-		_reslide(z, FRAME_BUDGET_MS)
+		_reslide(z, _budget())
 		_redraw()
 	elif not _queue.is_empty():
 		_drain(FRAME_BUDGET_MS)
-		_redraw()
+		# the names move one by one; showing every step only costs a redraw
+		_drain_frames += 1
+		if _queue.is_empty() or _drain_frames % 6 == 0:
+			_redraw()
 
 
 ## Placing every name takes 100-170 ms late in a game, which stalled the frame
 ## each time the zoom crossed a step. While zooming, names are placed a few
 ## milliseconds per frame instead, the player's own and the big ones first.
 const FRAME_BUDGET_MS := 4.0
+static var _shot := -1
+
+
+## Screenshots are taken a few frames after a turn: there names are placed at once.
+static func _budget() -> float:
+	if _shot < 0:
+		_shot = 1 if Array(OS.get_cmdline_user_args()).any(func(a): return String(a).begins_with("--screenshot")) else 0
+	return -1.0 if _shot == 1 else FRAME_BUDGET_MS
+var _drain_frames := 0
 var _queue: Array = []
 var _queue_zoom := 1.0
 
