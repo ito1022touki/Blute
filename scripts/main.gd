@@ -743,7 +743,21 @@ func _order_move(pid: int) -> void:
 	if ok > 0:
 		ui.toast("%s 향해 출발합니다 (부대 %d)" % [Simulation.jo(sim.place_name(pid), "로"), ok])
 	else:
-		ui.toast("그곳으로 가는 길이 없습니다")
+		ui.toast(_no_path_text(pid))
+
+
+## Why no selected unit can go to pid: across the sea without 항해술 says so plainly.
+func _no_path_text(pid: int) -> String:
+	var me := sim.player_nation()
+	if me != null and not me.techs.has("sailing") and not unit_layer.selected_ids.is_empty():
+		var mu := sim.military.find_unit(int(unit_layer.selected_ids[0]))
+		if not mu.is_empty() and not sim.civ.is_naval(mu):
+			me.techs["sailing"] = true
+			var p: Array = sim.military.find_path(me.id, int(mu["p"]), pid, 2500, false)
+			me.techs.erase("sailing")
+			if not p.is_empty():
+				return "바다 건너라서 지금은 갈 수 없습니다. '항해술'을 연구하면 군대가 배로 건널 수 있습니다"
+	return "그곳으로 가는 길이 없습니다"
 
 
 ## Unit-per-province war: right click attacks what is there, or walks there.

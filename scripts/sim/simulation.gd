@@ -263,6 +263,8 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 			core[pid] = nid
 		n.route_set = politics.default_route_set(n)
 		economy.init_nation(n)
+		for t in entry.get("techs", []):
+			n.techs[String(t)] = true     # e.g. island peoples start able to sail
 	for n in nations.nations.values():
 		if n.tag == player_tag:
 			player = n.id
