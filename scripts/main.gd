@@ -991,6 +991,10 @@ func _rt_process(delta: float) -> void:
 		Prof.add("rt: labels rebuild", _p2)
 	# the panels, part by part so no frame carries all of them
 	_rt_ui_t += delta
+	if _rt_ui_due and _rt_ui_parts.is_empty() and Time.get_ticks_msec() - _rt_ui_last >= RT_UI_GAP_MSEC:
+		_rt_ui_due = false
+		_rt_ui_last = Time.get_ticks_msec()
+		_rt_ui_parts = ["top", "province", "nation", "alerts", "wars", "tips"]
 	if _rt_ui_parts.size() > 0 and _rt_ui_t > 0.05:
 		_rt_ui_t = 0.0
 		var part: String = _rt_ui_parts.pop_front()
@@ -1002,6 +1006,9 @@ var _rt_labels_dirty := false
 var _rt_days_done := 0
 var _rt_rate_t := 0.0
 var _rt_ui_parts := []
+var _rt_ui_due := false
+var _rt_ui_last := -100000
+const RT_UI_GAP_MSEC := 500
 
 
 func _rt_day() -> void:
@@ -1171,7 +1178,9 @@ func _rt_new_month() -> void:
 	for uid in unit_layer.selected_ids.keys():
 		if sim.military.find_unit(uid).is_empty():
 			unit_layer.selected_ids.erase(uid)
-	_rt_ui_parts = ["top", "province", "nation", "alerts", "wars", "tips"]
+	# at high speed months pass several times a second: the panels (30-40 ms
+	# for the top bar alone) are rebuilt at most about twice a second
+	_rt_ui_due = true
 	_sync_music()
 	if me != null and me.exiled and not _rt_exiled:
 		ui.show_exiled()
