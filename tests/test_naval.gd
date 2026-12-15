@@ -150,8 +150,8 @@ func _init() -> void:
 	sim.military._sea_battle([u, mine], [raider], near)
 	ok(sim.next_battle_id == bid + 1 and sim.battles.size() >= mini(nb + 1, Military.MAX_BATTLES), "a sea fight makes a battle record")
 	var rep: Dictionary = sim.battles[-1]
-	ok(bool(rep.get("naval", false)) and int(rep["a"]["count"]) == 2 and int(rep["d"]["count"]) == 1 and (rep["phases"] as Array).size() == 2,
-		"the record names both fleets and the ramming and boarding (%s)" % rep.get("why", ""))
+	ok(bool(rep.get("naval", false)) and int(rep["a"]["count"]) == 2 and int(rep["d"]["count"]) == 1 and (rep["phases"] as Array).size() == 3,
+		"the record names both fleets and the missiles, ramming and boarding (%s)" % rep.get("why", ""))
 	# the computer keeps a fleet against an enemy across the water, and sends it out
 	var NA = load("res://scripts/sim/naval_ai.gd")
 	ok(NA.warship_type(sim, me) >= 0 and not bool(sim.rules.units[NA.warship_type(sim, me)].get("transport", false)), "a warship type (not a transport)")
@@ -161,6 +161,9 @@ func _init() -> void:
 	me.manpower = 2000.0
 	var q0 := sim.recruit_queue.size()
 	sim.realtime = true     # the fleet rules are for the real-time war
+	var hb: int = NA.home_port(sim, me)    # the player's ships need a harbour building (fleets.gd)
+	if hb > 0:
+		sim.buildings[hb] |= 1 << int(sim.rules.building_index["harbor"])
 	NA.yearly(sim, me)
 	sim.realtime = false
 	ok(sim.recruit_queue.size() > q0 or NA.warships_of(sim, me.id).size() >= NA.fleet_target(sim, me), "the computer orders warships")

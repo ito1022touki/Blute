@@ -55,6 +55,8 @@ func _status(a: Dictionary) -> Array:
 
 
 func refresh() -> void:
+	if ui != null and ui.fleet_bar != null and is_instance_valid(ui.fleet_bar):
+		ui.fleet_bar.refresh()     # the fleet cards follow the same pick
 	if sim == null or sim.player == 0:
 		visible = false
 		return

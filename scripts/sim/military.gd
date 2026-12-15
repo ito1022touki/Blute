@@ -428,6 +428,8 @@ func can_recruit(n: NationRegistry.Nation, pid: int, t: int) -> String:
 			return "내 땅에서만 모집할 수 있습니다"
 		if d.get("naval", false) and not sim.map.get_province(pid).get("coastal", false):
 			return "배는 해안에서만 만듭니다"
+		if d.get("naval", false) and n.id == sim.player and not sim.has_building(pid, "harbor"):
+			return "배는 항구가 있는 도시에서만 만듭니다. 먼저 이 땅에 항구를 지으세요"
 		if sim.civ.on() and not d.get("naval", false) and sim.civ.free_places(n.id) <= 0:
 			return "부대를 둘 빈 땅이 없습니다 (한 땅에 한 부대)"
 		if sim.realtime:
@@ -1473,18 +1475,10 @@ func _sea_crossing_blocked(u: Dictionary, from: int, to: int) -> bool:
 
 ## Ships caught in a port taken by enemy soldiers flee to the nearest friendly port or sink.
 func _sea_battle(attackers: Array, foes: Array, pid: int) -> bool:
-	var ap := 0.0
-	for v in attackers:
-		ap += float(unit_def(v)["attack"]) * float(v["hp"]) / 100.0
-	var dp := 0.0
-	for v in foes:
-		dp += float(unit_def(v)["defense"]) * float(v["hp"]) / 100.0
-	var r := ap / maxf(dp, 0.1) * _roll()
-	var al := _hit(attackers, clampf(22.0 / maxf(r, 0.2), 5.0, 50.0))
-	var dl := _hit(foes, clampf(22.0 * r, 5.0, 50.0))
-	NavalWar.record(sim, attackers, foes, pid, r > 1.0, al, dl)
+	# three phases: missiles, ramming, boarding (NavalWar.fight)
+	var won := NavalWar.fight(sim, attackers, foes, pid)
 	_remove_dead()
-	return r > 1.0 and float(attackers[0]["hp"]) > 5.0
+	return won and float(attackers[0]["hp"]) > 5.0
 
 
 func _expel_ships(nid: int, pid: int) -> void:

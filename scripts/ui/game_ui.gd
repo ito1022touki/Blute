@@ -63,6 +63,7 @@ var done_cards: DoneCards              ## finished-work cards (progress_chip / d
 var selected_pid := 0
 var settle_picker: SettlePicker    ## several provinces to settle at once (settle_picker.gd)
 var army_bar: ArmyBar
+var fleet_bar = null            ## the player's fleets (fleet_bar.gd)
 ## the units picked on the map (unit id -> true), set by the main scene
 var picked_units := {}
 
@@ -1543,6 +1544,13 @@ func show_hud() -> void:
 	army_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	army_bar.set_meta("ui_name", "군 막대")
 	_hud.add_child(army_bar)
+	# the player's fleets, bottom right above the news (fleet_bar.gd)
+	fleet_bar = preload("res://scripts/ui/fleet_bar.gd").new()
+	fleet_bar.setup(sim, self)
+	_place(fleet_bar, Control.PRESET_BOTTOM_RIGHT, -330, -BOTTOM_H - 330, -72, -BOTTOM_H - 52)
+	fleet_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	fleet_bar.set_meta("ui_name", "함대 막대")
+	_hud.add_child(fleet_bar)
 	refresh()
 
 
@@ -1789,6 +1797,8 @@ func refresh() -> void:
 	_refresh_notices()
 	if army_bar != null and is_instance_valid(army_bar):
 		army_bar.refresh()
+	if fleet_bar != null and is_instance_valid(fleet_bar):
+		fleet_bar.refresh()
 	Prof.add("  ui: wars, notices", _pt)
 	_pt = Prof.t()
 	RichTip.apply_tree(_hud)
@@ -2503,6 +2513,8 @@ func _fill_province() -> void:
 				ub.disabled = why2 != ""
 				_cost_tint(ub, why2)
 				ub.tooltip_text = ("%s 모집 (" + ("훈련 %d주" % sim.campaign.train_weeks(ti) if sim.realtime else "다음 턴에 나옵니다") + ")\n공격 %d, 방어 %d, 이동 %d\n%s, 유지비 %.1f%s") % [d["name"], d["attack"], d["defense"], d["moves"], UiText.cost(d["cost_gold"], d["cost_prod"], d["manpower"]), d["upkeep"], ("\n\n" + why2) if why2 != "" else ""]
+				if d.get("naval", false):
+					ub.tooltip_text += "\n배는 항구(건물)가 있는 해안 도시에서만 만듭니다. 같은 항구의 배는 함대로 묶을 수 있습니다"
 				var res := sim.military.resource_of(ti) if sim.realtime else ""
 				if res != "":
 					ub.tooltip_text += "\n%s: %d / %d 부대분 (땅에서 나옵니다)" % [Military.RESOURCE_NAME[res],

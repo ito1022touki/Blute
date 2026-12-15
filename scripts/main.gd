@@ -1489,10 +1489,12 @@ func _save_screenshot(path: String) -> void:
 					me.gold = 600.0
 					_refresh_map()
 					ui.refresh()
-			if opts.has("seatip") and sea_layer != null:      # screenshot only: the sea card at x,y on the map
-				var st := String(opts["seatip"]).split(",")
-				if st.size() == 2:
-					sea_layer.pin_tip = Vector2(float(st[0]), float(st[1]))
+			if sea_layer != null:
+				sea_layer.set("no_mouse", true)     # screenshots: the parked cursor shows no sea card
+				if opts.has("seatip"):               # ...unless asked for one at x,y on the map
+					var st := String(opts["seatip"]).split(",")
+					if st.size() == 2:
+						sea_layer.set("pin_tip", Vector2(float(st[0]), float(st[1])))
 			if opts.has("hover"):
 				var hv := String(opts["hover"])
 				_shot_hover = int(hv) if hv.is_valid_int() else (sim.player_nation().capital if sim.player_nation() else 0)

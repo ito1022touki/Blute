@@ -339,6 +339,7 @@ func advance_day() -> void:
 	_p = Prof.t()
 	fronts.tick_day()
 	Prof.add("sim: fronts day", _p)
+	FleetsRule.tick_day(self)     # fleet missions and winter storms (fleets.gd)
 	day += 1
 	year = year0 + float(day) / DAYS_PER_YEAR
 	_p = Prof.t()
@@ -1040,3 +1041,6 @@ func _int_keys_units(list: Array) -> Array:
 			path.append(int(x))
 		u["path"] = path
 	return list
+
+
+const FleetsRule := preload("res://scripts/sim/fleets.gd")
