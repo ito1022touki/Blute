@@ -1,0 +1,225 @@
+extends SceneTree
+## Left-button drags on the map: box select, offensive arrow from a division,
+## painted front stretch, painted fallback line, a plain click still answering
+## an army tool, and Esc cancelling a drag. Mouse events are fed to the viewport.
+
+var fails := 0
+var main: Node
+
+
+func check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+	if not ok:
+		fails += 1
+
+
+func scr(world: Vector2) -> Vector2:
+	return main.get_viewport().get_canvas_transform() * world
+
+
+func press(at: Vector2, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.position = at
+	e.global_position = at
+	main.get_viewport().push_input(e, true)
+
+
+func move(at: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = at
+	e.global_position = at
+	main.get_viewport().push_input(e, true)
+
+
+## press, drag through the points, release, all in one frame
+func drag(pts: Array) -> void:
+	press(pts[0], true)
+	for i in range(1, pts.size()):
+		var a: Vector2 = pts[i - 1]
+		var b: Vector2 = pts[i]
+		for k in range(1, 9):
+			move(a.lerp(b, k / 8.0))
+	press(pts[-1], false)
+
+
+func center(pid: int) -> Vector2:
+	return main.map_data.get_province(pid)["center"]
+
+
+func _initialize() -> void:
+	root.size = Vector2i(1600, 900)
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	main._on_start("res://data/scenarios/ancient.json")
+	await process_frame
+	var sim: Simulation = main.sim
+	var han := sim.nation_by_tag("HAN")
+	var xio := sim.nation_by_tag("XIO")
+	main._on_nation_chosen(han.id)
+	await process_frame
+	sim.diplomacy.declare_war(han.id, xio.id)
+	var ids := []
+	for u in sim.military.land_units_of(han.id):
+		ids.append(int(u["id"]))
+	var a := sim.fronts.create(han.id, ids)
+	sim.fronts.set_front(a, xio.id)
+	for k in 30:
+		main._rt_day()
+	main.ui._clear(main.ui._dialog_layer)
+	main.ui._moment_pick = {}
+	if main.ui._moment_view != null and is_instance_valid(main.ui._moment_view):
+		main.ui._moment_view.free()
+	main.ui._moment_view = null
+	var us := sim.fronts.units_in(a)
+	check(us.size() >= 3, "Han has an army of %d divisions" % us.size())
+	# look at the army from close by
+	var mid := Vector2.ZERO
+	for u in us:
+		mid += sim.campaign.visual_pos(u, sim.day_frac)
+	mid /= us.size()
+	main.camera.position = mid
+	main.camera.zoom = Vector2(1.2, 1.2)
+	await process_frame
+	await process_frame
+	var vp := Vector2(main.get_viewport().get_visible_rect().size)
+	var safe := Rect2(vp * Vector2(0.25, 0.18), vp * Vector2(0.5, 0.5))
+
+	# 1. box select: a box around every division that shows in the safe middle
+	var inside := []
+	for u in sim.units:
+		if int(u["n"]) == han.id and safe.has_point(scr(sim.campaign.visual_pos(u, sim.day_frac))):
+			inside.append(int(u["id"]))
+	main.unit_layer.selected_ids.clear()
+	drag([safe.position, safe.end])
+	var got: Array = main.unit_layer.selected_ids.keys()
+	check(not inside.is_empty() and got.size() >= inside.size(), "box picks the %d divisions inside (got %d)" % [inside.size(), got.size()])
+	var stray := 0
+	for uid in got:
+		if not inside.has(int(uid)):
+			var su := sim.military.find_unit(int(uid))
+			if not safe.grow(6).has_point(scr(sim.campaign.visual_pos(su, sim.day_frac))):
+				stray += 1
+	check(stray == 0, "box picks nothing outside it (%d strays)" % stray)
+
+	# 2. arrow: grab a division of the army, drop on enemy land across the line
+	var info: Dictionary = sim.fronts.army_line_info(a)
+	var across: Array = info["across"]
+	check(not across.is_empty(), "the army faces enemy land")
+	var grab: Dictionary = {}
+	for u in us:
+		var at := scr(sim.campaign.visual_pos(u, sim.day_frac))
+		if Rect2(Vector2(40, 120), vp - Vector2(80, 360)).has_point(at):
+			grab = u
+			break
+	var tgt := -1
+	if not grab.is_empty():
+		var best := INF
+		for q in across:
+			var at2 := scr(center(int(q)))
+			if Rect2(Vector2(40, 120), vp - Vector2(80, 360)).has_point(at2) and main.map_view.province_at_world(center(int(q))) == int(q):
+				var d := at2.distance_to(scr(sim.campaign.visual_pos(grab, sim.day_frac)))
+				if d < best:
+					best = d
+					tgt = int(q)
+	check(not grab.is_empty() and tgt > 0, "a division and an enemy province are on screen")
+	if tgt > 0:
+		drag([scr(sim.campaign.visual_pos(grab, sim.day_frac)), scr(center(tgt))])
+		check(int(a["arrow"]) == tgt, "dragging from the army to enemy land sets the arrow (%d, wanted %d)" % [int(a["arrow"]), tgt])
+		check(main.ui.army_bar.sel == int(a["id"]), "the army is picked in the bar")
+
+	# 3. front: arm the tool, drag along two neighbouring provinces of the line
+	var full: Array = sim.fronts.front_line(han.id, xio.id)
+	var p1 := -1
+	var p2 := -1
+	for p in full:
+		if not Rect2(Vector2(40, 120), vp - Vector2(80, 360)).has_point(scr(center(int(p)))):
+			continue
+		if main.map_view.province_at_world(center(int(p))) != int(p):
+			continue
+		for q in sim.neighbors_of(int(p)):
+			if full.has(q) and main.map_view.province_at_world(center(q)) == q and Rect2(Vector2(40, 120), vp - Vector2(80, 360)).has_point(scr(center(q))):
+				p1 = int(p)
+				p2 = q
+				break
+		if p1 > 0:
+			break
+	check(p1 > 0, "two neighbouring line provinces on screen")
+	if p1 > 0:
+		main._army_command("front", int(a["id"]))
+		drag([scr(center(p1)), scr(center(p2))])
+		var seg: Array = a.get("seg", [])
+		check(seg.has(p1) and seg.has(p2), "the painted stretch holds both provinces (%s)" % str(seg))
+		check(seg.size() < full.size(), "the stretch is shorter than the whole border (%d < %d)" % [seg.size(), full.size()])
+		check(sim.fronts.army_line(a).size() == seg.size(), "the army's line is the stretch")
+		check(int(a["vs"]) == xio.id, "the stretch faces the Xiongnu")
+	# 4. a plain click with the tool armed still takes the whole border
+	main._army_command("front", int(a["id"]))
+	if tgt > 0:
+		press(scr(center(tgt)), true)
+		press(scr(center(tgt)), false)
+		check(not a.has("seg") and int(a["vs"]) == xio.id, "a click takes the whole border again")
+	# 5. fallback: paint over two of our own provinces behind the line
+	var own := []
+	for p in sim.provinces_of(han.id):
+		if full.has(p) or main.map_view.province_at_world(center(p)) != p:
+			continue
+		if Rect2(Vector2(40, 120), vp - Vector2(80, 360)).has_point(scr(center(p))):
+			own.append(p)
+	var f1 := -1
+	var f2 := -1
+	for p in own:
+		for q in sim.neighbors_of(int(p)):
+			if own.has(q):
+				f1 = int(p)
+				f2 = q
+				break
+		if f1 > 0:
+			break
+	check(f1 > 0, "two neighbouring own provinces on screen")
+	if f1 > 0:
+		main._army_command("fallback", int(a["id"]))
+		drag([scr(center(f1)), scr(center(f2))])
+		check(bool(a["fb"]), "painting a fallback line falls back")
+		var fbl: Array = a.get("fbl", [])
+		check(fbl.has(f1) and fbl.has(f2), "the fallback line holds the painted provinces (%s)" % str(fbl))
+		check(sim.fronts.army_fallback(a).has(f1), "the army stands on the painted line")
+		main._army_command("fallback", int(a["id"]))
+		check(not bool(a["fb"]) and not a.has("fbl"), "the button takes the army back to the front")
+	# 6. Esc cancels a drag in progress
+	main.unit_layer.selected_ids.clear()
+	press(safe.position, true)
+	move(safe.position + Vector2(60, 60))
+	move(safe.end)
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	main.get_viewport().push_input(esc, true)
+	press(safe.end, false)
+	check(main.unit_layer.selected_ids.is_empty(), "Esc cancels the box")
+	check(main.drag_layer.kind == "", "nothing is left drawn after Esc")
+	# 7. a click without a drag still picks a province
+	press(scr(center(f1 if f1 > 0 else han.capital)), true)
+	press(scr(center(f1 if f1 > 0 else han.capital)), false)
+	check(main.ui.selected_pid == (f1 if f1 > 0 else han.capital), "a click still picks the province")
+	# 8. a painted stretch survives a save
+	if p1 > 0:
+		main._army_command("front", int(a["id"]))
+		drag([scr(center(p1)), scr(center(p2))])
+		var d := sim.fronts.to_dict()
+		var back: Dictionary = JSON.parse_string(JSON.stringify(d))
+		sim.fronts.load_dict(back)
+		var a2 := sim.fronts.army(int(a["id"]))
+		check((a2.get("seg", []) as Array).has(p1) and typeof((a2["seg"] as Array)[0]) == TYPE_INT, "the stretch is kept through a save")
+	# 9. a big-news banner never sits behind an event window
+	var ui = main.ui
+	ui.triumph("시험 함락", "시험", true)
+	check(ui._triumph_band != null, "the banner shows on an empty screen")
+	ui.dialog("시험 사건", "본문", [["확인", func(): pass]])
+	check(ui._triumph_band == null, "an event window takes the banner away")
+	ui.triumph("시험 함락 2", "시험", true)
+	check(ui._triumph_band == null, "no banner opens while an event window is up")
+	print("FAILURES %d" % fails)
+	quit(1 if fails > 0 else 0)

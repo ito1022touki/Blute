@@ -1590,14 +1590,14 @@ func _draw_fronts(zoom: float, view: Rect2, shifts: Array, now: float, fx: int) 
 			var p := int(u["p"])
 			held[p] = float(held.get(p, 0.0)) + sim.military._power(u, false)
 		if vs != 0:
-			var info: Dictionary = fr.line_info(nid, vs)
+			var info: Dictionary = fr.army_line_info(a)
 			var thr := {}
 			for p in info["line"]:
 				thr[p] = fr.threat_at(nid, vs, int(p))
 			# one continuous line along the border: the midpoints of neighbouring
 			# (ours, theirs) pairs are joined, so the front reads as a line, not sticks
 			var pairs: Array = info["pairs"]
-			var ckey := "%d:%d:%d" % [int(a["id"]), vs, sim.day]
+			var ckey := "%d:%d:%d:%d" % [int(a["id"]), vs, sim.day, (a.get("seg", []) as Array).hash()]
 			var cached: Array = _front_cache.get(ckey, [])
 			if cached.is_empty():
 				cached = _front_segments(pairs, thr, held)
@@ -1621,7 +1621,7 @@ func _draw_fronts(zoom: float, view: Rect2, shifts: Array, now: float, fx: int) 
 					if view.grow(80).has_point(m):
 						draw_circle(m, w * 0.5, dt[1])
 			if bool(a["fb"]):
-				for p in fr.fallback_line(nid, vs):
+				for p in fr.army_fallback(a):
 					var c: Vector2 = map_data.get_province(int(p))["center"]
 					for dx in shifts:
 						var at := c + Vector2(dx, 0)
@@ -1757,7 +1757,7 @@ func _arrow_route(a: Dictionary, start: Vector2, end: Vector2, tgt: int) -> Pack
 func _draw_arrow(a: Dictionary, tgt: int, zoom: float, view: Rect2, shifts: Array, now: float, fx: int) -> void:
 	var fr := sim.fronts
 	var end: Vector2 = map_data.get_province(tgt)["center"]
-	var line: Array = fr.front_line(int(a["n"]), int(a["vs"])) if int(a["vs"]) != 0 else []
+	var line: Array = fr.army_line(a) if int(a["vs"]) != 0 else []
 	var start := Vector2.ZERO
 	if line.is_empty():
 		var us := fr.units_in(a)

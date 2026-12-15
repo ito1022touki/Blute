@@ -478,6 +478,8 @@ func triumph(title: String, sub: String, good: bool) -> void:
 	# headline takes the place of the older one
 	if _triumph_band != null and is_instance_valid(_triumph_band):
 		_triumph_band.queue_free()
+	if has_dialog():
+		return              # a scroll is open: the band would sit behind it; the news line keeps it
 	var accent := UiTheme.GILT if good else UiTheme.BAD
 	var band := PanelContainer.new()
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4974,6 +4976,11 @@ func dialog(title: String, body: String, options: Array, seed := -1.0, tint := U
 	_next_art = ""
 	Sfx.play("scroll")
 	_sync_speed()
+	if _triumph_band != null and is_instance_valid(_triumph_band):
+		# a headline band under the scroll would be half hidden: it gives way
+		var tb := _triumph_band
+		_triumph_band = null
+		tb.create_tween().tween_property(tb, "modulate:a", 0.0, 0.15).finished.connect(tb.queue_free)
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0, 0, 0.22 if seed >= 0.0 else 0.4)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -5280,7 +5287,7 @@ func start_guide() -> void:
 
 
 func _show_game_menu() -> void:
-	dialog("메뉴", ("스페이스: 시간 멈추기와 흐르기\n+ / -: 빠르기\n" if sim.realtime else "스페이스: 턴 넘기기\n") + "1~6: 지도 바꾸기 (두루마리가 떠 있으면 그 번호 고르기)\n왼쪽 클릭: 지역과 내 부대 고르기\n오른쪽 클릭: 고른 부대 보내기\nTab: 장부 접고 펴기\nU: 병종 도감\nM: 소리 끄고 켜기\nF5 저장, F9 불러오기\nF11 전체 화면", [["계속하기", func(): pass], ["길잡이 다시 보기", func():
+	dialog("메뉴", ("스페이스: 시간 멈추기와 흐르기\n+ / -: 빠르기\n" if sim.realtime else "스페이스: 턴 넘기기\n") + "1~6: 지도 바꾸기 (두루마리가 떠 있으면 그 번호 고르기)\n왼쪽 클릭: 지역과 내 부대 고르기\n왼쪽 끌기: 상자 안 사단 고르기 (Shift 더하기)\n군 사단을 끌어 적 땅에 놓기: 공세 화살표\n오른쪽 클릭: 고른 부대 보내기\n오른쪽·가운데 끌기: 지도 옮기기\nEsc: 끄는 중 취소\nTab: 장부 접고 펴기\nU: 병종 도감\nM: 소리 끄고 켜기\nF5 저장, F9 불러오기\nF11 전체 화면", [["계속하기", func(): pass], ["길잡이 다시 보기", func():
 		Hints.reset()
 		start_guide()], ["빠른 저장 (F5)", func(): save_requested.emit()],
 		["빠른 저장 불러오기 (F9)", func(): quickload_requested.emit()], ["만든 이와 사용 허가", func(): show_credits()], ["처음 화면으로", func(): menu_requested.emit()]], -1.0, UiTheme.GILT, _sound_panel())

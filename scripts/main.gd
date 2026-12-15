@@ -105,6 +105,10 @@ func _ready() -> void:
 	map_view.set_quality(DisplayPrefs.effects())
 	unit_layer.setup(sim, map_data)
 	unit_layer.visible = false
+	drag_layer = DragLayer.new()
+	drag_layer.map_data = map_data
+	drag_layer.font = UiTheme.bold if UiTheme.bold != null else ThemeDB.fallback_font
+	add_child(drag_layer)
 	labels.setup(sim, map_data)
 	city_layer.setup(sim, labels, map_data)
 	camera.setup(Vector2(map_data.width, map_data.height))
@@ -547,6 +551,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			if _drag_ok():
+				_drag_press(mb)
+				return
 			if _army_pick != "":
 				_army_pick_at(map_view.province_at_world(get_global_mouse_position()))
 				return
@@ -587,6 +594,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_SPACE, KEY_ENTER:
 				_end_turn_pressed()
 			KEY_ESCAPE:
+				if _drag_cancel():
+					return
 				if _army_pick != "":
 					_army_pick = ""
 					ui.toast("취소했습니다")
@@ -793,6 +802,7 @@ func _menu_view() -> void:
 
 func _process(delta: float) -> void:
 	var _pt := Prof.t()
+	_process_drag()
 	_process_body(delta)
 	Prof.add("main process", _pt)
 
@@ -1203,6 +1213,8 @@ func _save_screenshot(path: String) -> void:
 							best = up
 					spid = best
 				_click(spid)
+			if opts.has("dragdemo"):
+				_shot_drag(String(opts["dragdemo"]))
 			_shot_hover = -1
 			if opts.has("exile") and sim.player_nation() != null:
 				# screenshot only: the player's land passes to a neighbour and the court goes abroad
@@ -1451,6 +1463,11 @@ func _save_screenshot(path: String) -> void:
 		ui._show_game_menu()
 		for i in 4:
 			await get_tree().process_frame
+	if opts.has("hint"):
+		ui.start_hints()
+		ui.hints.show_hint(String(opts["hint"]))
+		for i in 4:
+			await get_tree().process_frame
 	if opts.has("thinking"):
 		ui.thinking(true)
 	if opts.has("triumph"):
@@ -1677,9 +1694,312 @@ func _bench_print(what: String, frames: PackedFloat32Array, cpu: float, gpu: flo
 
 
 
+# ================================================================== mouse drags
+#
+# A left press on the map waits to see whether it is a click or a drag. A click
+# does what it always did (pick a province, answer an army tool). A drag:
+#   from empty map         a box that picks our divisions (Shift adds)
+#   from a division in an army   an offensive arrow, dropped on enemy land
+#   from a division in no army   a move order, dropped on any province
+#   with '전선 긋기' armed      paints the stretch of border the army holds
+#   with '후퇴선' armed         paints the line it falls back to
+# Esc while the button is held cancels.
+
+const DRAG_START := 8.0      ## screen pixels the mouse moves before a press is a drag
+const UNIT_GRAB := 26.0      ## screen pixels from a division that count as grabbing it
+
+var drag_layer: DragLayer
+var _l_down := false
+var _l_drag := false
+var _l_press := Vector2.ZERO     ## screen
+var _l_world := Vector2.ZERO     ## map
+var _l_kind := ""
+var _l_army := 0
+var _l_stroke: Array = []        ## provinces passed, in order
+var _l_last_world := Vector2.ZERO
+
+
+func _drag_ok() -> bool:
+	return in_game and not picking and sim.realtime and sim.player != 0 and not sim.civ.on() \
+			and sim.era_rule("war_mode") == "units" and not ui.has_dialog()
+
+
+func _to_screen(world: Vector2) -> Vector2:
+	return get_viewport().get_canvas_transform() * world
+
+
+## The division of ours under the mouse, if any (the nearest within reach).
+func _my_unit_near(screen: Vector2) -> Dictionary:
+	var best := {}
+	var bd := UNIT_GRAB
+	var w := float(map_data.width)
+	for u in sim.units:
+		if int(u["n"]) != sim.player:
+			continue
+		var at := sim.campaign.visual_pos(u, sim.day_frac)
+		for dx in [-w, 0.0, w]:
+			var d := _to_screen(at + Vector2(dx, 0)).distance_to(screen)
+			if d < bd:
+				bd = d
+				best = u
+	return best
+
+
+func _drag_press(mb: InputEventMouseButton) -> void:
+	_l_down = true
+	_l_drag = false
+	_l_press = mb.position
+	_l_world = get_global_mouse_position()
+	_l_last_world = _l_world
+	_l_stroke = []
+	_l_army = 0
+	if _army_pick in ["front", "fallback", "arrow"]:
+		_l_kind = _army_pick
+		_l_army = _army_pick_id
+		return
+	_l_kind = "box"
+	var u := _my_unit_near(mb.position)
+	if not u.is_empty() and not sim.military.is_naval(u):
+		var ar := int(u.get("ar", 0))
+		if ar > 0 and not sim.fronts.army(ar).is_empty():
+			_l_kind = "arrow"
+			_l_army = ar
+			_l_world = sim.campaign.visual_pos(u, sim.day_frac)
+		else:
+			_l_kind = "move"
+			if not unit_layer.selected_ids.has(int(u["id"])):
+				_select_units_at(int(u["p"]))
+			_l_world = sim.campaign.visual_pos(u, sim.day_frac)
+
+
+func _input(event: InputEvent) -> void:
+	if not _l_down:
+		return
+	if event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if not _l_drag and mm.position.distance_to(_l_press) >= DRAG_START:
+			_l_drag = true
+			_drag_begin()
+		if _l_drag:
+			_drag_update(mm.position)
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
+			_l_down = false
+			get_viewport().set_input_as_handled()
+			if _l_drag:
+				_drag_finish(mb)
+			else:
+				drag_layer.clear()
+				var pid := map_view.province_at_world(get_canvas_transform().affine_inverse() * _l_press)
+				if _army_pick != "":
+					_army_pick_at(pid)
+				else:
+					_click(pid)
+
+
+func _process_drag() -> void:
+	# a release that never reached us (over a panel, outside the window) ends the drag
+	if _l_down and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_l_down = false
+		if _l_drag:
+			var fake := InputEventMouseButton.new()
+			fake.position = get_viewport().get_mouse_position()
+			_drag_finish(fake)
+		else:
+			drag_layer.clear()
+
+
+func _drag_begin() -> void:
+	drag_layer.kind = _l_kind
+	drag_layer.from = _l_world
+	drag_layer.trail = PackedVector2Array([_l_world])
+	if _l_kind == "arrow":
+		# the arrow leaves from the division that was grabbed (or the press point)
+		ui.army_bar.sel = _l_army
+		ui.army_bar._sig = ""
+		ui.army_bar.refresh()
+	if _l_kind in ["front", "fallback"]:
+		_stroke_add(map_view.province_at_world(_l_world))
+
+
+func _stroke_add(pid: int) -> void:
+	if pid > 0 and (_l_stroke.is_empty() or int(_l_stroke[-1]) != pid) and not _l_stroke.has(pid):
+		_l_stroke.append(pid)
+
+
+func _drag_update(screen: Vector2) -> void:
+	var world := get_canvas_transform().affine_inverse() * screen
+	drag_layer.to = world
+	match _l_kind:
+		"box":
+			drag_layer.box = Rect2(_l_press, screen - _l_press).abs()
+			drag_layer.label = "사단 %d개" % _box_units(drag_layer.box).size()
+		"front", "fallback":
+			# fill the gap of a fast stroke so no province is skipped
+			var step := 6.0 / maxf(get_canvas_transform().get_scale().x, 0.0001)
+			var n := int(ceil(_l_last_world.distance_to(world) / step))
+			for i in range(1, n + 1):
+				_stroke_add(map_view.province_at_world(_l_last_world.lerp(world, float(i) / n)))
+			_l_last_world = world
+			drag_layer.trail.append(world)
+			if _l_kind == "front":
+				var r: Array = sim.fronts.paint_front(sim.player, _l_stroke)
+				drag_layer.marked = r[1]
+				drag_layer.label = "전선 %d곳" % (r[1] as Array).size() if int(r[0]) != 0 else "전쟁 중인 적과 맞닿은 국경 위로 끄세요"
+			else:
+				drag_layer.marked = sim.fronts.paint_fallback(sim.player, _l_stroke)
+				drag_layer.label = "후퇴선 %d곳" % drag_layer.marked.size() if not drag_layer.marked.is_empty() else "내 땅 위로 끄세요"
+		"arrow", "move":
+			var pid := map_view.province_at_world(world)
+			drag_layer.target = pid
+			if _l_kind == "arrow":
+				drag_layer.ok = pid > 0 and sim.diplomacy.at_war_with(sim.player, sim.controller[pid])
+				drag_layer.label = ("공세 목표: " + sim.place_name(pid)) if drag_layer.ok else "전쟁 중인 적의 땅에 놓으세요"
+			else:
+				drag_layer.ok = pid > 0
+				drag_layer.label = ("보내기: " + sim.place_name(pid)) if pid > 0 else ""
+	drag_layer.queue_redraw()
+
+
+## Screenshot only: freeze one drag halfway so its preview can be seen.
+func _shot_drag(kind: String) -> void:
+	var arms: Array = sim.fronts.armies_of(sim.player)
+	if arms.is_empty():
+		return
+	var a: Dictionary = arms[0]
+	var line: Array = sim.fronts.army_line(a)
+	if line.is_empty():
+		return
+	var cen := func(pid: int) -> Vector2: return map_data.get_province(pid)["center"]
+	camera.position = cen.call(int(line[line.size() / 2]))
+	camera.force_update_scroll()
+	_l_stroke = []
+	_l_army = int(a["id"])
+	match kind:
+		"box":
+			var us: Array = sim.fronts.units_in(a)
+			var r := Rect2(_to_screen(sim.campaign.visual_pos(us[0], sim.day_frac)), Vector2.ZERO)
+			for i in range(us.size()):
+				r = r.expand(_to_screen(sim.campaign.visual_pos(us[i], sim.day_frac)))
+			_l_kind = "box"
+			_l_press = r.position - Vector2(30, 30)
+			_drag_begin()
+			_drag_update(r.end + Vector2(30, 30))
+		"arrow":
+			var us: Array = sim.fronts.units_in(a)
+			_l_kind = "arrow"
+			_l_world = sim.campaign.visual_pos(us[0], sim.day_frac)
+			_drag_begin()
+			var tg := 0
+			var info: Dictionary = sim.fronts.army_line_info(a)
+			for q in info["across"]:
+				for q2 in sim.neighbors_of(int(q)):
+					if sim.diplomacy.at_war_with(sim.player, sim.controller[q2]) and not (info["across"] as Array).has(q2):
+						tg = int(q2)
+			if tg == 0:
+				tg = int(info["across"][0])
+			_drag_update(_to_screen(cen.call(tg)))
+		"front", "fallback":
+			var path: Array = line if kind == "front" else sim.fronts.army_fallback(a)
+			var half := maxi(2, path.size() * 2 / 3)
+			_l_kind = kind
+			_l_world = cen.call(int(path[0]))
+			_l_last_world = _l_world
+			_drag_begin()
+			for i in range(1, mini(half, path.size())):
+				_drag_update(_to_screen(cen.call(int(path[i]))))
+			if path.size() < 2:
+				_drag_update(_to_screen(_l_world + Vector2(40, 10)))
+
+
+## Our divisions whose marks lie inside a box of screen pixels.
+func _box_units(r: Rect2) -> Array:
+	var out := []
+	var w := float(map_data.width)
+	var rr := r.grow(4.0)
+	for u in sim.units:
+		if int(u["n"]) != sim.player:
+			continue
+		var at := sim.campaign.visual_pos(u, sim.day_frac)
+		for dx in [-w, 0.0, w]:
+			if rr.has_point(_to_screen(at + Vector2(dx, 0))):
+				out.append(u)
+				break
+	return out
+
+
+func _drag_finish(mb: InputEventMouseButton) -> void:
+	var kind := _l_kind
+	var screen := mb.position
+	var world := get_canvas_transform().affine_inverse() * screen
+	var pid := map_view.province_at_world(world)
+	drag_layer.clear()
+	var a := sim.fronts.army(_l_army)
+	match kind:
+		"box":
+			var got := _box_units(Rect2(_l_press, screen - _l_press).abs())
+			if not Input.is_key_pressed(KEY_SHIFT):
+				unit_layer.selected_ids.clear()
+			var armies := {}
+			for u in got:
+				unit_layer.selected_ids[int(u["id"])] = true
+				armies[int(u.get("ar", 0))] = true
+			unit_layer.queue_redraw()
+			if got.is_empty():
+				return
+			if armies.size() == 1 and int(armies.keys()[0]) > 0:
+				ui.army_bar.sel = int(armies.keys()[0])
+				ui.toast("%s 사단 %d개를 골랐습니다" % [sim.fronts.army(int(armies.keys()[0]))["name"], unit_layer.selected_ids.size()])
+			else:
+				ui.toast("사단 %d개를 골랐습니다. Ctrl+1~9로 군에 넣고, 오른쪽 클릭으로 보냅니다" % unit_layer.selected_ids.size())
+			ui.army_bar._sig = ""
+			ui.army_bar.refresh()
+		"move":
+			_order_move(pid)
+		"arrow":
+			_army_pick = "arrow"
+			_army_pick_id = _l_army
+			_army_pick_at(pid)
+		"front":
+			_army_pick = ""
+			if a.is_empty():
+				return
+			var r: Array = sim.fronts.paint_front(sim.player, _l_stroke)
+			if int(r[0]) == 0 or (r[1] as Array).is_empty():
+				ui.toast("전쟁 중인 적과 맞닿은 국경 위로 끌어야 합니다. 다시 '전선 긋기'를 누르세요")
+				return
+			sim.fronts.set_segment(a, int(r[0]), r[1])
+			ui.toast("%s: %s 국경 중 %d곳을 맡습니다" % [a["name"], sim.nation(int(r[0])).name, (r[1] as Array).size()])
+		"fallback":
+			_army_pick = ""
+			if a.is_empty():
+				return
+			var line := sim.fronts.paint_fallback(sim.player, _l_stroke)
+			if line.is_empty():
+				ui.toast("내 땅 위로 끌어야 합니다. 다시 '후퇴선'을 누르세요")
+				return
+			sim.fronts.set_fallback_line(a, line)
+			ui.toast("%s: 그린 후퇴선 %d곳으로 물러납니다" % [a["name"], line.size()])
+	ui.army_bar._sig = ""
+	ui.army_bar.refresh()
+	unit_layer.queue_redraw()
+
+
+func _drag_cancel() -> bool:
+	if not _l_down:
+		return false
+	_l_down = false
+	_l_drag = false
+	_army_pick = ""
+	drag_layer.clear()
+	ui.toast("취소했습니다")
+	return true
+
+
 # ================================================================== armies and fronts
 
-var _army_pick := ""       ## "front" or "arrow": the next map click answers it
+var _army_pick := ""       ## "front", "arrow" or "fallback": the next map click or drag answers it
 var _army_pick_id := 0
 
 
@@ -1715,7 +2035,7 @@ func _army_command(kind: String, aid: int) -> void:
 				return
 			_army_pick = kind
 			_army_pick_id = aid
-			ui.toast("전선을 그을 적의 땅을 누르세요 (Esc 취소)" if kind == "front" else "공세 목표가 될 적의 땅을 누르세요 (Esc 취소)")
+			ui.toast("국경을 따라 끌면 그 구간만, 적의 땅을 한 번 누르면 국경 전체가 전선입니다 (Esc 취소)" if kind == "front" else "공세 목표가 될 적의 땅을 누르거나, 그곳까지 끄세요 (Esc 취소)")
 		"go":
 			sim.fronts.launch(a)
 			ui.toast("%s 공격 개시! 계획 보너스 +%d%%" % [a["name"], int(float(a["plan"]) / Fronts.PLAN_MAX * Fronts.PLAN_BONUS)])
@@ -1724,8 +2044,16 @@ func _army_command(kind: String, aid: int) -> void:
 			sim.fronts.stop_attack(a)
 			ui.toast("%s: 공세를 멈추고 선을 지킵니다" % a["name"])
 		"fallback":
-			sim.fronts.set_fallback(a, not bool(a["fb"]))
-			ui.toast("%s: %s" % [a["name"], "후퇴선으로 물러납니다" if bool(a["fb"]) else "다시 전선으로 나갑니다"])
+			if a.is_empty():
+				return
+			if bool(a["fb"]):
+				a.erase("fbl")
+				sim.fronts.set_fallback(a, false)
+				ui.toast("%s: 다시 전선으로 나갑니다" % a["name"])
+			else:
+				_army_pick = "fallback"
+				_army_pick_id = aid
+				ui.toast("내 땅 위로 끌어 후퇴선을 그리거나, 지도를 한 번 누르면 전선 한 칸 뒤로 물러납니다 (Esc 취소)")
 		"disband":
 			sim.fronts.disband_army(a)
 			ui.army_bar.sel = 0
@@ -1749,7 +2077,17 @@ func _army_pick_at(pid: int) -> void:
 	var kind := _army_pick
 	_army_pick = ""
 	var a := sim.fronts.army(_army_pick_id)
-	if a.is_empty() or pid <= 0:
+	if a.is_empty():
+		return
+	if kind == "fallback":
+		a.erase("fbl")
+		sim.fronts.set_fallback(a, true)
+		ui.toast("%s: 전선 한 칸 뒤로 물러납니다" % a["name"])
+		ui.army_bar._sig = ""
+		ui.army_bar.refresh()
+		unit_layer.queue_redraw()
+		return
+	if pid <= 0:
 		return
 	var c := sim.controller[pid]
 	if not sim.diplomacy.at_war_with(sim.player, c):

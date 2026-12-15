@@ -247,6 +247,123 @@ func fallback_line(nid: int, vs: int) -> Array:
 	return out if not out.is_empty() else line
 
 
+## The part of the border this army holds: the whole border with its enemy, or
+## the stretch the player painted on the map ("seg"). A painted stretch the
+## war has moved away from falls back to the whole border.
+func army_line_info(a: Dictionary) -> Dictionary:
+	var info := line_info(int(a["n"]), int(a["vs"]))
+	var seg: Array = a.get("seg", [])
+	if seg.is_empty():
+		return info
+	var keep := {}
+	for p in seg:
+		keep[int(p)] = true
+	var line := []
+	for p in info["line"]:
+		if keep.has(int(p)):
+			line.append(p)
+	if line.is_empty():
+		return info
+	var pairs := []
+	for pr in info["pairs"]:
+		if keep.has(int(pr[0])):
+			pairs.append(pr)
+	return {"line": line, "pairs": pairs, "across": info["across"]}
+
+
+func army_line(a: Dictionary) -> Array:
+	return army_line_info(a)["line"]
+
+
+## The line behind: the painted fallback line ("fbl", what of it we still hold),
+## or one province back from the army's front.
+func army_fallback(a: Dictionary) -> Array:
+	var nid := int(a["n"])
+	var fbl: Array = a.get("fbl", [])
+	if not fbl.is_empty():
+		var out := []
+		for p in fbl:
+			if sim.controller[int(p)] == nid:
+				out.append(int(p))
+		if not out.is_empty():
+			return out
+	var line := army_line(a)
+	var on := {}
+	for p in line:
+		on[p] = true
+	var out2 := []
+	var seen := {}
+	for p in line:
+		for q in sim.neighbors_of(p):
+			if on.has(q) or seen.has(q) or sim.controller[q] != nid:
+				continue
+			seen[q] = true
+			out2.append(q)
+	return out2 if not out2.is_empty() else line
+
+
+## A stretch painted by dragging over the map: the provinces of our side of the
+## border that the stroke passed over or ran right beside. Returns
+## [enemy nation, provinces]; [0, []] when the stroke touched no front.
+func paint_front(nid: int, stroke: Array) -> Array:
+	var touched := {}
+	for p in stroke:
+		touched[int(p)] = true
+	# the enemy is the one whose land the stroke met most, across a border
+	var votes := {}
+	for p in stroke:
+		var c := sim.controller[int(p)]
+		var cands := [c] if c != nid else []
+		if c == nid:
+			for q in sim.neighbors_of(int(p)):
+				cands.append(sim.controller[q])
+		for e in cands:
+			if e != nid and e != 0 and sim.diplomacy.at_war_with(nid, e):
+				votes[e] = int(votes.get(e, 0)) + 1
+	var vs := 0
+	var most := 0
+	for e in votes:
+		if int(votes[e]) > most:
+			most = int(votes[e])
+			vs = int(e)
+	if vs == 0:
+		return [0, []]
+	var seg := []
+	for p in front_line(nid, vs):
+		var near := touched.has(int(p))
+		if not near:
+			for q in sim.neighbors_of(int(p)):
+				if touched.has(q) and sim.controller[q] != nid:
+					near = true
+					break
+		if near:
+			seg.append(int(p))
+	return [vs, seg]
+
+
+## Our own provinces a painted fallback stroke passed over, in stroke order.
+func paint_fallback(nid: int, stroke: Array) -> Array:
+	var out := []
+	var seen := {}
+	for p in stroke:
+		var q := int(p)
+		if seen.has(q) or q <= 0 or sim.controller[q] != nid:
+			continue
+		seen[q] = true
+		out.append(q)
+	return out
+
+
+func set_segment(a: Dictionary, vs: int, seg: Array) -> void:
+	set_front(a, vs)
+	a["seg"] = seg.duplicate()
+
+
+func set_fallback_line(a: Dictionary, line: Array) -> void:
+	a["fbl"] = line.duplicate()
+	set_fallback(a, not line.is_empty())
+
+
 ## Enemy attack strength standing right across from a province of the line.
 func threat_at(nid: int, vs: int, p: int) -> float:
 	var t := 0.0
@@ -327,6 +444,7 @@ func _auto_army_for_player() -> void:
 func set_front(a: Dictionary, vs: int) -> void:
 	a["vs"] = vs
 	a["fb"] = false
+	a.erase("seg")
 	if not bool(a["go"]):
 		a["arrow"] = 0
 	for u in units_in(a):
@@ -384,6 +502,8 @@ func tick_day() -> void:
 			a["go"] = false
 			a["arrow"] = 0
 			a["fb"] = false
+			a.erase("seg")
+			a.erase("fbl")
 		# the staff plans while the line holds; an attack uses the plan up
 		if bool(a["go"]):
 			var burn := 0.0
@@ -424,7 +544,7 @@ func _order(a: Dictionary) -> void:
 		a["plan"] = 0.0
 		if nid == sim.player:
 			sim.notify("%s: 공세 목표 %s 점령. 새 전선에서 다음 공세를 준비합니다" % [a["name"], sim.place_name(took)], "battle", [nid], took)
-	var line := fallback_line(nid, vs) if bool(a["fb"]) else front_line(nid, vs)
+	var line := army_fallback(a) if bool(a["fb"]) else army_line(a)
 	if line.is_empty():
 		_no_line(a, us)
 		return
@@ -904,6 +1024,12 @@ func load_dict(d: Dictionary) -> void:
 		a["plan"] = float(a.get("plan", 0.0))
 		a["go"] = bool(a.get("go", false))
 		a["fb"] = bool(a.get("fb", false))
+		for k in ["seg", "fbl"]:
+			if a.has(k):
+				var ints := []
+				for p in a[k]:
+					ints.append(int(p))
+				a[k] = ints
 	_next = int(d.get("next", 1))
 	for u in sim.units:
 		for k in ["ar", "fs", "fsu", "atk"]:

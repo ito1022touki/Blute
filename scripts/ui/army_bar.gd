@@ -177,14 +177,14 @@ func _build_orders(a: Dictionary) -> void:
 		return
 	var aid := int(a["id"])
 	var items := [
-		["front", "전선 긋기", "적의 땅을 누르면 그 나라와 맞닿은 국경 전체가 이 군의 전선이 됩니다. 사단이 고르게 늘어서서 지킵니다."],
-		["arrow", "공세 화살표", "공격할 목표 땅을 누릅니다. 전선에서 기다리는 동안 작전 계획이 쌓여 공격이 강해집니다 (최대 +%d%%)." % int(Fronts.PLAN_BONUS)],
+		["front", "전선 긋기", "누른 뒤 국경을 따라 끌면 그 구간만, 적의 땅을 한 번 누르면 맞닿은 국경 전체가 이 군의 전선이 됩니다. 사단이 고르게 늘어서서 지킵니다."],
+		["arrow", "공세 화살표", "공격할 목표 땅을 누릅니다 (지도에서 이 군의 사단을 잡아 끌어도 됩니다). 전선에서 기다리는 동안 작전 계획이 쌓여 공격이 강해집니다 (최대 +%d%%)." % int(Fronts.PLAN_BONUS)],
 	]
 	if int(a["arrow"]) > 0 and not bool(a["go"]):
 		items.append(["go", "공격 개시", "화살표 방향으로 공격합니다. 각 사단은 이길 만한 곳에서만 싸웁니다."])
 	if bool(a["go"]):
 		items.append(["stop", "공세 멈춤", "공격을 멈추고 지금 선을 지킵니다."])
-	items.append(["fallback", "후퇴선 해제" if bool(a["fb"]) else "후퇴선", "한 칸 뒤 땅으로 물러나 지킵니다. 적이 훨씬 강할 때 군을 살립니다."])
+	items.append(["fallback", "후퇴선 해제" if bool(a["fb"]) else "후퇴선", "누른 뒤 내 땅 위로 끌면 그 선으로, 한 번 누르면 한 칸 뒤 땅으로 물러나 지킵니다. 적이 훨씬 강할 때 군을 살립니다."])
 	items.append(["template", "편제 채우기", "준비된 편성표대로 모자란 부대를 수도에서 훈련시켜 이 군에 넣습니다."])
 	items.append(["disband", "군 해체", "사단은 남고 군만 풀립니다."])
 	# the next step for a newcomer glows: front, then arrow, then launch
