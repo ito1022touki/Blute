@@ -69,7 +69,9 @@ func _draw_preview(zoom: float) -> void:
 		if absf(b.x - a.x) > w * 0.5:
 			continue
 		if preview_sea.has(i):
-			_draw_sea_leg(a, b, preview_sea[i], zoom)
+			var land_at := int(preview_path[i])
+			var me := sim.player if sim.player != 0 else fog_nation
+			_draw_sea_leg(a, b, preview_sea[i], zoom, me > 0 and sim.controller[land_at] != me and not sim.diplomacy.allied(me, sim.controller[land_at]))
 			continue
 		draw_dashed_line(a, b, Color(0, 0, 0, 0.5), 5.0 / zoom, 12.0 / zoom, true)
 		draw_dashed_line(a, b, col, 3.0 / zoom, 12.0 / zoom, true)
@@ -83,7 +85,7 @@ func _draw_preview(zoom: float) -> void:
 
 
 ## A sea crossing in the march preview: a dotted line, a small boat and the days.
-func _draw_sea_leg(a: Vector2, b: Vector2, leg: Array, zoom: float) -> void:
+func _draw_sea_leg(a: Vector2, b: Vector2, leg: Array, zoom: float, landing := false) -> void:
 	var sea := Color(0.55, 0.82, 1.0, 0.95)
 	var mid := (a + b) * 0.5
 	var pts: PackedVector2Array = leg[2] if leg.size() > 2 else PackedVector2Array([a, b])
@@ -108,6 +110,8 @@ func _draw_sea_leg(a: Vector2, b: Vector2, leg: Array, zoom: float) -> void:
 	var lifted: bool = leg[1]
 	var danger: bool = leg.size() > 3 and bool(leg[3])
 	var txt := "%d일%s" % [roundi(float(leg[0])), " · 적 함대가 막습니다 ▼" if danger else ("" if lifted else " (배 없음)")]
+	if landing:
+		txt += " · 상륙: 첫 전투 불리 ▼"
 	var fs := 15
 	var at := mid + Vector2(-font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5 / 1.5, -17) * k
 	draw_set_transform(at, 0.0, Vector2(k, k) / 1.5)
@@ -1438,7 +1442,7 @@ func _chip(at: Vector2, u: Dictionary, n: NationRegistry.Nation, zoom: float) ->
 	var foe := not sel and fog_nation > 0 and sim.diplomacy.at_war_with(fog_nation, int(u["n"]))
 	draw_circle(at, r * (1.1 if foe else 1.0), UiTheme.GILT if sel else (UiTheme.BAD if foe else Color(0.07, 0.05, 0.03)))
 	draw_circle(at, r * 0.84, n.color)
-	var tex := UnitArt.tex(String(sim.military.unit_def(u)["id"]))
+	var tex := UnitArt.tex("transport" if sim.realtime and sim.campaign.embarked(u) else String(sim.military.unit_def(u)["id"]))
 	if tex != null:
 		var k := r * 1.45 / maxf(tex.get_width(), tex.get_height())
 		var sz := Vector2(tex.get_width(), tex.get_height()) * k
@@ -1452,6 +1456,8 @@ func _token(at: Vector2, u: Dictionary, n: NationRegistry.Nation, zoom: float) -
 	var sel := selected_ids.has(int(u["id"]))
 	var d: Dictionary = sim.military.unit_def(u)
 	var uid := String(d["id"])
+	if sim.realtime and sim.campaign.embarked(u):
+		uid = "transport"     # embarked (Civ style): the army sails as a boat
 	# a token grows as the map comes closer: about 24 px tall far out, up to 60 px close in
 	var px := clampf(24.0 * zoom, 30.0, 60.0)
 	var base_r := px * 0.36 / zoom

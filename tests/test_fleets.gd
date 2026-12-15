@@ -1,8 +1,10 @@
 extends SceneTree
-## Fleets (fleets.gd): ships are built only in harbour cities, ships in one
-## harbor group into a fleet, a fleet sails along the sea lanes, each mission
-## does its thing, a sea fight has three phases, and winter storms hit ships
-## crossing open sea but not those hugging the coast.
+## Fleets (fleets.gd), Civ style: any coastal city builds ships, ships in one
+## harbor group into a fleet, a fleet sails along the sea lanes, a warship's
+## job is read from where it lies (escort next to our army at sea, blockade at
+## an enemy port; no mission buttons), an army at sea is a boat on the water,
+## a sea fight has three phases, and winter storms hit ships crossing open sea
+## but not those hugging the coast.
 var fails := 0
 const Fleets := preload("res://scripts/sim/fleets.gd")
 const NavalWar := preload("res://scripts/sim/naval_war.gd")
@@ -42,14 +44,11 @@ func _init() -> void:
 			break
 	ok(t >= 0 and tr >= 0 and port > 0, "a warship, a transport and a port in a named sea")
 
-	# 1. ships only in a harbour city
+	# 1. any coastal city builds ships (Civ style: no harbour building needed)
 	var hb := int(sim.rules.building_index["harbor"])
 	sim.buildings[port] &= ~(1 << hb)
 	var why := sim.military.can_recruit(me, port, t)
-	ok(why.find("항구") >= 0, "no harbour building: no ships (%s)" % why)
-	sim.buildings[port] |= 1 << hb
-	why = sim.military.can_recruit(me, port, t)
-	ok(why == "", "with a harbour the ship can be built (%s)" % why)
+	ok(why == "", "no harbour building: a coastal city still builds the ship (%s)" % why)
 
 	# 2. grouping
 	var a := sim.military._new_unit(me.id, t, port)
@@ -94,7 +93,9 @@ func _init() -> void:
 		u.erase("legto")
 	sim.military.mark_dirty()
 
-	# 4. missions
+	# 4. no missions: what a warship does comes from where it lies
+	var bar_src := FileAccess.get_file_as_string("res://scripts/ui/fleet_bar.gd")
+	ok(bar_src.find("순찰") < 0 and bar_src.find("set_mission") < 0 and bar_src.find("\"공격\"") < 0, "the fleet card has no mission buttons (순찰/호위/봉쇄/공격 gone)")
 	sim.diplomacy.declare_war(me.id, foe.id)
 	var zone := Fleets.zone_of(sim, port)
 	var spot := 0
@@ -103,42 +104,46 @@ func _init() -> void:
 			spot = int(h)
 			break
 	ok(spot > 0, "another harbor in %s" % Fleets.zone_label(sim, zone))
-	# patrol: an enemy ship comes into the sea, the patrol goes at it
-	ok(Fleets.set_mission(sim, me.id, fid, "patrol") == "", "patrol order taken")
-	ok(Fleets.status_text(sim, me.id, fid).begins_with("순찰"), "the card says 순찰 (%s)" % Fleets.status_text(sim, me.id, fid))
+	ok(Fleets.status_text(sim, me.id, fid).begins_with("대기 중"), "an idle fleet reads 대기 중 (%s)" % Fleets.status_text(sim, me.id, fid))
+	# an army of ours setting out over the sea from this harbor: the fleet escorts it
+	var sea_to := 0
+	for q in sim.sea_links.get(port, []):
+		if not (int(q) in sim.neighbors_of(port)) and sim.sea_routes.has_route(port, int(q)):
+			sea_to = int(q)
+			break
+	var inf := -1
+	for i in sim.rules.units.size():
+		if not sim.rules.units[i].get("naval", false):
+			inf = i
+			break
+	if sea_to > 0:
+		var army := sim.military._new_unit(me.id, inf, port)
+		army["path"] = [sea_to]
+		army["legto"] = sea_to
+		army["leg"] = 1.0
+		army["legn"] = 4.0
+		sim.military.mark_dirty()
+		ok(Fleets.status_text(sim, me.id, fid).begins_with("호위 중"), "next to our army at sea it escorts it (%s)" % Fleets.status_text(sim, me.id, fid))
+		# the army at sea is a boat on the water: on the sea lane, not the straight line over land
+		ok(sim.campaign.embarked(army), "the army on a sea leg counts as embarked")
+		var at: Vector2 = sim.campaign.visual_pos(army, 0.0)
+		var lane: Vector2 = sim.campaign._lane_point(port, sea_to, 0.25, Vector2(-1, -1))
+		var straight: Vector2 = sim.campaign._wrap_lerp(sim.map.get_province(port)["center"], sim.map.get_province(sea_to)["center"], 0.25)
+		ok(at.distance_to(lane) < 0.5 and lane != Vector2(-1, -1), "the embarked army is drawn on the sea lane (%.0f,%.0f; straight line would be %.0f,%.0f)" % [at.x, at.y, straight.x, straight.y])
+		var land := sim.military._new_unit(me.id, inf, port)
+		ok(not sim.campaign.embarked(land), "an army standing in port is not embarked")
+		sim.units.erase(army)
+		sim.units.erase(land)
+		sim.military.mark_dirty()
+	# warships meet: they fight
 	var raider := sim.military._new_unit(foe.id, t, spot)
 	sim.military.mark_dirty()
-	Fleets.tick_day(sim)
-	ok(not (a["path"] as Array).is_empty() and int(a["path"][-1]) == spot, "the patrol sails at the enemy ship in its sea")
-	var ctl: Dictionary = sim.sea_zones.control(zone) if zone >= 0 else {}
-	ok(float(ctl.get(me.id, 0.0)) > 0.0, "our patrol holds part of the sea (%.2f)" % float(ctl.get(me.id, 0.0)))
-	if zone >= 0:
-		var share0 := float(ctl.get(me.id, 0.0))
-		for u in [a, b]:
-			u["fm"] = "attack"
-		sim.sea_zones._ctl_day = -99
-		var share1 := float(sim.sea_zones.control(zone).get(me.id, 0.0))
-		for u in [a, b]:
-			u["fm"] = "patrol"
-		sim.sea_zones._ctl_day = -99
-		ok(share0 > share1, "on patrol the fleet holds more of the sea (%.2f vs %.2f off patrol)" % [share0, share1])
-	# a hand order ends the mission
-	sim.military.order_move(int(a["id"]), far)
-	Fleets.tick_day(sim)
-	ok(Fleets.mission_of(sim, me.id, fid) == "", "a hand-given move ends the mission")
-	for u in [a, b]:
-		u["p"] = port
-		u["path"] = []
-		u.erase("legto")
-	# attack: hunts the enemy fleet in the sea
-	ok(Fleets.set_mission(sim, me.id, fid, "attack") == "", "attack order taken")
-	ok(not (b["path"] as Array).is_empty() and int(b["path"][-1]) == spot, "the attack goes after the enemy fleet")
+	Fleets.move(sim, me.id, fid, spot)
 	for i in 120:
 		sim.campaign.tick_day()
-		Fleets.tick_day(sim)
 		if float(raider["hp"]) <= 5.0 or not (raider in sim.units):
 			break
-	ok(float(raider["hp"]) < 100.0, "the hunt ends in a fight (raider at %d%%)" % int(raider["hp"]))
+	ok(float(raider["hp"]) < 100.0, "our warships sailing at an enemy ship fight it (raider at %d%%)" % int(raider["hp"]))
 	sim.units.erase(raider)
 	for u in [a, b]:
 		u["p"] = port
@@ -148,26 +153,21 @@ func _init() -> void:
 		if not (u in sim.units):
 			sim.units.append(u)
 	sim.military.mark_dirty()
-	# escort: goes where our transport waits to cross
-	var ferry := sim.military._new_unit(me.id, tr, spot)
-	sim.military.mark_dirty()
-	ok(Fleets.set_mission(sim, me.id, fid, "escort") == "", "escort order taken")
-	ok(not (a["path"] as Array).is_empty() and int(a["path"][-1]) == spot, "the escort sails to the transport's harbor")
-	sim.units.erase(ferry)
-	# blockade: a chosen enemy port
+	# parked at an enemy port: blockade
 	var ports := Fleets.blockade_targets(sim, me.id, fid)
-	ok(not ports.is_empty(), "enemy ports to blockade (%d)" % ports.size())
+	ok(not ports.is_empty(), "enemy ports within reach (%d)" % ports.size())
 	if not ports.is_empty():
 		var ep := int(ports[0])
-		ok(Fleets.set_mission(sim, me.id, fid, "blockade", ep) == "", "blockade order taken")
-		ok(int(a["path"][-1]) == ep, "the fleet sails to blockade %s" % sim.place_name(ep))
 		for u in [a, b]:
 			u["p"] = ep
 			u["path"] = []
 		sim.military.mark_dirty()
 		Fleets.tick_day(sim)
-		ok(sim.military.harbor_blockaded(ep) and (a["path"] as Array).is_empty(), "lying off the port blockades it")
-		ok(Fleets.set_mission(sim, me.id, fid, "blockade", port) != "", "our own port cannot be blockaded")
+		ok(sim.military.harbor_blockaded(ep) and Fleets.status_text(sim, me.id, fid).begins_with("봉쇄 중"), "lying at an enemy port blockades it (%s)" % Fleets.status_text(sim, me.id, fid))
+	# an old save's mission field is dropped quietly
+	a["fm"] = "patrol"
+	Fleets.tick_day(sim)
+	ok(not a.has("fm"), "an old save's mission is cleared")
 
 	# 5. a sea fight in three phases
 	var x := sim.military._new_unit(me.id, t, port)

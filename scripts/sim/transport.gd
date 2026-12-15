@@ -109,7 +109,7 @@ static func unsafe_crossing(sim, u: Dictionary, from: int, to: int) -> bool:
 	if foes.is_empty():
 		return false
 	var ours := 0.0
-	for v in sim.military.ships_at(from):
+	for v in sim.military.ships_at(from) + sim.military.ships_at(to):
 		if (int(v["n"]) == nid or sim.diplomacy.allied(nid, int(v["n"]))) and _warship(sim, v):
 			ours += float(sim.military.unit_def(v)["attack"]) * float(v["hp"]) / 100.0
 	var theirs := 0.0

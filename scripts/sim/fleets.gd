@@ -233,20 +233,14 @@ static func blockade_targets(sim, nid: int, fid: int, most := 8) -> Array:
 static func tick_day(sim) -> void:
 	if sim.units.is_empty():
 		return
-	var groups := {}
 	var winter: bool = sim.realtime and (sim.month_of_year() in STORM_MONTHS)
 	for u in sim.units:
 		if float(u["hp"]) <= 5.0:
 			continue
-		if u.has("fm") and int(u.get("fl", 0)) > 0:
-			var key := Vector2i(int(u["n"]), int(u["fl"]))
-			if not groups.has(key):
-				groups[key] = []
-			groups[key].append(u)
+		if u.has("fm"):
+			_clear_mission(u)    # missions are gone (Civ style); an old save's ships just wait
 		if winter and u.has("legto") and not (u["path"] as Array).is_empty() and sim.military.is_naval(u):
 			_storm(sim, u)
-	for key in groups:
-		_run(sim, key.x, key.y, groups[key])
 
 
 static func _storm(sim, u: Dictionary) -> void:
@@ -378,15 +372,43 @@ static func status_text(sim, nid: int, fid: int) -> String:
 	var ships := ships_of(sim, nid, fid)
 	if ships.is_empty():
 		return ""
-	var kind := String(ships[0].get("fm", ""))
-	var place := int(ships[0].get("fz", 0))
-	var sailing := not (ships[0]["path"] as Array).is_empty()
-	match kind:
-		"blockade":
-			return "봉쇄: %s" % sim.place_name(place)
-		"patrol", "attack", "escort":
-			return "%s: %s" % [MISSION_NAME[kind], zone_label(sim, place)]
-	return "항해 중" if sailing else "정박: %s" % sim.place_name(int(ships[0]["p"]))
+	return ship_status(sim, ships[0])
+
+
+## A land army of ours sailing (or about to sail) from or to one of these places.
+static func _escorted_army(sim, nid: int, places: Array) -> Dictionary:
+	for v in sim.units:
+		if int(v["n"]) != nid or float(v["hp"]) <= 5.0 or sim.military.is_naval(v):
+			continue
+		var path: Array = v["path"]
+		if path.is_empty():
+			continue
+		var a := int(v["p"])
+		var b := int(path[0])
+		if b in sim.neighbors_of(a):
+			continue
+		if a in places or b in places:
+			return v
+	return {}
+
+
+## What a warship does, read from where it lies (Civ style: no missions to give).
+##   next to our army at sea -> 호위 중, at an enemy port -> 봉쇄 중, else 대기 중.
+static func ship_status(sim, u: Dictionary) -> String:
+	var nid := int(u["n"])
+	var p := int(u["p"])
+	var path: Array = u["path"]
+	if not path.is_empty():
+		return "항해 중: %s" % sim.place_name(int(path[path.size() - 1]))
+	var places: Array = [p]
+	places.append_array(sim.sea_links.get(p, []))
+	var army := _escorted_army(sim, nid, places)
+	if not army.is_empty():
+		return "호위 중: %s" % String(sim.military.unit_def(army).get("name", "군대"))
+	var c := int(sim.controller[p])
+	if c != nid and c != 0 and sim.diplomacy.at_war_with(nid, c):
+		return "봉쇄 중: %s" % sim.place_name(p)
+	return "대기 중: %s" % sim.place_name(p)
 
 
 ## Screenshot helper (--fleetdemo=1): a harbour, three ships grouped into a
@@ -412,5 +434,5 @@ static func demo(sim, n) -> int:
 				break
 	sim.military.mark_dirty()
 	var f := group(sim, n.id, ids)
-	set_mission(sim, n.id, f, "patrol")
+	# no missions any more (Civ style): the fleet just lies in port
 	return f

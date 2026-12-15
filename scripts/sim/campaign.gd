@@ -143,7 +143,21 @@ func visual_pos(u: Dictionary, frac := 0.0) -> Vector2:
 		# pressed against the enemy line, a third of the way over
 		return _wrap_lerp(here, there, 0.2)
 	var t2 := clampf((float(u.get("leg", 0.0)) + frac) / maxf(float(u.get("legn", 1.0)), 0.1), 0.0, 1.0)
+	if sim.sea_routes.loaded and sim.sea_routes.has_route(p, to) and not (to in sim.neighbors_of(p)):
+		# embarked (Civ style): the army is a boat on the sea lane, not on land
+		return _lane_point(p, to, t2, _wrap_lerp(here, there, t2))
 	return _wrap_lerp(here, there, t2)
+
+
+## A land army on a sea leg right now: drawn as a boat on the water.
+func embarked(u: Dictionary) -> bool:
+	if m().is_naval(u):
+		return false
+	var path: Array = u.get("path", [])
+	if path.is_empty():
+		return false
+	var to := int(path[0])
+	return int(u.get("legto", -1)) == to and not (to in sim.neighbors_of(int(u["p"])))
 
 
 ## A ship's place: at its harbor, or along the water lane while it sails

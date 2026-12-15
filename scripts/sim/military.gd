@@ -428,8 +428,6 @@ func can_recruit(n: NationRegistry.Nation, pid: int, t: int) -> String:
 			return "내 땅에서만 모집할 수 있습니다"
 		if d.get("naval", false) and not sim.map.get_province(pid).get("coastal", false):
 			return "배는 해안에서만 만듭니다"
-		if d.get("naval", false) and n.id == sim.player and not sim.has_building(pid, "harbor"):
-			return "배는 항구가 있는 도시에서만 만듭니다. 먼저 이 땅에 항구를 지으세요"
 		if sim.civ.on() and not d.get("naval", false) and sim.civ.free_places(n.id) <= 0:
 			return "부대를 둘 빈 땅이 없습니다 (한 땅에 한 부대)"
 		if sim.realtime:
@@ -1442,7 +1440,7 @@ func _sea_crossing_blocked(u: Dictionary, from: int, to: int) -> bool:
 	if foes.is_empty():
 		return false
 	var escort := []
-	for v in ships_at(from):
+	for v in ships_at(from) + ships_at(to):     # a warship at either end of the leg escorts (Civ style)
 		if (int(v["n"]) == nid or sim.diplomacy.allied(nid, int(v["n"]))) and float(v["hp"]) > 5.0 \
 				and not bool(unit_def(v).get("transport", false)):
 			escort.append(v)    # warships fight; transports only carry
