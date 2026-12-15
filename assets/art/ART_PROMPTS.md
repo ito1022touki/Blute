@@ -148,3 +148,23 @@ Canvas 1536x1024.
 ## 판매할 때 적어 둘 것
 
 Steam은 AI 생성 그림을 쓰면 상점 페이지에 밝히라고 요구합니다. 넣은 그림은 제가 LICENSES.txt에 "그림: 제작자 본인 (생성형 AI 보조)"로 적어 둡니다.
+
+## 11. units_era (received 2026-12-15, imported)
+
+Source: beullwite-art/units/units_era_v1.png (4x3 grid, figures face right; horse archer and dromon were flipped on import). Cut with tools/cut_units_more.py.
+
+| Row | Col 1 | Col 2 | Col 3 | Col 4 |
+|---|---|---|---|---|
+| 1 | heavy_inf2 | heavy_inf3 | crossbowman | comp_archer |
+| 2 | lancer | cataphract | armored_ha | ballista |
+| 3 | trebuchet | quinquereme | dromon | transport |
+
+## 12. units_culture (received 2026-12-15, imported)
+
+Source: beullwite-art/units/units_culture_v1.png (4x3 grid). Cut with tools/cut_units_more.py.
+
+| Row | Col 1 | Col 2 | Col 3 | Col 4 |
+|---|---|---|---|---|
+| 1 | legionary | phalangite | gallic_warrior | germanic_warrior |
+| 2 | han_crossbow | xiongnu_ha | goguryeo_cav | gojoseon_warrior |
+| 3 | parthian_ha | savaran | numidian_cav | mauryan_bowman |
