@@ -1136,7 +1136,7 @@ func _rt_battle_cards(first_id: int) -> void:
 			continue
 		if int(r["a"]["nid"]) != sim.player and int(r["d"]["nid"]) != sim.player:
 			continue
-		if mode == 1 and int(r["a"]["count"]) + int(r["d"]["count"]) < 4:
+		if mode == 1 and int(r["a"]["count"]) + int(r["d"]["count"]) < 4 and not bool(r.get("naval", false)):
 			continue
 		_rt_card_ms = now
 		if mode == 2:
@@ -1144,7 +1144,7 @@ func _rt_battle_cards(first_id: int) -> void:
 		else:
 			var won: String = r["winner"]
 			var mine := int(r[won]["nid"]) == sim.player
-			ui.toast("%s 전투: %s" % [r["place"], "우리가 이겼습니다" if mine else "우리가 졌습니다"])
+			ui.toast("%s %s: %s" % [r["place"], "해전" if bool(r.get("naval", false)) else "전투", "우리가 이겼습니다" if mine else "우리가 졌습니다"])
 		return
 
 

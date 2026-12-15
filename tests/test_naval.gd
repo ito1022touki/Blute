@@ -139,5 +139,30 @@ func _init() -> void:
 	ok(sim.military.harbor_blockaded(port), "an enemy fleet at our harbor blockades it")
 	var after := sim.economy.province_yield(port, me)
 	ok(bool(after["blockade"]) and float(after["tax"]) < float(before["tax"]) * 0.8, "blockade cuts the tax (%.2f -> %.2f)" % [float(before["tax"]), float(after["tax"])])
+	# a fight between fleets is a battle record the player gets a card for
+	var nb := sim.battles.size()
+	var bid := sim.next_battle_id
+	var mine := sim.military._new_unit(me.id, t, port)
+	mine["p"] = port
+	var near := int(sim.military.step_targets(me.id, port, true)[0])
+	raider["p"] = near
+	sim.military.mark_dirty()
+	sim.military._sea_battle([u, mine], [raider], near)
+	ok(sim.next_battle_id == bid + 1 and sim.battles.size() >= mini(nb + 1, Military.MAX_BATTLES), "a sea fight makes a battle record")
+	var rep: Dictionary = sim.battles[-1]
+	ok(bool(rep.get("naval", false)) and int(rep["a"]["count"]) == 2 and int(rep["d"]["count"]) == 1 and (rep["phases"] as Array).size() == 2,
+		"the record names both fleets and the ramming and boarding (%s)" % rep.get("why", ""))
+	# the computer keeps a fleet against an enemy across the water, and sends it out
+	var NA = load("res://scripts/sim/naval_ai.gd")
+	ok(NA.warship_type(sim, me) >= 0 and not bool(sim.rules.units[NA.warship_type(sim, me)].get("transport", false)), "a warship type (not a transport)")
+	ok(NA.fleet_target(sim, me) >= 2, "at war with a rival across the sea: a fleet of at least two (%d)" % NA.fleet_target(sim, me))
+	me.gold = 2000.0
+	me.production = 2000.0
+	me.manpower = 2000.0
+	var q0 := sim.recruit_queue.size()
+	sim.realtime = true     # the fleet rules are for the real-time war
+	NA.yearly(sim, me)
+	sim.realtime = false
+	ok(sim.recruit_queue.size() > q0 or NA.warships_of(sim, me.id).size() >= NA.fleet_target(sim, me), "the computer orders warships")
 	print("FAILURES: %d" % fails)
 	quit()

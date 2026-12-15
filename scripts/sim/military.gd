@@ -510,7 +510,8 @@ func step_targets(nid: int, pid: int, naval := false) -> Array:
 		return sea
 	var out: Array = sim.neighbors_of(pid).duplicate()
 	var n := sim.nation(nid)
-	if n != null and n.techs.has("sailing") and sim.sea_links.has(pid):
+	if n != null and n.techs.has("sailing") and sim.sea_links.has(pid) \
+			and (not NavalWar.NEED_TRANSPORT or NavalWar.has_lift(sim, nid, pid)):
 		out.append_array(sim.sea_links[pid])
 	return out
 
@@ -1367,6 +1368,9 @@ func resolve_sieges() -> void:
 
 # ------------------------------------------------------------------ navies
 
+const NavalWar := preload("res://scripts/sim/naval_war.gd")
+
+
 func is_naval(u: Dictionary) -> bool:
 	return bool(unit_def(u).get("naval", false))
 
@@ -1437,11 +1441,11 @@ func _sea_crossing_blocked(u: Dictionary, from: int, to: int) -> bool:
 		fp += float(unit_def(v)["defense"]) * float(v["hp"]) / 100.0
 	var r := ep / maxf(fp, 0.1) * _roll()
 	if not escort.is_empty():
-		_hit(escort, clampf(22.0 / maxf(r, 0.2), 5.0, 50.0))
-		_hit(foes, clampf(22.0 * r, 5.0, 50.0))
+		var el := _hit(escort, clampf(22.0 / maxf(r, 0.2), 5.0, 50.0))
+		var fl := _hit(foes, clampf(22.0 * r, 5.0, 50.0))
+		NavalWar.record(sim, escort, foes, to, r > 1.0, el, fl, "호위 해전")
 	var place: String = sim.place_name(to)
 	if r > 1.0:
-		sim.notify("%s 앞바다 해전: 호위 함대가 길을 열었습니다" % place, "battle", [nid, int(foes[0]["n"])], to, "battle")
 		_remove_dead()
 		return false
 	_hit([u], 35.0)
@@ -1461,10 +1465,9 @@ func _sea_battle(attackers: Array, foes: Array, pid: int) -> bool:
 	for v in foes:
 		dp += float(unit_def(v)["defense"]) * float(v["hp"]) / 100.0
 	var r := ap / maxf(dp, 0.1) * _roll()
-	_hit(attackers, clampf(22.0 / maxf(r, 0.2), 5.0, 50.0))
-	_hit(foes, clampf(22.0 * r, 5.0, 50.0))
-	var place: String = sim.place_name(pid)
-	sim.notify("%s 앞바다 해전: %s 승리" % [place, sim.nation(int(attackers[0]["n"])).name if r > 1.0 else sim.nation(int(foes[0]["n"])).name], "battle", [int(attackers[0]["n"]), int(foes[0]["n"])], pid, "battle")
+	var al := _hit(attackers, clampf(22.0 / maxf(r, 0.2), 5.0, 50.0))
+	var dl := _hit(foes, clampf(22.0 * r, 5.0, 50.0))
+	NavalWar.record(sim, attackers, foes, pid, r > 1.0, al, dl)
 	_remove_dead()
 	return r > 1.0 and float(attackers[0]["hp"]) > 5.0
 

@@ -54,6 +54,7 @@ func yearly(n: NationRegistry.Nation) -> void:
 	_peace(n)
 	_settle(n)
 	_build(n)
+	NavalAI.yearly(sim, n)
 	_recruit(n)
 	if sim.realtime:
 		# wars are chosen every year, not every ten: a year of real time is long
@@ -675,6 +676,9 @@ func _enemy_has_walls(n: NationRegistry.Nation) -> bool:
 	return false
 
 
+const NavalAI := preload("res://scripts/sim/naval_ai.gd")
+
+
 func _ship_type(n: NationRegistry.Nation) -> int:
 	for i in sim.rules.units.size():
 		if sim.rules.units[i].get("naval", false) and sim.military.unit_available(n, i) == "":
@@ -927,6 +931,9 @@ func _steps(n: NationRegistry.Nation, u: Dictionary, to: int) -> int:
 
 ## Ships wait in the port that faces the enemy coast: they escort crossings and blockade.
 func _move_fleet(n: NationRegistry.Nation) -> void:
+	if sim.era_rule("war_mode") == "units" and not sim.civ.on():
+		NavalAI.operate(sim, n)
+		return
 	var port := _home_port(n)
 	if port <= 0:
 		return
