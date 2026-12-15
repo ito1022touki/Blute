@@ -520,38 +520,68 @@ func step_targets(nid: int, pid: int, naval := false) -> Array:
 
 
 ## Cheapest path (Dijkstra) from a unit's province to target, or [] if none.
+## The open list is a binary heap ordered by (cost, order of arrival), which
+## pops exactly what the old linear scan for the first cheapest entry did, and
+## a province reached cheaper since is counted but not expanded again, so the
+## paths are exactly the old ones; only the work per step is less.
+## (A* with a map-distance guess found equally cheap but different paths, and
+## that changed how wars went, so it is not used.)
 func find_path(nid: int, from: int, target: int, max_nodes := 2500, naval := false) -> Array:
 	if from == target or not passable(nid, target):
 		return []
 	var dist := {from: 0.0}
 	var prev := {}
-	var open := [[0.0, from]]
+	var hk := PackedFloat64Array([0.0])     # cost so far
+	var hs := PackedInt64Array([0])         # order of arrival, to break ties
+	var hp := PackedInt32Array([from])      # province
+	var seq := 1
 	var visited := 0
-	while not open.is_empty():
-		# small open lists: linear pop of the minimum is fine
-		var bi := 0
-		for i in open.size():
-			if open[i][0] < open[bi][0]:
-				bi = i
-		var cur: Array = open[bi]
-		open.remove_at(bi)
-		var p := int(cur[1])
+	var pass_memo := {}
+	var cost_memo := {}
+	var me := sim.nation(nid)
+	var sails := me != null and me.techs.has("sailing")
+	while not hk.is_empty():
+		var g := hk[0]
+		var p := hp[0]
+		_heap_pop(hk, hs, hp)
 		if p == target:
 			break
 		visited += 1
 		if visited > max_nodes:
 			return []
-		for q in step_targets(nid, p, naval):
-			if not passable(nid, q):
+		if g > float(dist[p]):
+			continue      # a stale entry: expanding it again would change nothing
+		var nb: Array = sim.neighbors_of(p)
+		var steps: Array = nb
+		if naval:
+			steps = step_targets(nid, p, true)
+		elif sails and sim.sea_links.has(p) and (not NavalWar.NEED_TRANSPORT or NavalWar.has_lift(sim, nid, p)):
+			steps = nb + sim.sea_links[p]      # what step_targets gives, without asking for the nation each time
+		for q in steps:
+			# passable and the cost of stepping into a land neighbour depend only
+			# on where we step, so each is worked out once per search
+			var ok = pass_memo.get(q)
+			if ok == null:
+				ok = passable(nid, q)
+				pass_memo[q] = ok
+			if not ok:
 				continue
-			var c := 1.0 if naval else move_cost(nid, p, q)
-			if c >= 99.0:
-				c = 4.0
-			var nd: float = cur[0] + c
+			var c := 1.0
+			if not naval:
+				if q in nb:
+					var mc = cost_memo.get(q)
+					if mc == null:
+						mc = move_cost(nid, p, q)
+						cost_memo[q] = mc
+					c = float(mc)
+				else:
+					c = 4.0      # a sea crossing (move_cost 99) counts as four steps
+			var nd: float = g + c
 			if nd < float(dist.get(q, INF)):
 				dist[q] = nd
 				prev[q] = p
-				open.append([nd, q])
+				_heap_push(hk, hs, hp, nd, seq, q)
+				seq += 1
 	if not prev.has(target):
 		return []
 	var path := []
@@ -560,6 +590,55 @@ func find_path(nid: int, from: int, target: int, max_nodes := 2500, naval := fal
 		path.push_front(at)
 		at = int(prev[at])
 	return path
+
+
+static func _heap_less(hk: PackedFloat64Array, hs: PackedInt64Array, i: int, j: int) -> bool:
+	return hk[i] < hk[j] or (hk[i] == hk[j] and hs[i] < hs[j])
+
+
+static func _heap_swap(hk: PackedFloat64Array, hs: PackedInt64Array, hp: PackedInt32Array, i: int, j: int) -> void:
+	var k := hk[i]
+	hk[i] = hk[j]
+	hk[j] = k
+	var s := hs[i]
+	hs[i] = hs[j]
+	hs[j] = s
+	var p := hp[i]
+	hp[i] = hp[j]
+	hp[j] = p
+
+
+static func _heap_push(hk: PackedFloat64Array, hs: PackedInt64Array, hp: PackedInt32Array, k: float, s: int, p: int) -> void:
+	hk.append(k)
+	hs.append(s)
+	hp.append(p)
+	var i := hk.size() - 1
+	while i > 0:
+		var up := (i - 1) >> 1
+		if not _heap_less(hk, hs, i, up):
+			break
+		_heap_swap(hk, hs, hp, i, up)
+		i = up
+
+
+static func _heap_pop(hk: PackedFloat64Array, hs: PackedInt64Array, hp: PackedInt32Array) -> void:
+	var last := hk.size() - 1
+	_heap_swap(hk, hs, hp, 0, last)
+	hk.resize(last)
+	hs.resize(last)
+	hp.resize(last)
+	var i := 0
+	while true:
+		var l := 2 * i + 1
+		if l >= last:
+			break
+		var b := l
+		if l + 1 < last and _heap_less(hk, hs, l + 1, l):
+			b = l + 1
+		if not _heap_less(hk, hs, b, i):
+			break
+		_heap_swap(hk, hs, hp, i, b)
+		i = b
 
 
 func order_move(uid: int, target: int) -> bool:
