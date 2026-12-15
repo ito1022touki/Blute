@@ -179,6 +179,7 @@ func hover_province(pid: int, delta: float, at_screen := Vector2(-1, -1)) -> voi
 					v.add_child(card)
 			_hover_tip.reset_size()
 			_hover_tip.visible = true
+			_hover_below_windows()
 			_place_hover(at_screen)
 			return
 		var here := {}
@@ -203,7 +204,15 @@ func hover_province(pid: int, delta: float, at_screen := Vector2(-1, -1)) -> voi
 			v.add_child(row)
 		_hover_tip.reset_size()
 	_hover_tip.visible = true
+	_hover_below_windows()
 	_place_hover(at_screen)
+
+
+## The place card is a note on the map: it goes under every panel, card and
+## dialog (they are all later children of the root), never over their words.
+func _hover_below_windows() -> void:
+	if _hover_tip.get_index() != 0:
+		root.move_child(_hover_tip, 0)
 
 
 func _place_hover(at_screen: Vector2) -> void:

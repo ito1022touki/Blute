@@ -96,5 +96,21 @@ func _initialize() -> void:
 	ui.army_bar.refresh()
 	await process_frame
 
+	# ---- 4. the place card goes under the windows
+	ui.hover_province(me.capital, 0.0)
+	ui.hover_province(me.capital, 0.5)
+	ui.hover_province(me.capital, 0.5)
+	var tip = ui._hover_tip
+	check(tip != null and is_instance_valid(tip) and tip.visible, "the place card shows")
+	if tip != null and is_instance_valid(tip):
+		check(tip.get_index() == 0, "the place card draws under every panel and dialog (index %d)" % tip.get_index())
+		# the mouse over a panel: the card goes
+		var lm: Control = ui._b_lm
+		move(lm.get_global_rect().get_center())
+		for i in 4:
+			await process_frame
+		check(main.get_viewport().gui_get_hovered_control() != null, "the mouse is over the menu")
+		check(not tip.visible, "over a panel the place card hides")
+
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
