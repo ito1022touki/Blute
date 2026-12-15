@@ -7,10 +7,22 @@ extends RefCounted
 const MAX_ALLIANCES := 3
 
 var sim: Simulation
+var surrender: Surrender      ## HOI-style surrender progress (see surrender.gd)
 
 
 func _init(s: Simulation) -> void:
 	sim = s
+	surrender = Surrender.new(s)
+
+
+## 0..100: how close `nid` is to giving up (80 = always capitulates).
+func surrender_progress(nid: int) -> float:
+	return surrender.surrender_progress(nid)
+
+
+## What a province is worth in the surrender count (cities by size, capital a lot).
+func victory_points(pid: int) -> float:
+	return surrender.victory_points(pid)
 
 
 # ------------------------------------------------------------------ relations
@@ -508,22 +520,10 @@ func leave_war(w: Dictionary, nid: int) -> void:
 			sim.ctrl_ver += 1
 
 
-## A nation whose every province is occupied is annexed by its occupiers and goes into exile.
+## HOI rule: a nation whose surrender progress reaches 80% always capitulates
+## (full occupation is 100%, so a fully taken nation goes too and into exile).
 func _check_capitulation() -> void:
-	for w in sim.wars.duplicate():
-		for nid in (w["attackers"] + w["defenders"]).duplicate():
-			var n := sim.nation(nid)
-			if n == null or not n.is_alive():
-				continue
-			var provs := sim.provinces_of(nid)
-			var free := 0
-			for pid in provs:
-				if sim.controller[pid] == nid:
-					free += 1
-					break
-			if free > 0:
-				continue
-			_capitulate(n)
+	surrender.check_all()
 
 
 func _capitulate(n: NationRegistry.Nation) -> void:
