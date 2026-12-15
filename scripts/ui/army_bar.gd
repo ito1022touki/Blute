@@ -238,11 +238,20 @@ func _card(a: Dictionary, idx: int) -> Control:
 	var sl := UiTheme.label(String(st[0]), "Caption")
 	sl.add_theme_color_override("font_color", st[1])
 	sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(sl)
+	# status and general share one row, so the card's text stays inside its plate
+	var row2 := HBoxContainer.new()
+	row2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row2.add_theme_constant_override("separation", 4)
+	v.add_child(row2)
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sl.clip_text = true
+	sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row2.add_child(sl)
 	var gl := UiTheme.label(String(g["name"]) if not g.is_empty() else "장군 없음", "Caption")
 	gl.add_theme_font_size_override("font_size", 12)
+	gl.add_theme_color_override("font_color", UiTheme.IVORY_DIM)
 	gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(gl)
+	row2.add_child(gl)
 	var aid := int(a["id"])
 	b.pressed.connect(func():
 		sel = aid if sel != aid else 0

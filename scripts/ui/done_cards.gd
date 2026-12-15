@@ -117,6 +117,7 @@ func add_card(icon: String, what: String, name: String, pid := -1) -> Control:
 			if is_instance_valid(card):
 				card.queue_free())
 	add_child(card)
+	_dodge_wars()
 	# slides in from the side, waits, then fades; the clock of the game is untouched
 	card.modulate.a = 0.0
 	card.slide = 40.0
@@ -130,6 +131,25 @@ func add_card(icon: String, what: String, name: String, pid := -1) -> Control:
 	tw.chain().tween_property(card, "modulate:a", 0.0, 0.8)
 	tw.chain().tween_callback(card.queue_free)
 	return card
+
+
+## The wars hang in the same corner under the date: while there is a war,
+## the cards stand just to the right of the war bars instead of over them.
+func _dodge_wars() -> void:
+	var p := get_parent() as Control
+	if p == null:
+		return
+	if not has_meta("home_left"):
+		set_meta("home_left", offset_left)
+	var left := float(get_meta("home_left"))
+	for c in p.get_children():
+		if c is Control and c != self and String(c.get_meta("ui_name", "")) == "전쟁 띠":
+			var ws := c as Control
+			if ws.visible and ws.get_child_count() > 0:
+				left = maxf(left, ws.get_global_rect().end.x - p.get_global_rect().position.x + 8.0)
+			break
+	offset_left = left
+	offset_right = left + W
 
 
 ## One card: a green seal with the thing's icon, "완성" and its name.

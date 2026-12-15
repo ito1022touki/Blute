@@ -227,10 +227,25 @@ func _time_left(id: String) -> String:
 	if kind == "research":
 		var per := float(nation.last.get("research", 0.0))
 		var have := nation.research_progress if id == nation.research_tech else 0.0
-		return sim.economy.time_text(sim.economy.steps_to(sim.economy.tech_cost(nation, id) - have, per))
+		return months_text(sim, sim.economy.steps_to(sim.economy.tech_cost(nation, id) - have, per))
 	var node: Dictionary = sim.rules.route_node(nation.route_set, id)
 	var left := int(node.get("turns", 1)) - (nation.route_progress if id == nation.route_node else 0)
 	return sim.decades_text(maxi(left, 0))
+
+
+## Time as the top bar counts it: "5년 2개월" rather than "62개월" (turns stay "턴").
+static func months_text(s: Simulation, m: int) -> String:
+	if not s.realtime:
+		return s.economy.time_text(m)
+	if m >= 999:
+		return "아주 오래"
+	if m < 12:
+		return "%d개월" % maxi(m, 1)
+	var y := m / 12
+	var r := m % 12
+	if y >= 10:
+		return "약 %d년" % roundi(m / 12.0)    # long waits: whole years, so the plaque's line fits
+	return ("%d년" % y) if r == 0 else ("%d년 %d개월" % [y, r])
 
 
 # ------------------------------------------------------------------ picking

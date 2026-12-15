@@ -6,9 +6,9 @@ extends Node2D
 ## rebuilt when the zoom changes enough to need other widths; panning is free.
 
 const BIG_PX := 4.6        ## screen width of a big river's mouth at zoom 1
-const SMALL_PX := 2.9
+const SMALL_PX := 3.4        ## (was 2.9: Korea's short rivers were hard to see at the opening zoom)
 const SOURCE := 0.3         ## share of the mouth's width at the source
-const BANK := Color(0.10, 0.19, 0.28, 0.7)
+const BANK := Color(0.08, 0.16, 0.25, 0.85)
 const WATER := Color(0.40, 0.65, 0.84, 1.0)
 
 var map_width := 8192.0
@@ -64,7 +64,7 @@ func _watch_march() -> void:
 
 ## On screen a river is a little wider close up and thinner from afar, never vanishing.
 func _width_scale(z: float) -> float:
-	return clampf(sqrt(z), 0.55, 2.2) / maxf(z, 0.01)
+	return clampf(sqrt(z), 0.7, 2.2) / maxf(z, 0.01)
 
 
 func _build(z: float) -> void:
