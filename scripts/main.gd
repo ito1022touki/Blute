@@ -1513,8 +1513,6 @@ func _save_screenshot(path: String) -> void:
 				if opts.get("stress", "") != "big":
 					ui._clear(ui._dialog_layer)
 				ui.refresh()
-			if opts.has("open"):
-				ui.open_tree(String(opts["open"]))
 			if opts.has("tip"):
 				# open the coloured tooltip of a control, as hovering would
 				var target: Control = null
@@ -1553,6 +1551,21 @@ func _save_screenshot(path: String) -> void:
 					ui.offer_next_battle()
 				elif not sim.military.pending.is_empty():
 					ui._command_battle(sim.military.pending[0])
+			if opts.has("open"):
+				var ow := String(opts["open"])
+				var pn := sim.player_nation()
+				if ow == "route_demo" and pn != null:
+					# screenshot only: one 노선 step done, the next under way
+					for k in 2:
+						var av: Array = sim.politics.available_nodes(pn)
+						if av.is_empty() or not sim.politics.start_node(pn, String(av[0]["id"])):
+							break
+						if k == 0:
+							pn.route_done.append(pn.route_node)
+							pn.route_node = ""
+					pn.route_progress = 1
+					ow = "route"
+				ui.open_tree(ow)
 					var view: TacticalView = ui._dialog_layer.get_child(ui._dialog_layer.get_child_count() - 1)
 					if opts.has("field"):
 						# screenshot only: try other ground, e.g. --field=hill,forest,town

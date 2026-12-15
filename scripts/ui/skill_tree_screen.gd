@@ -157,7 +157,7 @@ func _build_route() -> void:
 
 func _add(id: String, nm: String, icon: String, col: Color, req: Array, r: Rect2) -> void:
 	var it := {"id": id, "name": nm, "icon": icon, "col": col, "req": req, "rect": r,
-		"short": _ellipsis(nm, NODE.x - 64.0, 16)}
+		"short": _ellipsis(nm, NODE.x - 82.0, 16)}
 	_items.append(it)
 	_by_id[id] = it
 
@@ -521,10 +521,10 @@ func _draw_node(it: Dictionary, q: Array) -> void:
 	draw_circle(cc, 18.0, Color(INK, 0.6), false, 1.5, true)
 	draw_texture_rect(UiIcons.tex(String(it["icon"]), 26, col.lightened(0.35) if st != "locked" else Color("e9dcb7")), Rect2(cc - Vector2(13, 13), Vector2(26, 26)), false)
 	var tx := r.position.x + 54.0
-	var room := r.size.x - 60.0
+	var room := r.size.x - 82.0   ## leaves the corner free for the lock, tick or seal
 	var right_room := room
 	if st == "active":
-		right_room -= 34.0
+		right_room -= 14.0
 	var nm: String = it["short"] if right_room >= room else _ellipsis(String(it["name"]), right_room, 16)
 	draw_string(_bold, Vector2(tx, r.position.y + 23), nm, HORIZONTAL_ALIGNMENT_LEFT, right_room, 16, text)
 	var sub := ""
