@@ -128,6 +128,17 @@ func _init() -> void:
 		sim.politics.choose_event_option(0, 0)
 	check(sim.player_nation() != null and sim.player_nation().is_alive(), "a turn later we are still here")
 
+	# real time: crossing 80 gives up within a day, not at the next month
+	sim.truces.clear()
+	var ra := sim.nation_by_tag("ROM")
+	var rb := sim.nation_by_tag("CAR")
+	check(ra != null and rb != null and sim.diplomacy.declare_war(ra.id, rb.id), "Rome declares war on Carthage")
+	occupy_to(sim, rb.id, ra.id, 80.0, false)
+	check(sim.diplomacy.surrender_progress(rb.id) >= 80.0, "Carthage at %.1f" % sim.diplomacy.surrender_progress(rb.id))
+	var d0 := sim.day
+	sim.advance_day()
+	check(not sim.diplomacy.at_war_with(ra.id, rb.id), "capitulates within a day of crossing 80 (day %d -> %d)" % [d0, sim.day])
+
 	# save keeps progress
 	var c := sim.nation_by_tag("NYU")
 	sim.truces.clear()

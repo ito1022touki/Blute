@@ -341,6 +341,7 @@ func advance_day() -> void:
 	Prof.add("sim: fronts day", _p)
 	FleetsRule.tick_day(self)     # fleet missions and winter storms (fleets.gd)
 	day += 1
+	diplomacy.surrender.daily()   # capitulation at 80% happens the same day
 	year = year0 + float(day) / DAYS_PER_YEAR
 	_p = Prof.t()
 	campaign.tick_week_part(day % 7)       # each division's week falls on its own day

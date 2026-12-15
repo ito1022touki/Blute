@@ -81,6 +81,14 @@ func invalidate() -> void:
 	_cache_key = -1
 
 
+## Real time: checked every day (only nations at war are looked at), so a
+## nation gives up the same day it reaches 80%, not at the next month.
+func daily() -> Array:
+	if sim.wars.is_empty():
+		return []
+	return check_all()
+
+
 ## Every nation at war past the mark gives up. Returns the ones that did.
 func check_all() -> Array:
 	var done := []
