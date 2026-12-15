@@ -185,11 +185,22 @@ func _build_orders(a: Dictionary) -> void:
 	items.append(["fallback", "후퇴선 해제" if bool(a["fb"]) else "후퇴선", "한 칸 뒤 땅으로 물러나 지킵니다. 적이 훨씬 강할 때 군을 살립니다."])
 	items.append(["template", "편제 채우기", "준비된 편성표대로 모자란 부대를 수도에서 훈련시켜 이 군에 넣습니다."])
 	items.append(["disband", "군 해체", "사단은 남고 군만 풀립니다."])
+	# the next step for a newcomer glows: front, then arrow, then launch
+	var next := ""
+	if int(a["vs"]) == 0 and int(a["arrow"]) == 0:
+		next = "front"
+	elif int(a["arrow"]) == 0:
+		next = "arrow"
+	elif not bool(a["go"]):
+		next = "go"
 	for it in items:
 		var kind: String = it[0]
-		var b := _small(it[1], it[2])
+		var b := _small(("▶ " if kind == next else "") + String(it[1]), it[2])
 		if kind == "go":
 			b.add_theme_color_override("font_color", Color("ffd2b8"))
+		if kind == next:
+			b.add_theme_color_override("font_color", Color("ffe08a"))
+			b.tooltip_text = "다음에 할 일\n" + b.tooltip_text
 		if kind == "template":
 			b.pressed.connect(func(): _template_menu(b, aid))
 		else:

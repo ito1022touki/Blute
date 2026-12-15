@@ -1692,7 +1692,7 @@ func _army_command(kind: String, aid: int) -> void:
 				return
 			var na := sim.fronts.create(me.id, ids)
 			ui.army_bar.sel = int(na["id"])
-			ui.toast("%s을(를) 편성했습니다. 이제 '전선 긋기'로 지킬 곳을 정하세요" % na["name"])
+			ui.toast("%s 편성했습니다. 이제 '전선 긋기'로 지킬 곳을 정하세요" % Simulation.jo(String(na["name"]), "를"))
 		"add":
 			if a.is_empty():
 				return
@@ -1746,9 +1746,9 @@ func _army_pick_at(pid: int) -> void:
 		sim.fronts.set_front(a, c)
 		var line := sim.fronts.front_line(sim.player, c)
 		if line.is_empty():
-			ui.toast("%s와(과) 맞닿은 국경이 없습니다. 바다를 건너려면 공세 화살표를 쓰세요" % sim.nation(c).name)
+			ui.toast("%s 맞닿은 국경이 없습니다. 바다를 건너려면 공세 화살표를 쓰세요" % Simulation.jo(sim.nation(c).name, "와"))
 		else:
-			ui.toast("%s: %s 국경 %d곳을 지킵니다. 기다리는 동안 작전 계획이 쌓입니다" % [a["name"], sim.nation(c).name, line.size()])
+			ui.toast("%s: %s 국경 %d곳을 지킵니다. 선이 초록이면 충분, 금색이면 얇음, 빨강이면 위험합니다" % [a["name"], sim.nation(c).name, line.size()])
 	else:
 		sim.fronts.set_arrow(a, pid)
 		ui.toast("%s: 목표 %s. 준비가 되면 '공격 개시'" % [a["name"], sim.place_name(pid)])
