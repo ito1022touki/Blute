@@ -39,12 +39,14 @@ var officers: Generals
 var rulers: Rulers
 var legacy: Legacy
 var campaign: Campaign
+var fronts: Fronts
 
 ## Real time with pause (the game): days pass, armies march and fight day by day,
 ## the economy runs monthly and the slow world (politics, diplomacy, rulers) in
 ## the old ten-year steps, each nation on its own month so the load is spread.
 ## Off for tests and old saves: end_turn() still plays the ten-year turn.
 var realtime := false
+var player_auto_build := false   ## the player's cities choose their own buildings (settings)
 var day := 0                       ## days since the game began (realtime), 30 to a month, 360 to a year
 var year0 := -200.0
 var day_frac := 0.0                ## the part of the current day already shown (drawing only)
@@ -111,6 +113,7 @@ func _init() -> void:
 	rulers = Rulers.new(self)
 	legacy = Legacy.new(self)
 	campaign = Campaign.new(self)
+	fronts = Fronts.new(self)
 
 
 ## Load rules and map once. Pass an already loaded MapData to share it with the view.
@@ -156,6 +159,7 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 	units.clear()
 	civ.reset()
 	campaign.reset()
+	fronts.reset()
 	recruit_queue.clear()
 	wars.clear()
 	if diplomacy != null:
@@ -294,6 +298,7 @@ func month_of_year() -> int:
 ## One day of the world. The game calls this many times a second at high speed.
 func advance_day() -> void:
 	campaign.tick_day()
+	fronts.tick_day()
 	day += 1
 	year = year0 + float(day) / DAYS_PER_YEAR
 	if day % 7 == 0:
@@ -327,6 +332,8 @@ func _month() -> void:
 		if n.id % 12 == mi % 12:
 			if n.id != player:
 				ai.yearly(n)
+			elif player_auto_build:
+				ai.build_for_player(n)
 			economy.yearly(n)
 		if n.id % MONTHS_PER_TURN == mi % MONTHS_PER_TURN:
 			if n.id != player:
@@ -796,7 +803,7 @@ func to_dict() -> Dictionary:
 		"alliances": alliances, "log": log_lines, "pending_events": pending_events, "events_seen": events_seen,
 		"generals": generals, "generals_recent": officers._recent, "next_general_id": next_general_id, "battles": battles,
 		"next_battle_id": next_battle_id, "tributes": tributes, "legacy": legacy.to_dict(), "civ": civ.to_dict(),
-		"realtime": realtime, "day": day, "year0": year0, "campaign": campaign.to_dict(),
+		"realtime": realtime, "day": day, "year0": year0, "campaign": campaign.to_dict(), "fronts": fronts.to_dict(),
 	}
 
 
@@ -913,6 +920,7 @@ func load_from(path: String) -> Error:
 	day = int(d.get("day", 0))
 	year0 = float(d.get("year0", year))
 	campaign.load_dict(d.get("campaign", {}))
+	fronts.load_dict(d.get("fronts", {}))
 	civ.load_dict(d.get("civ", {}))
 	if d.has("legacy"):
 		legacy.load_dict(d["legacy"])

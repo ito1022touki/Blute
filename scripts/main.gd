@@ -130,6 +130,8 @@ func _ready() -> void:
 	ui.next_unit_requested.connect(_select_next_unit)
 	ui.player_switch_requested.connect(_switch_player)
 	ui.world_changed.connect(_after_world_change)
+	ui.army_command.connect(_army_command)
+	ui.picked_units = unit_layer.selected_ids
 	sim.civil_war_started.connect(_on_civil_war)
 	_set_mode(MapView.Mode.POLITICAL)
 	ui.show_menu(_latest_save() != "", _save_summary(_latest_save()))
@@ -188,6 +190,11 @@ func _on_nation_chosen(nid: int) -> void:
 	var n := sim.nation(nid)
 	if n != null:
 		sim.apply_difficulty(nid, ui.difficulty_level())
+		sim.player_auto_build = DisplayPrefs.auto_build()
+		if n.research_tech == "":
+			var opts := sim.economy.available_techs(n)
+			if not opts.is_empty():
+				n.research_tech = sim.ai.pick_tech(n, opts)
 		sim.notify("%s 이끌게 되었습니다." % Simulation.jo(n.name, "를"), "world")
 		_center_on(n.capital, true)
 	else:
@@ -497,6 +504,7 @@ func _quick_load(prefer_quick := false) -> void:
 		sim.day = 0
 		sim.day_frac = 0.0
 	_rt_reset()
+	sim.player_auto_build = DisplayPrefs.auto_build()
 	picking = false
 	in_game = true
 	ui.autoplay = false
@@ -537,6 +545,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			if _army_pick != "":
+				_army_pick_at(map_view.province_at_world(get_global_mouse_position()))
+				return
 			_click(map_view.province_at_world(get_global_mouse_position()))
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			# the right button also pans the camera; a click without a drag is a move order
@@ -551,6 +562,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			if (key == KEY_ENTER or key == KEY_KP_ENTER) and ui.pick_dialog_choice(-1):
 				return
+		if key >= KEY_1 and key <= KEY_9 and (event as InputEventKey).ctrl_pressed and in_game and sim.realtime:
+			_army_hotkey(key - KEY_1)
+			return
 		if key >= KEY_1 and key <= KEY_6:
 			_set_mode(GameUI.MODES[key - KEY_1][0])
 			return
@@ -571,6 +585,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_SPACE, KEY_ENTER:
 				_end_turn_pressed()
 			KEY_ESCAPE:
+				if _army_pick != "":
+					_army_pick = ""
+					ui.toast("취소했습니다")
+					return
 				unit_layer.selected_ids.clear()
 				unit_layer.queue_redraw()
 				_click(0)
@@ -672,9 +690,18 @@ func _order_move(pid: int) -> void:
 		_civ_order(pid)
 		return
 	var ok := 0
+	var left_army := 0
 	for uid in unit_layer.selected_ids:
+		var mu := sim.military.find_unit(int(uid))
+		if not mu.is_empty() and int(mu.get("ar", 0)) > 0 and sim.realtime:
+			# a division given its own order leaves its army: the army would call it back
+			if ui.army_bar == null or ui.army_bar.sel != int(mu["ar"]):
+				sim.fronts.leave(mu)
+				left_army += 1
 		if sim.military.order_move(uid, pid):
 			ok += 1
+	if left_army > 0:
+		ui.toast("직접 명령을 받은 사단 %d개는 군에서 빠집니다" % left_army)
 	unit_layer.queue_redraw()
 	if ok > 0:
 		ui.toast("%s 향해 출발합니다 (부대 %d)" % [Simulation.jo(sim.place_name(pid), "로"), ok])
@@ -1020,6 +1047,44 @@ func _shot_attack(nid: int) -> void:
 		if best > 0:
 			sim.military.order_move(int(u["id"]), best)
 
+## Screenshots with --census: how busy the screen is for a new player.
+## Counts the numbers and words in visible labels and the buttons one can press.
+func _census() -> void:
+	var nums := 0
+	var labels := 0
+	var buttons := 0
+	var rx := RegEx.create_from_string("[0-9][0-9,.]*")
+	var view := get_viewport().get_visible_rect()
+	var stack: Array[Node] = [get_tree().root]
+	var found := []
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		if not (n is Control) or not (n as Control).is_visible_in_tree():
+			continue
+		var c := n as Control
+		if not view.intersects(c.get_global_rect()):
+			continue
+		var t := ""
+		if c is Label:
+			t = (c as Label).text
+		elif c is RichTextLabel:
+			t = (c as RichTextLabel).get_parsed_text()
+		elif c is Button:
+			buttons += 1
+			t = (c as Button).text
+		if t.strip_edges() != "":
+			labels += 1
+			var k := rx.search_all(t).size()
+			nums += k
+			if k > 0:
+				found.append(t.replace("\n", " ").left(40))
+	print("CENSUS numbers=%d texts=%d buttons=%d" % [nums, labels, buttons])
+	for f in found:
+		print("  NUM ", f)
+
+
 func _save_screenshot(path: String) -> void:
 	var opts := {}
 	for a in OS.get_cmdline_user_args():
@@ -1039,6 +1104,14 @@ func _save_screenshot(path: String) -> void:
 				var foe := sim.nation_by_tag(String(opts["war"]))
 				if foe != null and opts.get("dialog", "") != "wargoal":
 					sim.diplomacy.declare_war(n.id, foe.id)
+				if foe != null and opts.has("occupy"):
+					# screenshot only: our armies hold the foe's provinces nearest our capital
+					var home: Vector2 = sim.map.get_province(n.capital)["center"]
+					var theirs := Array(sim.provinces_of(foe.id))
+					theirs.sort_custom(func(a, b): return (sim.map.get_province(a)["center"] as Vector2).distance_to(home) < (sim.map.get_province(b)["center"] as Vector2).distance_to(home))
+					for pid in theirs.slice(0, int(opts["occupy"])):
+						sim.controller[pid] = n.id
+					map_view.refresh_controllers()
 			if opts.has("stance") and n != null:
 				for u in sim.military.land_units_of(n.id):
 					u["st"] = String(opts["stance"])
@@ -1050,7 +1123,27 @@ func _save_screenshot(path: String) -> void:
 				if opts.has("attack") and n != null:
 					# screenshot only: our armies march on the enemy's nearest held province
 					_shot_attack(n.id)
+				if opts.has("nopeace"):
+					sim.ai.no_peace = true
+				if opts.has("army") and n != null and opts.has("war"):
+					# screenshot only: all our land units as one army on the front against the foe
+					var foe3 := sim.nation_by_tag(String(opts["war"]))
+					var ids3 := []
+					for u in sim.military.land_units_of(n.id):
+						ids3.append(int(u["id"]))
+					var a3 := sim.fronts.create(n.id, ids3)
+					sim.fronts.set_front(a3, foe3.id)
+					if opts.has("arrow"):
+						var tg := foe3.capital
+						if String(opts["arrow"]) != "cap":
+							tg = int(opts["arrow"])
+						sim.fronts.set_arrow(a3, tg)
+					ui.army_bar.sel = int(a3["id"])
+				if opts.has("allfronts"):
+					unit_layer.show_all_fronts = true
 				for i in int(opts["days"]):
+					if opts.has("autoplayer") and n != null and (sim.day % 7) == (n.id % 7):
+						sim.fronts.ai_run(n)     # screenshot only: our armies fight as the computer would
 					_rt_day()
 					if opts.get("focus", "") == "battle" and i >= 6:
 						var mine_fight := false
@@ -1060,6 +1153,12 @@ func _save_screenshot(path: String) -> void:
 						if mine_fight:
 							break
 				print("shot day ", sim.day, " fights ", sim.campaign.fights.size())
+				if opts.has("army") and ui.army_bar.sel > 0:
+					if opts.get("launch", "") == "1":
+						sim.fronts.launch(sim.fronts.army(ui.army_bar.sel))
+						for k in 6:
+							_rt_day()
+					_army_command("select", ui.army_bar.sel)
 				ui._clear(ui._dialog_layer)
 				ui._moment_pick = {}
 				if ui._moment_view != null and is_instance_valid(ui._moment_view):
@@ -1375,6 +1474,8 @@ func _save_screenshot(path: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path)
 	print("screenshot saved: ", path)
+	if "--census" in OS.get_cmdline_user_args():
+		_census()
 	get_tree().quit()
 
 
@@ -1553,3 +1654,130 @@ func _bench_print(what: String, frames: PackedFloat32Array, cpu: float, gpu: flo
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
 		Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0])
 	print(Prof.report(n))
+
+
+
+# ================================================================== armies and fronts
+
+var _army_pick := ""       ## "front" or "arrow": the next map click answers it
+var _army_pick_id := 0
+
+
+func _army_command(kind: String, aid: int) -> void:
+	var me := sim.player_nation()
+	if me == null:
+		return
+	var a := sim.fronts.army(aid)
+	match kind:
+		"select":
+			unit_layer.selected_ids.clear()
+			if not a.is_empty():
+				for u in sim.fronts.units_in(a):
+					unit_layer.selected_ids[int(u["id"])] = true
+			unit_layer.queue_redraw()
+		"new":
+			var ids := []
+			for uid in unit_layer.selected_ids:
+				var u := sim.military.find_unit(int(uid))
+				if not u.is_empty() and not sim.military.is_naval(u):
+					ids.append(int(uid))
+			if ids.is_empty():
+				return
+			var na := sim.fronts.create(me.id, ids)
+			ui.army_bar.sel = int(na["id"])
+			ui.toast("%s을(를) 편성했습니다. 이제 '전선 긋기'로 지킬 곳을 정하세요" % na["name"])
+		"add":
+			if a.is_empty():
+				return
+			sim.fronts.add_units(a, unit_layer.selected_ids.keys())
+		"front", "arrow":
+			if a.is_empty():
+				return
+			_army_pick = kind
+			_army_pick_id = aid
+			ui.toast("전선을 그을 적의 땅을 누르세요 (Esc 취소)" if kind == "front" else "공세 목표가 될 적의 땅을 누르세요 (Esc 취소)")
+		"go":
+			sim.fronts.launch(a)
+			ui.toast("%s 공격 개시! 계획 보너스 +%d%%" % [a["name"], int(float(a["plan"]) / Fronts.PLAN_MAX * Fronts.PLAN_BONUS)])
+			Sfx.play("war")
+		"stop":
+			sim.fronts.stop_attack(a)
+			ui.toast("%s: 공세를 멈추고 선을 지킵니다" % a["name"])
+		"fallback":
+			sim.fronts.set_fallback(a, not bool(a["fb"]))
+			ui.toast("%s: %s" % [a["name"], "후퇴선으로 물러납니다" if bool(a["fb"]) else "다시 전선으로 나갑니다"])
+		"disband":
+			sim.fronts.disband_army(a)
+			ui.army_bar.sel = 0
+		_:
+			if kind.begins_with("tmpl:") and not a.is_empty():
+				var ti := int(kind.get_slice(":", 1))
+				var r := sim.fronts.fill_template(a, ti)
+				if int(r[0]) > 0:
+					ui.toast("%s: %s 훈련 %d개를 시작했습니다%s" % [a["name"], Fronts.TEMPLATES[ti][0], int(r[0]),
+						("" if int(r[1]) == 0 else " (%d개는 아직 못 함: %s)" % [int(r[1]), r[2]])])
+				elif int(r[1]) > 0:
+					ui.toast("훈련할 수 없습니다: %s" % r[2])
+				else:
+					ui.toast("이미 %s 편성을 다 갖췄습니다" % Fronts.TEMPLATES[ti][0])
+	ui.army_bar._sig = ""
+	ui.army_bar.refresh()
+	unit_layer.queue_redraw()
+
+
+func _army_pick_at(pid: int) -> void:
+	var kind := _army_pick
+	_army_pick = ""
+	var a := sim.fronts.army(_army_pick_id)
+	if a.is_empty() or pid <= 0:
+		return
+	var c := sim.controller[pid]
+	if not sim.diplomacy.at_war_with(sim.player, c):
+		ui.toast("전쟁 중인 나라의 땅을 골라야 합니다")
+		return
+	if kind == "front":
+		sim.fronts.set_front(a, c)
+		var line := sim.fronts.front_line(sim.player, c)
+		if line.is_empty():
+			ui.toast("%s와(과) 맞닿은 국경이 없습니다. 바다를 건너려면 공세 화살표를 쓰세요" % sim.nation(c).name)
+		else:
+			ui.toast("%s: %s 국경 %d곳을 지킵니다. 기다리는 동안 작전 계획이 쌓입니다" % [a["name"], sim.nation(c).name, line.size()])
+	else:
+		sim.fronts.set_arrow(a, pid)
+		ui.toast("%s: 목표 %s. 준비가 되면 '공격 개시'" % [a["name"], sim.place_name(pid)])
+	ui.army_bar._sig = ""
+	ui.army_bar.refresh()
+	unit_layer.queue_redraw()
+
+
+## Ctrl+number: the picked units become that army (or join it); with nothing
+## picked, the army is picked.
+func _army_hotkey(i: int) -> void:
+	var me := sim.player_nation()
+	if me == null:
+		return
+	var mine := sim.fronts.armies_of(me.id)
+	var ids := []
+	for uid in unit_layer.selected_ids:
+		var u := sim.military.find_unit(int(uid))
+		if not u.is_empty() and not sim.military.is_naval(u):
+			ids.append(int(uid))
+	if i < mine.size():
+		var a: Dictionary = mine[i]
+		var all_in := true
+		for uid in ids:
+			if int(sim.military.find_unit(uid).get("ar", 0)) != int(a["id"]):
+				all_in = false
+		if ids.is_empty() or all_in:
+			ui.army_bar.sel = int(a["id"])
+			_army_command("select", int(a["id"]))
+			return
+		sim.fronts.add_units(a, ids)
+		ui.army_bar.sel = int(a["id"])
+		ui.toast("%s에 사단 %d개를 넣었습니다" % [a["name"], ids.size()])
+	elif not ids.is_empty():
+		ui.army_bar.sel = 0
+		_army_command("new", 0)
+		return
+	ui.army_bar._sig = ""
+	ui.army_bar.refresh()

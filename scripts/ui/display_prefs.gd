@@ -105,6 +105,17 @@ static func set_int(key: String, v: int) -> void:
 	c.save(SETTINGS)
 
 
+## The plain screen for someone new to strategy games: fewer figures, the
+## rest in tooltips. On by default; "자세히" in the settings shows everything.
+static func simple() -> bool:
+	return get_int("simple_view", 1, 0, 1) == 1
+
+
+## The player's cities choose their own buildings each year, as the computer's do.
+static func auto_build() -> bool:
+	return get_int("auto_build", 1, 0, 1) == 1
+
+
 static func moments() -> bool:
 	return get_int("moments", 1, 0, 1) == 1
 

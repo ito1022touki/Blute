@@ -137,7 +137,7 @@ func visual_pos(u: Dictionary, frac := 0.0) -> Vector2:
 	var there: Vector2 = sim.map.get_province(to)["center"]
 	if in_fight(u):
 		# pressed against the enemy line, a third of the way over
-		return _wrap_lerp(here, there, 0.32)
+		return _wrap_lerp(here, there, 0.2)
 	var t2 := clampf((float(u.get("leg", 0.0)) + frac) / maxf(float(u.get("legn", 1.0)), 0.1), 0.0, 1.0)
 	return _wrap_lerp(here, there, t2)
 
@@ -232,7 +232,7 @@ func _arrive(u: Dictionary) -> bool:
 			return true
 		# a computer army that finds the enemy stronger or dug in by the time it
 		# arrives waits instead of walking into a lost battle
-		if nid != sim.player and fight_at(nxt).is_empty():
+		if nid != sim.player and fight_at(nxt).is_empty() and not u.has("atk"):
 			var foes := []
 			for v in enemies:
 				if not (int(v["n"]) in foes):
@@ -379,8 +379,8 @@ func _fight_day(f: Dictionary) -> void:
 	var fa := _front(att, a_width, true)
 	var fd := _front(dfn, width, false)
 	var from := int(att[0]["p"])
-	var ag := sim.officers.commander(an.id, from)
-	var dg := sim.officers.commander(dn.id, pid)
+	var ag := sim.fronts.general_for(fa[0], an.id, from)
+	var dg := sim.fronts.general_for(fd[0], dn.id, pid)
 	var A := m()._side(fa, an, ag, true, terr)
 	var D := m()._side(fd, dn, dg, false, terr)
 	m()._common_mods(A, an, ag, from)
@@ -400,6 +400,9 @@ func _fight_day(f: Dictionary) -> void:
 		dug = maxi(dug, int(v.get("dug", 0)))
 	if dug >= 3:
 		m()._mod(D, "진지를 굳힘 (%d일)" % dug, minf(dug / 3.0 * 2.0, 20.0))
+	var pb := sim.fronts.plan_bonus(fa)
+	if pb > 0.0:
+		m()._mod(A, "준비된 공세 계획", pb)
 	if dirs > 1:
 		m()._mod(A, "%d방향에서 협공" % dirs, minf((dirs - 1) * 10.0, 25.0))
 	for a in fa:
@@ -783,6 +786,8 @@ func _training() -> void:
 			pid = n.capital
 		var u := m()._new_unit(n.id, int(r["t"]), pid)
 		u["org"] = max_org(u) * 0.6
+		if int(r.get("ar", 0)) > 0 and not sim.fronts.army(int(r["ar"])).is_empty():
+			u["ar"] = int(r["ar"])
 		spawned = true
 		if n.id == sim.player:
 			sim.notify("%s에서 %s 훈련을 마쳤습니다" % [sim.place_name(pid), m().unit_def(u)["name"]], "info", [n.id], pid, "trained")

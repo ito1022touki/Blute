@@ -5,6 +5,8 @@ extends RefCounted
 ## build, settle, recruit and march armies at the nearest enemy.
 
 var sim: Simulation
+## Tests and screenshots: wars run on without peace talks.
+var no_peace := false
 
 
 func _init(s: Simulation) -> void:
@@ -36,6 +38,10 @@ func plan(n: NationRegistry.Nation) -> void:
 ## Every other week: where the armies go.
 func operate(n: NationRegistry.Nation) -> void:
 	if not n.is_alive():
+		return
+	if sim.realtime and not sim.civ.on():
+		sim.fronts.ai_run(n)
+		_move_fleet(n)
 		return
 	_move_units(n)
 
@@ -222,6 +228,8 @@ func _crisis(n: NationRegistry.Nation) -> void:
 # ------------------------------------------------------------------ diplomacy
 
 func _peace(n: NationRegistry.Nation) -> void:
+	if no_peace:
+		return
 	for w in sim.diplomacy.wars_of(n.id):
 		if sim.diplomacy.leader(w, n.id) != n.id:
 			continue
@@ -508,6 +516,14 @@ func _build(n: NationRegistry.Nation) -> void:
 				break
 
 
+## The player's automatic building: the same choices as the computer's, but it
+## keeps a larger purse so the player still has gold for their own plans.
+func build_for_player(n: NationRegistry.Nation) -> void:
+	if n.gold < 60.0 + n.province_count * 1.0:
+		return
+	_build(n)
+
+
 func _is_border(nid: int, pid: int) -> bool:
 	for q in sim.neighbors_of(pid):
 		var o := sim.nations.owner_of[q]
@@ -721,6 +737,8 @@ func auto_orders(n: NationRegistry.Nation) -> void:
 	var att := []
 	var dfn := []
 	for u in sim.military.land_units_of(n.id):
+		if int(u.get("ar", 0)) > 0:
+			continue     # an army on a front follows its own orders
 		match String(u.get("st", "")):
 			"attack":
 				att.append(u)

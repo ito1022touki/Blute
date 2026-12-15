@@ -176,6 +176,19 @@ vec3 ground_at(vec2 p, int id, vec3 relief) {
 	return g;
 }
 
+// How far, in screen pixels, this pixel lies inside the edge of a 0/1 mask
+// given at the four texels around it (f = position between them). The
+// bilinear blend of the mask crosses one half on a smooth curve; dividing by
+// its slope turns that into a distance. Far from any edge it is large.
+float edge_px(float m[4], vec2 f, float tpp) {
+	float s = mix(mix(m[0], m[1], f.x), mix(m[2], m[3], f.x), f.y);
+	if (s >= 0.999) {
+		return 99.0;
+	}
+	vec2 g = vec2(mix(m[1] - m[0], m[3] - m[2], f.y), mix(m[2] - m[0], m[3] - m[1], f.x));
+	return max(s - 0.5, 0.0) / max(length(g), 0.001) / max(tpp, 0.001);
+}
+
 void fragment() {
 	vec2 p = map_pos;
 	// how many map texels one screen pixel covers
@@ -193,7 +206,58 @@ void fragment() {
 	float nd = nation_border_px * tpp;
 	float cd = coast_px * tpp;
 	int ndirs = quality == 0 ? 4 : 8;
-	for (int i = 0; i < ndirs; i++) {
+	// Close up a map texel covers several screen pixels and the raster shows
+	// as stairs. There the four texels around the pixel are read and blended
+	// (bilinear), and every shape and line follows the half-way contour of that
+	// blend: diagonals come out smooth and lines keep an even width.
+	bool smooth_px = tpp < 0.75;
+	float d_rim = 99.0;
+	if (smooth_px) {
+		vec2 q = p - 0.5;
+		vec2 f = fract(q);
+		vec2 b0 = floor(q) + 0.5;
+		int c[4] = int[4](id_at(b0), id_at(b0 + vec2(1.0, 0.0)), id_at(b0 + vec2(0.0, 1.0)), id_at(b0 + vec2(1.0, 1.0)));
+		float w[4] = float[4]((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+		// the province that holds most of the blend owns this pixel
+		float best = -1.0;
+		for (int i = 0; i < 4; i++) {
+			float sw = 0.0;
+			for (int j = 0; j < 4; j++) {
+				sw += c[j] == c[i] ? w[j] : 0.0;
+			}
+			if (sw > best) {
+				best = sw;
+				id = c[i];
+			}
+		}
+		own = id == 0 ? -1 : owner_of(id);
+		int co[4];
+		for (int i = 0; i < 4; i++) {
+			co[i] = c[i] == 0 ? -1 : (c[i] == id ? own : owner_of(c[i]));
+		}
+		// distance in screen pixels from this pixel to the edge of a mask
+		float m_same[4];
+		float m_land[4];
+		float m_own[4];
+		float m_sel[4];
+		float m_rim[4];
+		for (int i = 0; i < 4; i++) {
+			m_rim[i] = (c[i] != 0 && co[i] == own) ? 1.0 : 0.0;
+			m_same[i] = (c[i] == id || c[i] == 0 || id == 0) ? 1.0 : 0.0;
+			m_land[i] = (c[i] != 0) == (id != 0) ? 1.0 : 0.0;
+			m_own[i] = (c[i] == 0 || id == 0 || co[i] == own) ? 1.0 : 0.0;
+			m_sel[i] = (c[i] == selected_id) ? 1.0 : 0.0;
+		}
+		float d_same = edge_px(m_same, f, tpp);
+		d_rim = edge_px(m_rim, f, tpp);
+		float d_land = edge_px(m_land, f, tpp);
+		float d_own = edge_px(m_own, f, tpp);
+		prov_edge = d_same < province_border_px;
+		coast = d_land < coast_px * 0.75;
+		nation_edge = show_nation_borders && d_own < nation_border_px;
+		sel_edge = selected_id != 0 && id == selected_id && edge_px(m_sel, f, tpp) < nation_border_px;
+	}
+	for (int i = 0; i < (smooth_px ? 0 : ndirs); i++) {
 		int n2 = id_at(p + dirs[i] * nd);
 		// high looks at each line's own width; lower settings share one sample
 		int n1 = quality >= 2 ? id_at(p + dirs[i] * pd) : n2;
@@ -347,10 +411,12 @@ void fragment() {
 		}
 		vec4 ctrl = lookup(ctrl_lookup, id);
 		if (ctrl.a > 0.5) {
-			float stripe = fract((p.x + p.y) / max(tpp, 0.05) / 9.0);
-			if (stripe < 0.45) {
-				col = mix(col, ctrl.rgb, 0.8);
-			}
+			// held by someone else in war: a light wash of the holder's colour and
+			// thin, widely spaced lines, so the land underneath stays readable
+			col = mix(col, ctrl.rgb, 0.22);
+			float sp = (p.x + p.y) / max(tpp, 0.05) / 16.0;
+			float line = abs(fract(sp) - 0.5) * 16.0;
+			col = mix(col, ctrl.rgb, 0.55 * (1.0 - smoothstep(0.9, 1.9, line)));
 		}
 		if (id == hovered_id) {
 			col = mix(col, vec3(1.0), 0.18);
@@ -371,7 +437,9 @@ void fragment() {
 		if (player_owner > 0 && own == player_owner && !nation_edge && !coast) {
 			bool rim = false;
 			// zoomed out the bake is fine enough; close up, look at the neighbours
-			if (has_field && gilt_px * tpp > 2.0) {
+			if (smooth_px) {
+				rim = d_rim < gilt_px;
+			} else if (has_field && gilt_px * tpp > 2.0) {
 				rim = min(fld.r, fld.b) * 64.0 < gilt_px * tpp;
 			} else {
 				for (int i = 0; i < 4; i++) {

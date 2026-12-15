@@ -17,6 +17,7 @@ signal mode_requested(mode: int)
 signal select_units_requested(pid: int)
 signal player_switch_requested(nation_id: int)
 signal next_unit_requested
+signal army_command(kind: String, aid: int)    ## the army cards: select, new, front, arrow, go, ...
 signal province_requested(pid: int)       ## select and show a province (capital for build/recruit)
 
 const MODES := [
@@ -59,6 +60,13 @@ var _dialog_layer: Control
 var _toast: Label
 
 var selected_pid := 0
+var army_bar: ArmyBar
+## the units picked on the map (unit id -> true), set by the main scene
+var picked_units := {}
+
+
+func selected_unit_ids() -> Array:
+	return picked_units.keys()
 var focus_nation := 0          ## nation shown in the nation panel / diplomacy target
 var pick_nation := 0
 var autoplay := false
@@ -888,7 +896,7 @@ func difficulty_level() -> int:
 	if game_difficulty < 0:
 		var c := ConfigFile.new()
 		c.load("user://settings.cfg")
-		game_difficulty = clampi(int(c.get_value("game", "difficulty", 1)), 0, 2)
+		game_difficulty = clampi(int(c.get_value("game", "difficulty", 0)), 0, 2)
 	return game_difficulty
 
 
@@ -1452,6 +1460,13 @@ func show_hud() -> void:
 	_toast.visible = false
 	_hud.add_child(_toast)
 	_rebuild_log()
+	# the player's armies, above the bottom bar
+	army_bar = ArmyBar.new()
+	army_bar.setup(sim, self)
+	_place(army_bar, Control.PRESET_CENTER_BOTTOM, -430, -BOTTOM_H - 150, 430, -BOTTOM_H - 2)
+	army_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	army_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hud.add_child(army_bar)
 	refresh()
 
 
@@ -1667,6 +1682,8 @@ func refresh() -> void:
 	_pt = Prof.t()
 	_refresh_wars()
 	_refresh_notices()
+	if army_bar != null and is_instance_valid(army_bar):
+		army_bar.refresh()
 	Prof.add("  ui: wars, notices", _pt)
 	_pt = Prof.t()
 	RichTip.apply_tree(_hud)
@@ -1688,6 +1705,8 @@ func refresh_part(part: String) -> void:
 		"wars":
 			_refresh_wars()
 			_refresh_notices()
+			if army_bar != null and is_instance_valid(army_bar):
+				army_bar.refresh()
 		"tips":
 			RichTip.apply_tree(_hud)
 			_show_big_next()
@@ -1796,16 +1815,20 @@ func _refresh_top() -> void:
 		_parts_tip("금: %s %s" % [sim.each_word(), UiText.signed(net)], parts["tax"] + [["군대 유지비", -float(inc["upkeep"])]], "%+.1f", kg)
 			+ "\n\n" + _parts_tip("교역 배율 ×%.2f: 도시 세금에 곱해지고 도시를 키웁니다" % ti, parts["trade"], "%+.2f"),
 		UiTheme.BAD if me.gold < 0.0 or net < 0.0 else UiTheme.IVORY)
+	var simple := DisplayPrefs.simple()
 	var fr := float(inc["food_ratio"])
-	_stat("food", "%d%%" % int(round(fr * 100.0)), UiTheme.delta(fr - 1.0, "남음" if fr >= 1.0 else "모자람"),
-		"식량: 먹을 것 대비 거두는 양\n100%%보다 낮으면 굶주려 인구가 줄고 안정이 떨어집니다.\n남을수록 인구와 도시가 빨리 큽니다.\n\n농촌 인구가 농사를 짓고, 도시는 먹기만 합니다.", UiTheme.BAD if fr < 1.0 else UiTheme.IVORY)
+	if not simple or fr < 1.0:
+		_stat("food", "%d%%" % int(round(fr * 100.0)), UiTheme.delta(fr - 1.0, "남음" if fr >= 1.0 else "모자람"),
+			"식량: 먹을 것 대비 거두는 양\n100%%보다 낮으면 굶주려 인구가 줄고 안정이 떨어집니다.\n남을수록 인구와 도시가 빨리 큽니다.\n\n농촌 인구가 농사를 짓고, 도시는 먹기만 합니다.", UiTheme.BAD if fr < 1.0 else UiTheme.IVORY)
 	var km := sim.economy.per_year("manpower")
 	var mp := float(inc["manpower"]) * km
-	_stat("manpower", UiText.num(me.manpower), UiTheme.delta(mp, "+%.1f" % mp),
-		_parts_tip("인력: 부대를 만들 사람 (천 명 단위), %s +%.1f" % [sim.each_word(), mp], parts["manpower"], "%+.1f", km))
+	if not simple or me.manpower < 5.0:
+		_stat("manpower", UiText.num(me.manpower), UiTheme.delta(mp, "+%.1f" % mp),
+			_parts_tip("인력: 부대를 만들 사람 (천 명 단위), %s +%.1f" % [sim.each_word(), mp], parts["manpower"], "%+.1f", km))
 	var pr := float(inc["production"]) * kg
-	_stat("production", UiText.num(me.production), UiTheme.delta(pr, "+%.0f" % pr),
-		_parts_tip("생산: 건물과 부대에 씁니다, %s +%.0f" % [sim.each_word(), pr], parts["production"], "%+.1f", kg))
+	if not simple:
+		_stat("production", UiText.num(me.production), UiTheme.delta(pr, "+%.0f" % pr),
+			_parts_tip("생산: 건물과 부대에 씁니다, %s +%.0f" % [sim.each_word(), pr], parts["production"], "%+.1f", kg))
 	var rt := me.research_tech
 	var rname: String = sim.rules.tech(rt).get("name", "") if rt != "" else "고르세요"
 	var rpct := 0.0
@@ -1813,8 +1836,9 @@ func _refresh_top() -> void:
 		rpct = me.research_progress / maxf(sim.economy.tech_cost(me, rt), 1.0) * 100.0
 	var kr := sim.economy.per_year("research")
 	var rs := float(inc["research"]) * kr
-	_stat("research", ("%d%%" % int(rpct)) if rt != "" else "!", UiTheme.delta(rs, "+%.1f" % rs) if rt != "" else ["고르세요", UiTheme.BAD],
-		_parts_tip("연구: %s +%.1f (%s)" % [sim.each_word(), rs, rname], parts["research"], "%+.1f", kr))
+	if not simple or rt == "":
+		_stat("research", ("%d%%" % int(rpct)) if rt != "" else "!", UiTheme.delta(rs, "+%.1f" % rs) if rt != "" else ["고르세요", UiTheme.BAD],
+			_parts_tip("연구: %s +%.1f (%s)" % [sim.each_word(), rs, rname], parts["research"], "%+.1f", kr))
 	var sb := sim.politics.stability_breakdown(me)
 	var tgt := float(sb[0])
 	_stat("stability", "%d%%" % int(me.stability), UiTheme.delta(tgt - me.stability, "%+d" % int(round(tgt - me.stability))),
@@ -5018,6 +5042,19 @@ func _sound_panel() -> Control:
 		b2.pressed.connect(func(): DisplayPrefs.set_battle_fx(v))
 		bh.add_child(b2)
 	box.add_child(bh)
+	box.add_child(_choice_row("화면", "처음이라면 간단히를 고르세요. 꼭 필요한 숫자만 보이고, 나머지는 마우스를 올리면 나옵니다.",
+		[[1, "간단히"], [0, "자세히"]], DisplayPrefs.get_int("simple_view", 1, 0, 1),
+		{1: "꼭 필요한 숫자만 보여 줍니다", 0: "모든 숫자와 세부 항목을 보여 줍니다"},
+		func(v: int):
+			DisplayPrefs.set_int("simple_view", v)
+			refresh()))
+	box.add_child(_choice_row("도시 건물", "우리 도시가 해마다 알맞은 건물을 스스로 짓게 할지 정합니다. 직접 지어도 됩니다.",
+		[[1, "자동"], [0, "직접"]], DisplayPrefs.get_int("auto_build", 1, 0, 1),
+		{1: "금이 넉넉하면 도시가 해마다 스스로 짓습니다", 0: "건물은 직접 고릅니다"},
+		func(v: int):
+			DisplayPrefs.set_int("auto_build", v)
+			if sim != null:
+				sim.player_auto_build = v == 1))
 	box.add_child(_choice_row("큰 순간", "전쟁 선포, 수도 함락, 나라의 멸망, 불가사의 완성 같은 드문 일을 몇 초 동안 화면 가득 보여 줍니다. 클릭하면 바로 넘어갑니다.",
 		DisplayPrefs.MOMENTS, DisplayPrefs.get_int("moments", 1, 0, 1),
 		{1: "드문 큰일이 생기면 화면 가득 보여 줍니다", 0: "알림과 소식으로만 알려 줍니다"},

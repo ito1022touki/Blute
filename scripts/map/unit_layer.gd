@@ -1272,6 +1272,13 @@ func _token(at: Vector2, u: Dictionary, n: NationRegistry.Nation, zoom: float) -
 		var of := clampf(float(u.get("org", 0.0)) / maxf(sim.campaign.max_org(u), 1.0), 0.0, 1.0)
 		draw_rect(Rect2(op, Vector2(bw, oh)).grow(0.9 / zoom), Color(0.06, 0.045, 0.03, 0.92))
 		draw_rect(Rect2(op, Vector2(bw * of, oh)), ORG_COL)
+		var path: Array = u["path"]
+		if not path.is_empty() and int(u.get("legto", -1)) == int(path[0]) and not sim.campaign.in_fight(u):
+			# on the march: how far along this step, like a war map's counter
+			var mp := op + Vector2(0, oh + 1.4 / zoom)
+			var t := clampf((float(u.get("leg", 0.0)) + sim.day_frac) / maxf(float(u.get("legn", 1.0)), 0.1), 0.0, 1.0)
+			draw_rect(Rect2(mp, Vector2(bw, oh)).grow(0.9 / zoom), Color(0.06, 0.045, 0.03, 0.92))
+			draw_rect(Rect2(mp, Vector2(bw * t, oh)), UiTheme.GILT)
 	if ghost:
 		return
 	var lvl := int(u.get("lvl", 0))
@@ -1318,6 +1325,7 @@ func _draw_rt() -> void:
 	var w := float(map_data.width)
 	var shifts := [-w, 0.0, w]
 	var frac := sim.day_frac
+	_draw_fronts(zoom, view, shifts, now, fx)
 	# sieges: the walls' bar empties as the town starves
 	for pid in sim.campaign.siege_prog:
 		if not seen.is_empty() and not seen.has(int(pid)):
@@ -1392,6 +1400,11 @@ func _draw_rt() -> void:
 		if not seen.is_empty() and not seen.has(fp) and not _friendly(int(f["an"])) and not _friendly(int(f["dn"])):
 			continue
 		var c2: Vector2 = map_data.get_province(fp)["center"]
+		var fr: Array = f.get("from", [])
+		if not fr.is_empty():
+			# on the border the attackers strike across, as on a war map
+			var c1: Vector2 = map_data.get_province(int(fr[0]))["center"]
+			c2 = sim.campaign._wrap_lerp(c2, c1, 0.5) + Vector2(0, 40.0 / zoom)
 		for dx in shifts:
 			var at2 := c2 + Vector2(dx, 0)
 			if view.has_point(at2):
@@ -1463,3 +1476,172 @@ func _siege_mark(at: Vector2, hold: float, zoom: float, now: float, fx: int) -> 
 	if fx > 0:
 		var t := fmod(now * 0.6, 1.0)
 		draw_circle(c + Vector2(r * 0.3, -r * (0.6 + t)), (2.5 + t * 3.0) / zoom, Color(0.4, 0.38, 0.35, 0.5 * (1.0 - t)))
+
+
+# ------------------------------------------------------------------ fronts and offensives
+
+var show_all_fronts := false     ## screenshots and spectators: every army's front, not only ours
+const FRONT_OK := Color("6fcf5a")
+const FRONT_THIN := Color("e0b14a")
+const FRONT_BAD := Color("e8483c")
+
+
+func _front_visible(a: Dictionary) -> bool:
+	if int(a["vs"]) == 0 and int(a["arrow"]) == 0:
+		return false
+	if show_all_fronts or sim.player == 0:
+		return true
+	return int(a["n"]) == sim.player
+
+
+## Each army's front is a thick line along the border it holds: green where it
+## holds more than the enemy across, amber where thin, red where outweighed.
+## A planned offensive is a hollow arrow; a launched one is solid and pulses.
+func _draw_fronts(zoom: float, view: Rect2, shifts: Array, now: float, fx: int) -> void:
+	var fr := sim.fronts
+	for a in fr.armies:
+		if not _front_visible(a):
+			continue
+		var nid := int(a["n"])
+		var vs := int(a["vs"])
+		var w := maxf(5.0 / zoom, 1.2)
+		var held := {}
+		for u in fr.units_in(a):
+			var p := int(u["p"])
+			held[p] = float(held.get(p, 0.0)) + sim.military._power(u, false)
+		if vs != 0:
+			var info: Dictionary = fr.line_info(nid, vs)
+			var thr := {}
+			for p in info["line"]:
+				thr[p] = fr.threat_at(nid, vs, int(p))
+			for pr in info["pairs"]:
+				var p := int(pr[0])
+				var c1: Vector2 = map_data.get_province(p)["center"]
+				var c2: Vector2 = sim.campaign._wrap_lerp(c1, map_data.get_province(int(pr[1]))["center"], 1.0)
+				var d := c2 - c1
+				if d.length() < 0.5:
+					continue
+				var mid := c1 + d * 0.5
+				var perp := Vector2(-d.y, d.x).normalized() * clampf(d.length() * 0.42, 4.0, 60.0)
+				var t := float(thr.get(p, 0.0))
+				var h := float(held.get(p, 0.0))
+				var col := FRONT_OK if h >= t * 0.95 and h > 0.0 else (FRONT_THIN if h >= t * 0.55 and h > 0.0 else FRONT_BAD)
+				if t <= 0.01 and h > 0.0:
+					col = FRONT_OK
+				for dx in shifts:
+					var m2 := mid + Vector2(dx, 0)
+					if not view.grow(80).has_point(m2):
+						continue
+					draw_line(m2 - perp, m2 + perp, Color(0.05, 0.03, 0.02, 0.85), w + 2.6 / zoom, true)
+					draw_line(m2 - perp, m2 + perp, col, w, true)
+			if bool(a["fb"]):
+				for p in fr.fallback_line(nid, vs):
+					var c: Vector2 = map_data.get_province(int(p))["center"]
+					for dx in shifts:
+						var at := c + Vector2(dx, 0)
+						if view.has_point(at):
+							draw_arc(at, 10.0 / zoom, 0.0, TAU, 18, Color("7fb2ff"), 3.0 / zoom, true)
+		var tgt := int(a["arrow"])
+		if tgt > 0:
+			_draw_arrow(a, tgt, zoom, view, shifts, now, fx)
+
+
+var _route_cache := {}
+
+
+## The arrow follows the land the offensive will cross, smoothed into a sweep.
+func _arrow_route(a: Dictionary, start: Vector2, end: Vector2, tgt: int) -> PackedVector2Array:
+	var key := "%d:%d:%d:%d" % [int(a["id"]), tgt, sim.day / 7, int(start.x)]
+	if _route_cache.has(key):
+		return _route_cache[key]
+	if _route_cache.size() > 64:
+		_route_cache.clear()
+	var from := map_data.province_at(start) if map_data.has_method("province_at") else 0
+	var raw := PackedVector2Array([start])
+	var path: Array = []
+	if from > 0:
+		path = sim.military.find_path(int(a["n"]), from, tgt, 1500)
+	for q in path:
+		raw.append(sim.campaign._wrap_lerp(raw[-1], map_data.get_province(int(q))["center"], 1.0))
+	if path.is_empty() or raw.size() < 3:
+		var d := end - start
+		var bend := Vector2(-d.y, d.x) * 0.12
+		raw = PackedVector2Array()
+		for i in 21:
+			var t := float(i) / 20.0
+			raw.append(start.lerp(end, t) + bend * 4.0 * t * (1.0 - t))
+	# Chaikin smoothing, ends kept
+	for it in 3:
+		var nx := PackedVector2Array([raw[0]])
+		for i in raw.size() - 1:
+			nx.append(raw[i].lerp(raw[i + 1], 0.25))
+			nx.append(raw[i].lerp(raw[i + 1], 0.75))
+		nx.append(raw[-1])
+		raw = nx
+	_route_cache[key] = raw
+	return raw
+
+
+func _draw_arrow(a: Dictionary, tgt: int, zoom: float, view: Rect2, shifts: Array, now: float, fx: int) -> void:
+	var fr := sim.fronts
+	var end: Vector2 = map_data.get_province(tgt)["center"]
+	var line: Array = fr.front_line(int(a["n"]), int(a["vs"])) if int(a["vs"]) != 0 else []
+	var start := Vector2.ZERO
+	if line.is_empty():
+		var us := fr.units_in(a)
+		if us.is_empty():
+			return
+		start = map_data.get_province(int(us[0]["p"]))["center"]
+	else:
+		var best := INF
+		for p in line:
+			var c: Vector2 = sim.campaign._wrap_lerp(end, map_data.get_province(int(p))["center"], 1.0)
+			var d := c.distance_to(end)
+			if d < best:
+				best = d
+				start = c
+	end = sim.campaign._wrap_lerp(start, end, 1.0)
+	var d := end - start
+	if d.length() < 2.0:
+		return
+	var go := bool(a["go"])
+	var pts := _arrow_route(a, start, end, tgt)
+	var w := maxf(9.0 / zoom, 2.0)
+	var col := Color("d8452f") if go else Color(0.86, 0.36, 0.24, 0.55)
+	if go and fx > 0:
+		col = col.lerp(Color("ff8a5a"), 0.5 + 0.5 * sin(now * 4.0))
+	var head := 26.0 / zoom
+	var tip := pts[-1]
+	var dirv := (pts[-1] - pts[-3]).normalized()
+	var base := tip - dirv * head
+	var side := Vector2(-dirv.y, dirv.x) * head * 0.62
+	# the shaft stops at the head
+	var shaft := PackedVector2Array()
+	for p in pts:
+		if p.distance_to(start) < start.distance_to(base):
+			shaft.append(p)
+	shaft.append(base)
+	for dx in shifts:
+		var off := Vector2(dx, 0)
+		if not view.grow(200).has_point(tip + off) and not view.grow(200).has_point(start + off):
+			continue
+		var sh := PackedVector2Array()
+		for p in shaft:
+			sh.append(p + off)
+		draw_polyline(sh, Color(0.05, 0.03, 0.02, 0.85), w + 3.0 / zoom, true)
+		draw_polyline(sh, col, w, true)
+		var tri := PackedVector2Array([tip + off, base + side + off, base - side + off])
+		draw_colored_polygon(tri, Color(0.05, 0.03, 0.02, 0.85))
+		var tri2 := PackedVector2Array([tip + off - dirv * 2.0 / zoom, base + side * 0.8 + off + dirv * 1.2 / zoom, base - side * 0.8 + off + dirv * 1.2 / zoom])
+		draw_colored_polygon(tri2, col)
+		# the plan's readiness, on a tag at the foot of the arrow
+		var pct := int(round(float(a["plan"]) / Fronts.PLAN_MAX * 100.0))
+		var txt := ("%s 공세 중" % a["name"]) if go else ("%s 계획 %d%%" % [a["name"], pct])
+		draw_set_transform(start + off + Vector2(0, -22.0 / zoom), 0.0, Vector2.ONE / zoom)
+		var fs := 13
+		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_rect(Rect2(Vector2(-tw * 0.5 - 6, -fs - 2), Vector2(tw + 12, fs + 8)), Color(0.06, 0.045, 0.03, 0.9))
+		if not go:
+			draw_rect(Rect2(Vector2(-tw * 0.5 - 6, 4), Vector2((tw + 12) * clampf(float(a["plan"]) / Fronts.PLAN_MAX, 0.0, 1.0), 2)), UiTheme.GILT)
+		draw_string(font, Vector2(-tw * 0.5, -1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiTheme.IVORY)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
