@@ -1169,7 +1169,9 @@ func supply_limit(nid: int, pid: int) -> int:
 		l += 3.0
 	if sim.has_building(pid, "fort") and sim.controller[pid] == nid:
 		l += 2.0
-	return int(l)
+	if sim.controller[pid] == nid and harbor_blockaded(pid):
+		l -= BLOCKADE_SUPPLY    # an enemy fleet at the harbor: no grain comes in by sea
+	return maxi(int(l), 2)
 
 
 ## Attrition this turn for one unit, with the reasons: [hp, [[label, hp], ...]].
@@ -1388,6 +1390,9 @@ func ships_at(pid: int) -> Array:
 
 ## An enemy fleet lies at this coastal province's harbor (at war with whoever
 ## holds it): its trade is cut (see Economy.province_yield).
+const BLOCKADE_SUPPLY := 3.0   ## fewer units a blockaded port feeds
+
+
 func harbor_blockaded(pid: int) -> bool:
 	if sim.units.is_empty():
 		return false
@@ -1415,6 +1420,8 @@ func enemy_fleets_near(nid: int, pid: int) -> Array:
 func _blockaded(nid: int, pid: int) -> bool:
 	if not sim.map.get_province(pid).get("coastal", false):
 		return false
+	if harbor_blockaded(pid):
+		return true     # our ships lie at its harbor: nothing comes in by sea
 	for q in sim.sea_links.get(pid, []):
 		for v in ships_at(int(q)):
 			if int(v["n"]) == nid or sim.diplomacy.allied(nid, int(v["n"])):
@@ -1434,8 +1441,9 @@ func _sea_crossing_blocked(u: Dictionary, from: int, to: int) -> bool:
 		return false
 	var escort := []
 	for v in ships_at(from):
-		if int(v["n"]) == nid:
-			escort.append(v)
+		if (int(v["n"]) == nid or sim.diplomacy.allied(nid, int(v["n"]))) and float(v["hp"]) > 5.0 \
+				and not bool(unit_def(v).get("transport", false)):
+			escort.append(v)    # warships fight; transports only carry
 	var ep := 0.0
 	for v in escort:
 		ep += float(unit_def(v)["attack"]) * float(v["hp"]) / 100.0
@@ -1454,7 +1462,11 @@ func _sea_crossing_blocked(u: Dictionary, from: int, to: int) -> bool:
 	_hit([u], 35.0)
 	u["path"] = []
 	u["mv"] = 0.0
-	sim.notify("%s 앞바다에서 적 함대가 상륙을 막았습니다" % place, "battle", [nid, int(foes[0]["n"])], to, "battle")
+	sim.set_meta("sea_turned_back", int(sim.get_meta("sea_turned_back", 0)) + 1)
+	var un := sim.nation(nid)
+	sim.notify("%s 앞바다: %s 군대가 바다를 건너다 적 함대에 막혀 배를 잃고 돌아왔습니다 (병력 ▼35%%). %s" % [place, un.name if un else "",
+			"호위 함대가 졌습니다" if not escort.is_empty() else "건너는 항구에 우리 전함을 두면 지켜 줍니다"],
+			"battle", [nid, int(foes[0]["n"])], to, "battle")
 	_remove_dead()
 	return true
 

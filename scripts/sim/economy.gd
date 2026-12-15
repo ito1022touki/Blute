@@ -126,7 +126,7 @@ func trade_index(n: NationRegistry.Nation) -> float:
 ## One province's yearly figures for its owner (0 if it is occupied).
 ## Towns pay most of the tax and do the research; the countryside grows the food,
 ## does the heavy work and fills the ranks.
-const BLOCKADE_KEEP := 0.75   ## share of tax and production left while an enemy fleet blockades the harbor
+const BLOCKADE_KEEP := 0.6    ## share of tax and production left while an enemy fleet blockades the harbor
 
 
 func province_yield(pid: int, n: NationRegistry.Nation, ti := -1.0) -> Dictionary:

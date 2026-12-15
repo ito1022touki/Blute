@@ -898,6 +898,7 @@ func _process_body(delta: float) -> void:
 ## Days of the world per second of play, by the speed the player has picked.
 const RT_DAYS_PER_SEC := GameUI.SPEED_DAYS
 const RT_BUDGET_USEC := 10000      ## the most a frame spends on the world; the rest waits for the next
+const Transport := preload("res://scripts/sim/transport.gd")
 const AUTOSAVE_MONTHS := 12
 var _rt_acc := 0.0
 var _rt_month := -1
@@ -1234,6 +1235,10 @@ func _rt_preview(pid: int) -> void:
 	_pv_key = key
 	var path := sim.military.find_path(sim.player, int(lead["p"]), pid, 1500, sim.military.is_naval(lead))
 	unit_layer.preview_path = [] if path.is_empty() else [int(lead["p"])] + path
+	unit_layer.preview_sea.clear()
+	if not path.is_empty() and not sim.military.is_naval(lead):
+		for leg in Transport.sea_legs(sim, sim.player, int(lead["p"]), path):
+			unit_layer.preview_sea[int(leg[0]) + 1] = [float(leg[1]), bool(leg[2])]
 	unit_layer.preview_fight = not sim.military.enemy_units_at(sim.player, pid).is_empty() \
 			or sim.diplomacy.at_war_with(sim.player, sim.controller[pid])
 	unit_layer.queue_redraw()

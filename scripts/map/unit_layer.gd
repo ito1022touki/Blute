@@ -52,6 +52,7 @@ var _q := 0     ## Prof timer for the benchmark
 
 var preview_path := []      ## provinces the picked divisions would march through (mouse over the end)
 var preview_fight := false  ## the end of that march is a fight
+var preview_sea := {}       ## index in preview_path -> [days, lifted]: that leg crosses the sea
 
 
 func _draw_preview(zoom: float) -> void:
@@ -67,6 +68,9 @@ func _draw_preview(zoom: float) -> void:
 		var b: Vector2 = pts[i]
 		if absf(b.x - a.x) > w * 0.5:
 			continue
+		if preview_sea.has(i):
+			_draw_sea_leg(a, b, preview_sea[i], zoom)
+			continue
 		draw_dashed_line(a, b, Color(0, 0, 0, 0.5), 5.0 / zoom, 12.0 / zoom, true)
 		draw_dashed_line(a, b, col, 3.0 / zoom, 12.0 / zoom, true)
 	var end: Vector2 = pts[-1]
@@ -76,6 +80,29 @@ func _draw_preview(zoom: float) -> void:
 		var k := 6.0 / zoom
 		draw_line(end + Vector2(-k, -k), end + Vector2(k, k), col, 2.5 / zoom, true)
 		draw_line(end + Vector2(k, -k), end + Vector2(-k, k), col, 2.5 / zoom, true)
+
+
+## A sea crossing in the march preview: a dotted line, a small boat and the days.
+func _draw_sea_leg(a: Vector2, b: Vector2, leg: Array, zoom: float) -> void:
+	var sea := Color(0.55, 0.82, 1.0, 0.95)
+	draw_dashed_line(a, b, Color(0, 0, 0, 0.5), 4.0 / zoom, 4.0 / zoom, true)
+	draw_dashed_line(a, b, sea, 2.5 / zoom, 4.0 / zoom, true)
+	var mid := (a + b) * 0.5
+	var k := 1.0 / zoom
+	var hull := PackedVector2Array([mid + Vector2(-9, 1) * k, mid + Vector2(9, 1) * k, mid + Vector2(6, 6) * k, mid + Vector2(-6, 6) * k])
+	var sail := PackedVector2Array([mid + Vector2(-1, -11) * k, mid + Vector2(-1, 0) * k, mid + Vector2(7, 0) * k])
+	draw_circle(mid + Vector2(0, -2) * k, 13.0 * k, Color(0.05, 0.1, 0.18, 0.75))
+	draw_colored_polygon(hull, Color(0.62, 0.42, 0.24))
+	draw_line(mid + Vector2(-1, -11) * k, mid + Vector2(-1, 1) * k, Color(0.3, 0.2, 0.1), 1.5 * k)
+	draw_colored_polygon(sail, Color(0.95, 0.93, 0.85))
+	var lifted: bool = leg[1]
+	var txt := "%d일%s" % [roundi(float(leg[0])), "" if lifted else " (배 없음)"]
+	var fs := 13
+	var at := mid + Vector2(15, 5) * k
+	draw_set_transform(at, 0.0, Vector2(k, k))
+	draw_string_outline(font, Vector2.ZERO, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.85))
+	draw_string(font, Vector2.ZERO, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, sea if lifted else Color(1.0, 0.75, 0.45))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Where each mark was drawn last, for clicks: [rect in map texels, unit ids, nation].

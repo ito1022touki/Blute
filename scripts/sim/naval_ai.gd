@@ -146,6 +146,10 @@ static func operate(sim, n) -> void:
 				if sim.controller[int(q)] in enemies and sim.military.passable(n.id, int(q)):
 					target = int(q)
 					break
+	if target == 0 or (Transport.escort_port(sim, n.id) > 0 and _escort_first(sim, n, target)):
+		var ep := Transport.escort_port(sim, n.id)    # a landing sails from there: guard it
+		if ep > 0:
+			target = ep
 	if target == 0:
 		target = port
 	for u in ships:
@@ -190,4 +194,13 @@ static func _enemy_fleet_target(sim, n, ships: Array, enemies: Array, port: int)
 	return best
 
 
+## A landing waits for its escort unless the enemy fleet we chase is close to it.
+static func _escort_first(sim, n, target: int) -> bool:
+	var ep := Transport.escort_port(sim, n.id)
+	if target == ep:
+		return false
+	return not (target in sim.sea_links.get(ep, []))
+
+
 const NavalWar := preload("res://scripts/sim/naval_war.gd")
+const Transport := preload("res://scripts/sim/transport.gd")

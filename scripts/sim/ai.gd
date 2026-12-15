@@ -41,6 +41,7 @@ func operate(n: NationRegistry.Nation) -> void:
 		return
 	if sim.realtime and not sim.civ.on():
 		NavalAI.yearly(sim, n, 1)    # top the fleet up before the army spends the chest
+		Transport.operate(sim, n)    # sea landings and coast guards take their men first
 		sim.fronts.ai_run(n)
 		_move_fleet(n)
 		return
@@ -679,6 +680,7 @@ func _enemy_has_walls(n: NationRegistry.Nation) -> bool:
 
 
 const NavalAI := preload("res://scripts/sim/naval_ai.gd")
+const Transport := preload("res://scripts/sim/transport.gd")
 
 
 func _ship_type(n: NationRegistry.Nation) -> int:

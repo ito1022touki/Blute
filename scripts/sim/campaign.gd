@@ -88,7 +88,8 @@ func leg_days(u: Dictionary, from: int, to: int) -> float:
 	if m().is_naval(u):
 		return clampf(km / 60.0, 1.0, 12.0)
 	if not (to in sim.neighbors_of(from)):
-		return 10.0     # a sea crossing: boats gathered, men loaded and landed
+		# a sea crossing: boats gathered, men loaded and landed (quick with our ships in the harbor)
+		return Transport.lane_days(sim, int(u["n"]), from, to)
 	var t := sim.economy.province_terrain(to)
 	var days := km / speed * (1.0 + (float(t.get("move", 1)) - 1.0) * 0.5)
 	var nid := int(u["n"])
@@ -262,6 +263,7 @@ func _arrive(u: Dictionary) -> bool:
 			_stop(u)
 			return true
 		u["landed"] = true
+		sim.set_meta("sea_crossings", int(sim.get_meta("sea_crossings", 0)) + 1)
 	var enemies := m().enemy_units_at(nid, nxt)
 	if not enemies.is_empty():
 		if routing(u):
@@ -914,3 +916,6 @@ func load_dict(d: Dictionary) -> void:
 	var sp: Dictionary = d.get("siege", {})
 	for k in sp:
 		siege_prog[int(k)] = float(sp[k])
+
+
+const Transport := preload("res://scripts/sim/transport.gd")

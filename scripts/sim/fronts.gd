@@ -915,7 +915,7 @@ func ai_run(n: NationRegistry.Nation) -> void:
 func _ai_run(n: NationRegistry.Nation) -> void:
 	var land := []
 	for u in m().land_units_of(n.id):
-		if not m().is_naval(u):
+		if not m().is_naval(u) and not u.has("inv"):    # "inv": a sea landing or coast guard (transport.gd)
 			land.append(u)
 	var enemies := sim.diplomacy.at_war_with_list(n.id)
 	var fronts := []

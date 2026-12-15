@@ -2401,7 +2401,7 @@ func _fill_province() -> void:
 	elif sim.siege[pid] > 0:
 		chips.add_child(_chip("siege", "포위 %d턴" % sim.siege[pid], "포위가 길어지면 성이 함락됩니다.", UiTheme.BAD))
 	if owner != null and sim.military.harbor_blockaded(pid):
-		chips.add_child(_chip("siege", "해상 봉쇄 ▼", "적 함대가 항구를 막고 있습니다.\n바닷길 교역이 끊겨 세금과 생산이 ▼%d%% 줄어듭니다.\n우리 배로 적 함대를 쫓아내세요." % roundi((1.0 - sim.economy.BLOCKADE_KEEP) * 100.0), UiTheme.BAD))
+		chips.add_child(_chip("siege", "해상 봉쇄 ▼", "적 함대가 항구를 막고 있습니다.\n바닷길 교역이 끊겨 세금과 생산이 ▼%d%% 줄어듭니다.\n바다로 오던 식량도 끊겨 이곳에서 먹일 수 있는 부대가 ▼%d 줄어듭니다.\n포위된 성이면 더 빨리 함락됩니다.\n우리 배로 적 함대를 쫓아내세요." % [roundi((1.0 - sim.economy.BLOCKADE_KEEP) * 100.0), int(sim.military.BLOCKADE_SUPPLY)], UiTheme.BAD))
 
 	# buildings: what stands, what is being built
 	var built := HFlowContainer.new()
