@@ -57,6 +57,8 @@ static func enabled() -> bool:
 
 func setup(cam: Camera2D, s: Simulation, md: MapData, world_parent: Node) -> void:
 	camera = cam
+	if not is_in_group(&"event_cam"):
+		add_to_group(&"event_cam")
 	if sim != null and sim.notified.is_connected(_on_notified):
 		sim.notified.disconnect(_on_notified)
 	sim = s
@@ -206,6 +208,21 @@ func skip() -> void:
 	if state == IDLE:
 		return
 	_finish()
+
+
+## A moment window takes over the camera: hands back the place the player was
+## looking at before this scene ([pos, zoom]) and ends the scene without moving
+## the map. Empty when no scene is showing.
+func take_home() -> Array:
+	if state == IDLE:
+		return []
+	var h := [_home_pos, _home_zoom]
+	state = IDLE
+	if _banner != null:
+		_banner.visible = false
+	if _ring != null:
+		_ring.visible = false
+	return h
 
 
 func _finish() -> void:

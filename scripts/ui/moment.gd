@@ -45,6 +45,9 @@ var _from_zoom := 1.0
 var _to_zoom := 1.0
 var _world := Vector2.ZERO
 var _has_place := false
+## Where the player was looking before the moment moved the map; the map goes back there.
+var _home_pos := Vector2.ZERO
+var _home_zoom := Vector2.ONE
 
 var _vig: GradientTexture2D
 var _band: GradientTexture2D
@@ -161,6 +164,15 @@ func play(moment: Dictionary, cam: Camera2D, world_pos = null) -> void:
 	if cam != null and world_pos != null:
 		_has_place = true
 		_world = world_pos
+		_home_pos = cam.position
+		_home_zoom = cam.zoom
+		# an event scene (EventCamera) already gliding: home is where it started
+		var ec: Node = cam.get_tree().get_first_node_in_group(&"event_cam") if cam.is_inside_tree() else null
+		if ec != null and ec.has_method("take_home"):
+			var h: Array = ec.call("take_home")
+			if not h.is_empty():
+				_home_pos = h[0]
+				_home_zoom = h[1]
 		var vp := get_viewport_rect().size
 		_to_zoom = clampf(maxf(cam.zoom.x, 2.4), 1.0, 6.0)
 		_from_zoom = _to_zoom * 0.86
@@ -387,8 +399,15 @@ func _apply() -> void:
 	_hint.modulate.a = _win(_t, 0.9, 0.4) * out
 	if _cam != null and _has_place and is_instance_valid(_cam):
 		var p := _ease(_t / LIFE)
-		_cam.position = _from_pos.lerp(_to_pos, p)
-		_cam.zoom = Vector2.ONE * lerpf(_from_zoom, _to_zoom, p)
+		var pos := _from_pos.lerp(_to_pos, p)
+		var zm := Vector2.ONE * lerpf(_from_zoom, _to_zoom, p)
+		if _leaving >= 0.0:
+			# fading out: glide back to where the player was looking
+			var b := _ease(1.0 - out)
+			pos = pos.lerp(_home_pos, b)
+			zm = zm.lerp(_home_zoom, b)
+		_cam.position = pos
+		_cam.zoom = zm
 	queue_redraw()
 
 
@@ -445,8 +464,8 @@ func skip() -> void:
 
 func _end() -> void:
 	if _cam != null and _has_place and is_instance_valid(_cam):
-		_cam.position = _to_pos
-		_cam.zoom = Vector2.ONE * _to_zoom
+		_cam.position = _home_pos
+		_cam.zoom = _home_zoom
 		if _cam.has_method("clamp_view"):
 			_cam.call("clamp_view")
 	finished.emit()

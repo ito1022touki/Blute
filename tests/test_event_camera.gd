@@ -131,6 +131,49 @@ func _initialize() -> void:
 	if not near.is_empty():
 		check(ec.wants("coup", [near.keys()[0]]), "a neighbour's coup is shown")
 
+	# 10. a big moment window moves the map to the place, then gives it back
+	ec.skip()
+	cam.position = Vector2(1000, 900)
+	cam.zoom = Vector2(1.7, 1.7)
+	var home_p := cam.position
+	var home_z := cam.zoom
+	var far_pid := sim.player_nation().capital
+	var mv := MomentView.new()
+	root.add_child(mv)
+	mv.play({"kind": "war", "title": "시험", "text": "시험"}, cam, Vector2(md.get_province(far_pid)["center"]) + Vector2(2500, 0))
+	for i in 20:
+		mv._process(0.1)
+	check(cam.position.distance_to(home_p) > 50.0, "the moment moved the map")
+	var ended := [false]
+	mv.finished.connect(func(): ended[0] = true)
+	for i in 40:
+		if ended[0]:
+			break
+		mv._process(0.1)
+	check(ended[0], "the moment ended")
+	check(cam.position.distance_to(home_p) < 2.0 and cam.zoom.distance_to(home_z) < 0.01, "after the moment the map is back where the player was looking")
+
+	# 11. a moment that cuts into an event scene returns to where the player was before both
+	_run(ec, EC.COOLDOWN + 1.0)
+	cam.position = Vector2(1400, 1000)
+	cam.zoom = Vector2(1.5, 1.5)
+	var home2 := cam.position
+	ec.busy_check = Callable()
+	check(ec.show_scene(far_pid, "시험 장면"), "an event scene starts")
+	_run(ec, 0.4)
+	var mv2 := MomentView.new()
+	root.add_child(mv2)
+	mv2.play({"kind": "war", "title": "시험", "text": "시험"}, cam, Vector2(md.get_province(far_pid)["center"]))
+	check(ec.state == ec.IDLE, "the moment takes the camera from the event scene")
+	var ended2 := [false]
+	mv2.finished.connect(func(): ended2[0] = true)
+	for i in 60:
+		if ended2[0]:
+			break
+		mv2._process(0.1)
+		_run(ec, 0.1)
+	check(ended2[0] and cam.position.distance_to(home2) < 2.0, "after both, the map is back where the player was looking")
+
 	DisplayPrefs.set_int(EC.PREF, 1)
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)

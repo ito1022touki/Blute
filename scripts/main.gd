@@ -2275,6 +2275,10 @@ var event_cam: Node
 func _event_cam_busy() -> bool:
 	if not in_game or picking or ui.no_moments or _l_down or _army_pick != "":
 		return true
+	if ui._moment_view != null and is_instance_valid(ui._moment_view):
+		return true    # a moment window holds the camera; it returns it itself
+	if ui._hover_tip != null and is_instance_valid(ui._hover_tip) and ui._hover_tip.visible:
+		return true    # the player is reading a place card: don't pull the map from under it
 	if not unit_layer.selected_ids.is_empty():
 		return true
 	if _tactic_card != null and is_instance_valid(_tactic_card):
