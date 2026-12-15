@@ -534,7 +534,11 @@ func tick_day() -> void:
 			for u in us:
 				if sim.campaign.in_fight(u) and u.has("atk"):
 					burn += 0.15
-			a["plan"] = maxf(0.0, float(a["plan"]) - minf(burn, 1.5))
+			if burn > 0.0:
+				a["plan"] = maxf(0.0, float(a["plan"]) - minf(burn, 1.5))
+			else:
+				# no division fighting: the staff keeps planning, slowly
+				a["plan"] = minf(PLAN_MAX, float(a["plan"]) + 0.3)
 		elif int(a["vs"]) != 0:
 			var placed := 0
 			for u in us:
@@ -566,11 +570,20 @@ func _order(a: Dictionary) -> void:
 	if bool(a["go"]) and int(a["arrow"]) > 0 and _friendly(nid, sim.controller[int(a["arrow"])]):
 		# the objective is taken: dig in on the new line and plan the next push
 		var took := int(a["arrow"])
-		a["go"] = false
-		a["arrow"] = 0
-		a["plan"] = 0.0
-		if nid == sim.player:
-			sim.notify("%s: 공세 목표 %s 점령. 새 전선에서 다음 공세를 준비합니다" % [a["name"], sim.place_name(took)], "battle", [nid], took)
+		var nxt := next_objective(nid, vs, took) if nid == sim.player else -1
+		if nxt > 0:
+			# the push goes on toward the enemy capital on its own
+			a["arrow"] = nxt
+			a["plan"] = float(a["plan"]) * 0.5
+			a.erase("wait")
+			sim.notify("%s: %s 점령. 다음 목표 %s (적 수도 쪽)로 공세를 이어갑니다" % [a["name"], sim.place_name(took), sim.place_name(nxt)], "battle", [nid], nxt)
+		else:
+			a["go"] = false
+			a["arrow"] = 0
+			a["plan"] = 0.0
+			a.erase("wait")
+			if nid == sim.player:
+				sim.notify("%s: 공세 목표 %s 점령. 새 전선에서 다음 공세를 준비합니다" % [a["name"], sim.place_name(took)], "battle", [nid], took)
 	var line := army_fallback(a) if bool(a["fb"]) else army_line(a)
 	if line.is_empty():
 		_no_line(a, us)
@@ -580,6 +593,44 @@ func _order(a: Dictionary) -> void:
 		_strike(a, us)
 	elif nid != sim.player:
 		_retake(a, us, bool(a["fb"]))
+
+
+## The next objective after `took` fell: the enemy-held province next to it
+## (or, failing that, next to any of our land) closest to the enemy capital.
+## -1 when the capital itself is ours or nothing is left to take.
+func next_objective(nid: int, vs: int, took: int) -> int:
+	var en := sim.nation(vs)
+	if en == null or not en.is_alive():
+		return -1
+	var cap := en.capital
+	if cap <= 0 or cap >= sim.controller.size() or _friendly(nid, sim.controller[cap]):
+		return -1
+	var dist := {cap: 0}
+	var queue := [cap]
+	while not queue.is_empty():
+		var p: int = queue.pop_front()
+		var d: int = dist[p]
+		if d >= 60:
+			continue
+		for q in sim.neighbors_of(p):
+			if dist.has(q) or not m().passable(nid, q):
+				continue
+			dist[q] = d + 1
+			queue.append(q)
+	var best := -1
+	var bd := 1 << 30
+	for q in sim.neighbors_of(took):
+		if _hostile(nid, sim.controller[q], vs) and dist.has(q) and int(dist[q]) < bd:
+			bd = int(dist[q])
+			best = q
+	if best > 0:
+		return best
+	for p in sim.provinces_of(nid):
+		for q in sim.neighbors_of(p):
+			if _hostile(nid, sim.controller[q], vs) and dist.has(q) and int(dist[q]) < bd:
+				bd = int(dist[q])
+				best = q
+	return best
 
 
 ## A defender on the computer's side does not only wait: fresh divisions on
@@ -872,6 +923,8 @@ func _strike(a: Dictionary, us: Array) -> void:
 		if not groups.has(best):
 			groups[best] = []
 		groups[best].append(u)
+	var struck := false
+	var held := []        # [mine, theirs] of the best attack held back for strength
 	for q in groups:
 		var ours: Array = groups[q]
 		var foes := []
@@ -894,11 +947,36 @@ func _strike(a: Dictionary, us: Array) -> void:
 			if nid != sim.player and ArmyAI.SMART:
 				mine *= ArmyAI.river_factor(ours, int(q))
 			if mine < theirs * need:
+				if held.is_empty() or mine / maxf(theirs, 0.01) > float(held[0]) / maxf(float(held[1]), 0.01):
+					held = [mine, theirs]
 				continue
+		struck = true
 		for u in go:
 			u["path"] = [int(q)]
 			u["atk"] = int(q)
 			u["fsu"] = sim.day + KEEP_DAYS
+	_note_wait(a, struck, held)
+
+
+## The army card's "공세 대기" line: an attack that holds back because the enemy
+## is stronger says so (and why) instead of stopping without a word.
+func _note_wait(a: Dictionary, struck: bool, held: Array) -> void:
+	if struck or held.is_empty():
+		a.erase("wait")
+		return
+	var w := [roundi(float(held[0]) / 10.0), roundi(float(held[1]) / 10.0)]
+	var first := not a.has("wait")
+	a["wait"] = w
+	if first and int(a["n"]) == sim.player:
+		sim.notify("%s: %s" % [a["name"], wait_text(a)], "battle", [sim.player])
+
+
+## "공세 대기: 적이 더 강합니다 (우리 12 : 적 18) — 증원이 필요합니다", or "".
+func wait_text(a: Dictionary) -> String:
+	if not bool(a.get("go", false)) or not a.has("wait"):
+		return ""
+	var w: Array = a["wait"]
+	return "공세 대기: 적이 더 강합니다 (우리 %d : 적 %d) — 증원이 필요합니다" % [maxi(int(w[0]), 1), maxi(int(w[1]), 1)]
 
 
 # ------------------------------------------------------------------ the computer

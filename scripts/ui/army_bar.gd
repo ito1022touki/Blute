@@ -44,6 +44,9 @@ func setup(s: Simulation, g: GameUI) -> void:
 func _status(a: Dictionary) -> Array:
 	if bool(a["fb"]):
 		return ["후퇴선에서 방어", Color("7fb2ff")]
+	if bool(a["go"]) and a.has("wait"):
+		var w: Array = a["wait"]
+		return ["공세 대기 (우리 %d : 적 %d)" % [maxi(int(w[0]), 1), maxi(int(w[1]), 1)], UiTheme.GILT]
 	if bool(a["go"]):
 		return ["공세 중", UiTheme.BAD]
 	if int(a["arrow"]) > 0:
@@ -237,6 +240,9 @@ func _card(a: Dictionary, idx: int) -> Control:
 	bar.add_theme_stylebox_override("background", bg)
 	v.add_child(bar)
 	var st := _status(a)
+	var wt := sim.fronts.wait_text(a)
+	if wt != "":
+		b.tooltip_text += "\n" + wt
 	var sl := UiTheme.label(String(st[0]), "Caption")
 	sl.add_theme_color_override("font_color", st[1])
 	sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
