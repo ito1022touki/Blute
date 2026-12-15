@@ -278,6 +278,17 @@ func _player_peace_turns() -> int:
 	return _player_peace
 
 
+## How long the player is left alone at the start: two years, twenty on easy,
+## so a newcomer learns to build before the first neighbour comes.
+func _player_grace_days() -> int:
+	var me := sim.player_nation()
+	if me != null:
+		for m in me.modifiers:
+			if String(m.get("id", "")) == "difficulty" and String(m.get("name", "")).ends_with("쉬움"):
+				return 20 * 360
+	return 720
+
+
 func _war(n: NationRegistry.Nation, scale := 1.0) -> void:
 	var calm := _player_peace_turns()
 	if sim.diplomacy.is_at_war(n.id) or n.stability < 35.0 or n.gold < 0.0 or n.war_exhaustion > 30.0:
@@ -307,7 +318,7 @@ func _war(n: NationRegistry.Nation, scale := 1.0) -> void:
 	for o in sim.neighbor_nations(n.id):
 		if sim.diplomacy.can_declare(n.id, o) != "":
 			continue
-		if o == sim.player and (sim.day < 720 if sim.realtime else sim.turn < 2):
+		if o == sim.player and (sim.day < _player_grace_days() if sim.realtime else sim.turn < 2):
 			continue
 		# no pile-ons: a realm already fighting two wars is left to them,
 		# and one fighting a single war is a tempting but lesser target

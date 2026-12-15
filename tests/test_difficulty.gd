@@ -26,6 +26,8 @@ func _init() -> void:
 			ok(absf(dt) < 0.001 and absf(dr) < 0.001, "normal: nothing changes")
 		else:
 			ok(absf(dt) < 0.001 and dr > 0.1, "hard: others +tax, player unchanged")
+		var grace: int = sim.ai._player_grace_days()
+		ok(grace == (20 * 360 if lv == 0 else 720), "level %d: the player is left alone for %d days" % [lv, grace])
 		sim.end_turn()
 		var path := "user://test_difficulty.json"
 		sim.save_to(path)
