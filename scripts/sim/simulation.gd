@@ -49,6 +49,7 @@ var history: History
 var realtime := false
 var player_auto_build := false   ## the player's cities choose their own buildings (settings)
 var player_auto_pick := false    ## the player's research and 노선 are chosen for them (settings "연구·노선 자동 선택")
+var pick_queue := {"tech": [], "route": []}  ## what the player queued on the skill-tree page, taken in order as slots empty
 var player_auto_army := false    ## simple view: a war gives the player an army on its front by itself
 var day := 0                       ## days since the game began (realtime), 30 to a month, 360 to a year
 var year0 := -200.0
@@ -207,6 +208,7 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 	next_unit_id = 1
 	next_war_id = 1
 	player = 0
+	pick_queue = {"tech": [], "route": []}
 
 	var n_prov := map.max_id + 1
 	nations.setup(map.max_id)

@@ -1502,6 +1502,8 @@ func _save_screenshot(path: String) -> void:
 				if opts.get("stress", "") != "big":
 					ui._clear(ui._dialog_layer)
 				ui.refresh()
+			if opts.has("open"):
+				ui.open_tree(String(opts["open"]))
 			if opts.has("tip"):
 				# open the coloured tooltip of a control, as hovering would
 				var target: Control = null

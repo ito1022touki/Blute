@@ -1660,7 +1660,25 @@ func open_drawer(title: String) -> void:
 	var idx := -1
 	for i in _tabs.get_tab_count():
 		if _tabs.get_tab_title(i) == title:
+## The full-screen research tree ("research") or 노선 tree ("route") for the player.
+var _tree: Control
+func open_tree(which: String) -> void:
+	var me := sim.player_nation() if sim != null else null
+	if me == null or me.exiled:
+		return
+	if _tree != null and is_instance_valid(_tree):
+		_tree.queue_free()
+	_tree = preload("res://scripts/ui/skill_tree_screen.gd").new()
+	root.add_child(_tree)
+	_tree.open(sim, me, which)
+	_tree.picked.connect(func(_id): refresh())
+	_tree.closed.connect(func(): refresh())
+
+
 			idx = i
+	if (title == "기술" or title == "노선") and sim != null and sim.player_nation() != null and not sim.player_nation().exiled:
+		open_tree("research" if title == "기술" else "route")
+		return
 	if idx < 0:
 		return
 	if _nation_panel.visible and _tabs.current_tab == idx:
@@ -3866,6 +3884,8 @@ func _tab_routes(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> void:
 	g.tooltip_text = " "
 	v.add_child(g)
 	g.show_set.call_deferred(sim, n, own and n.route_node == "")
+	if own:
+		v.add_child(_btn("노선 나무 크게 보기", "", func(): open_tree("route")))
 	g.node_chosen.connect(func(id):
 		if sim.politics.start_node(n, id):
 			toast("노선을 시작했습니다")
@@ -4057,6 +4077,8 @@ func _tab_tech(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> void:
 		var nm := UiTheme.label(String(rt["name"]), "Lead")
 		nm.add_theme_color_override("font_color", col.lerp(UiTheme.IVORY, 0.35))
 		hv.add_child(nm)
+	if own:
+		v.add_child(_btn("연구 나무 크게 보기", "", func(): open_tree("research")))
 		hv.add_child(_bar(n.research_progress / maxf(cost, 1.0) * 100.0, "%d / %d" % [int(n.research_progress), int(cost)], col.darkened(0.25)))
 		h.add_child(hv)
 		h.tooltip_text = _tech_tip(n, n.research_tech)

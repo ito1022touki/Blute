@@ -618,10 +618,28 @@ func _set_route(n: NationRegistry.Nation, set_key: String) -> void:
 	n.route_progress = 0
 
 
+## Starts the first 노선 step the player queued on the 노선 page, if it can start now.
+func start_queued_node(n: NationRegistry.Nation) -> bool:
+	var q: Array = sim.pick_queue["route"]
+	while not q.is_empty():
+		var id: String = q[0]
+		var node: Dictionary = sim.rules.route_node(n.route_set, id)
+		if node.is_empty() or id in n.route_done:
+			q.pop_front()
+			continue
+		if node_available(n, node) and n.route_node == "":
+			q.pop_front()
+			return start_node(n, id)
+		return false
+	return false
+
+
 func _routes(n: NationRegistry.Nation) -> void:
 	if n.route_node == "":
 		if available_nodes(n).is_empty():
 			_next_set(n)
+		if n.id == sim.player and not n.exiled and start_queued_node(n):
+			return
 		if n.id != sim.player or n.exiled or sim.player_auto_pick:
 			sim.ai.pick_route_node(n)
 		return
