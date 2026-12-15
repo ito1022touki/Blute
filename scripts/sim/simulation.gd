@@ -77,6 +77,7 @@ var build_by := PackedInt32Array()     ## who is building / settling
 var core := PackedInt32Array()         ## nation whose homeland this is
 var siege := PackedInt32Array()        ## siege progress (ancient)
 
+var ctrl_ver := 0                     ## bumped whenever a province changes hands (for caches)
 var sea_links := {}                    ## province id -> Array of province ids
 var units: Array = []                  ## ancient armies, see Military
 var next_unit_id := 1
@@ -165,6 +166,7 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 	fronts.reset()
 	history.reset()
 	history.register_events()
+	military._reach_day = -1
 	recruit_queue.clear()
 	wars.clear()
 	if diplomacy != null:
@@ -236,6 +238,7 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 		nations.transfer(ids, nid)
 		for pid in ids:
 			controller[pid] = nid
+			ctrl_ver += 1
 			core[pid] = nid
 		n.route_set = politics.default_route_set(n)
 		economy.init_nation(n)
@@ -934,6 +937,7 @@ func load_from(path: String) -> Error:
 	fronts.load_dict(d.get("fronts", {}))
 	history.register_events()
 	history.load_dict(d.get("history", {"on": false}))
+	military._reach_day = -1
 	civ.load_dict(d.get("civ", {}))
 	if d.has("legacy"):
 		legacy.load_dict(d["legacy"])

@@ -67,7 +67,7 @@ func _init() -> void:
 				if int(u.get("ar", 0)) == 0:
 					lonely_days += 1
 				var up := int(u["p"])
-				if sim.controller[up] != int(u["n"]) and sim.military.supply_level(int(u["n"]), up) == 0:
+				if sim.military.supply_level(int(u["n"]), up) == 0:
 					cut_days[int(u["n"])] = int(cut_days.get(int(u["n"]), 0)) + 1
 		for a in sim.fronts.armies:
 			if bool(a["go"]):

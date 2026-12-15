@@ -533,6 +533,7 @@ func _construction() -> void:
 		if item == -2:
 			sim.nations.transfer(PackedInt32Array([pid]), by)
 			sim.controller[pid] = by
+			sim.ctrl_ver += 1
 			sim.core[pid] = by
 			sim.notify("%s %s 땅을 개척했습니다." % [Simulation.jo(sim.nation(by).name, "가"), sim.place_name(pid)], "build", [by])
 			sim.map_changed.emit()

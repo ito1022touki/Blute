@@ -476,6 +476,7 @@ func _end_war(w: Dictionary) -> void:
 			continue
 		if (c in all or o in all) and not at_war_with(c, o):
 			sim.controller[pid] = o
+			sim.ctrl_ver += 1
 			sim.siege[pid] = 0
 	# Armies standing where they no longer may go home.
 	for u in sim.units:
@@ -501,8 +502,10 @@ func leave_war(w: Dictionary, nid: int) -> void:
 	for pid in range(1, sim.controller.size()):
 		if sim.controller[pid] == nid and not at_war_with(nid, sim.nations.owner_of[pid]):
 			sim.controller[pid] = sim.nations.owner_of[pid]
+			sim.ctrl_ver += 1
 		elif sim.nations.owner_of[pid] == nid and not at_war_with(nid, sim.controller[pid]):
 			sim.controller[pid] = nid
+			sim.ctrl_ver += 1
 
 
 ## A nation whose every province is occupied is annexed by its occupiers and goes into exile.

@@ -394,6 +394,7 @@ func start_civil_war(n: NationRegistry.Nation) -> int:
 	r.capital = region[0]
 	for pid in region:
 		sim.controller[pid] = new_id
+		sim.ctrl_ver += 1
 		if sim.pop[pid] > sim.pop[r.capital]:
 			r.capital = pid
 	shift_support(r, side, 20.0)
@@ -526,6 +527,7 @@ func _exile_turn(n: NationRegistry.Nation) -> void:
 	n.capital = region[0]
 	for pid in region:
 		sim.controller[pid] = n.id
+		sim.ctrl_ver += 1
 		if sim.pop[pid] > sim.pop[n.capital]:
 			n.capital = pid
 	n.stability = 45.0

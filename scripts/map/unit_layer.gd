@@ -1702,8 +1702,6 @@ func _cut_off() -> Dictionary:
 		if sim.military.is_naval(u) or not sim.diplomacy.is_at_war(nid):
 			continue
 		var pid := int(u["p"])
-		if sim.controller[pid] == nid:
-			continue
 		if sim.military.supply_level(nid, pid) == 0:
 			_cut[int(u["id"])] = true
 	return _cut

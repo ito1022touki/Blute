@@ -713,6 +713,7 @@ func capture(pid: int, nid: int) -> void:
 	if prev == new_c:
 		return
 	sim.controller[pid] = new_c
+	sim.ctrl_ver += 1
 	sim.siege[pid] = 0
 	var on := sim.nation(o)
 	if on != null and pid == on.capital and new_c != o:
@@ -1066,6 +1067,9 @@ func _retreat(v: Dictionary) -> void:
 ## 2 = in our own or allied land, 1 = next to it or a fort, 0 = living off enemy country.
 func supply_level(nid: int, pid: int) -> int:
 	var c := sim.controller[pid]
+	if c == nid and _pocketed(nid, pid):
+		# our own land, but cut off from the capital: a pocket (HOI encirclement)
+		return 1 if sim.has_building(pid, "fort") else 0
 	if c == nid or (c != 0 and sim.diplomacy.allied(nid, c)):
 		return 2
 	if c == 0 and sim.nations.owner_of[pid] == 0:
@@ -1080,6 +1084,71 @@ func supply_level(nid: int, pid: int) -> int:
 			if sim.has_building(r, "fort") and sim.controller[r] == nid:
 				return 1
 	return 0
+
+
+var _reach := {}          ## nation id -> {province: true} joined to its capital
+var _reach_day := -1
+var _reach_ver := -1
+
+
+## Is this province of ours cut off from our capital by land and sea?
+## Only counted in war; at peace the land is never a pocket.
+func _pocketed(nid: int, pid: int) -> bool:
+	if not sim.diplomacy.is_at_war(nid):
+		return false
+	if _reach_day != sim.day or _reach_ver != sim.ctrl_ver:
+		_reach.clear()
+		_reach_day = sim.day
+		_reach_ver = sim.ctrl_ver
+	if not _reach.has(nid):
+		_reach[nid] = _reach_of(nid)
+	var r: Dictionary = _reach[nid]
+	return not r.is_empty() and not r.has(pid)
+
+
+## Provinces held by us or our allies that can be reached from our capital
+## without crossing enemy-held land (sea links count: ships carry supply).
+## An empty answer means the capital is gone, and then nothing is a pocket.
+func _reach_of(nid: int) -> Dictionary:
+	var n := sim.nation(nid)
+	if n == null or n.capital <= 0 or sim.controller[n.capital] != nid:
+		return {}
+	var seen := {n.capital: true}
+	var queue := [n.capital]
+	var by_sea := false
+	while true:
+		while not queue.is_empty():
+			var p: int = queue.pop_back()
+			var next: Array = sim.neighbors_of(p)
+			if sim.sea_links.has(p):
+				next = next + (sim.sea_links[p] as Array)
+			for q in next:
+				if seen.has(q):
+					continue
+				var c := sim.controller[q]
+				if c == nid or (c != 0 and sim.diplomacy.allied(nid, c)):
+					seen[q] = true
+					queue.append(q)
+		if by_sea:
+			break
+		by_sea = true
+		# ships carry supply: once our home reaches the sea, every coast we
+		# hold is fed, so landings overseas are not pockets. Only land cut off
+		# from every shore is.
+		var coastal := false
+		for p in seen:
+			if sim.sea_links.has(p) or sim.map.get_province(p).get("coastal", false):
+				coastal = true
+				break
+		if not coastal:
+			break
+		for p in range(1, sim.controller.size()):
+			if seen.has(p) or sim.controller[p] != nid:
+				continue
+			if sim.sea_links.has(p) or sim.map.get_province(p).get("coastal", false):
+				seen[p] = true
+				queue.append(p)
+	return seen
 
 
 ## How many units the land can feed without losses.
@@ -1106,7 +1175,10 @@ func attrition(u: Dictionary) -> Array:
 	if lvl == 1:
 		parts.append(["보급선 끝자락", 2.0])
 	elif lvl == 0:
-		parts.append(["적지에서 약탈로 버팀", 6.0])
+		if sim.controller[pid] == nid:
+			parts.append(["포위되어 보급로가 끊김", 6.0])
+		else:
+			parts.append(["적지에서 약탈로 버팀", 6.0])
 	var here := 0
 	for v in units_at(pid):
 		if int(v["n"]) == nid and not is_naval(v):
