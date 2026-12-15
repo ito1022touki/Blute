@@ -3683,7 +3683,7 @@ func _wonder_board(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 			continue
 		var bid: String = b["id"]
 		var row := _hbox(6)
-		row.custom_minimum_size = Vector2(250, 0)
+		row.custom_minimum_size = Vector2(170, 0)   # two to a line inside the ledger's width
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
 		var col := UiTheme.IVORY_DIM
 		var state := ""
@@ -3704,14 +3704,19 @@ func _wonder_board(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 			state = "아무도 없음" + (("  (%s 필요)" % t.get("name", "")) if not t.is_empty() and not n.techs.has(b["requires_tech"]) else "")
 		row.add_child(UiTheme.icon_rect(bid, 26))
 		var tv := _vbox(0)
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var nm := UiTheme.label(String(b["name"]), "")
 		nm.add_theme_font_size_override("font_size", 15)
+		nm.clip_text = true
+		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		tv.add_child(nm)
 		var st := UiTheme.label(state, "Caption")
 		st.add_theme_color_override("font_color", col)
+		st.clip_text = true
+		st.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		tv.add_child(st)
 		row.add_child(tv)
-		row.tooltip_text = "%s\n%s\n나라 전체: %s\n명성 +%d" % [b["name"], b.get("desc", ""), UiText.stats(b.get("national", {}), sim), int(b.get("fame", 0))]
+		row.tooltip_text = "%s (%s)\n%s\n나라 전체: %s\n명성 +%d" % [b["name"], state, b.get("desc", ""), UiText.stats(b.get("national", {}), sim), int(b.get("fame", 0))]
 		grid.add_child(row)
 
 
