@@ -1337,6 +1337,8 @@ func _save_screenshot(path: String) -> void:
 				ui.rt_speed = int(opts.get("speed", "3"))
 				ui._sync_speed()
 				ui.refresh_clock()
+			if opts.has("busy") and sim.player_nation() != null:
+				_shot_busy()      # screenshot only: work under way in our towns (progress chips, cranes)
 			if opts.has("select"):
 				var sp := String(opts["select"])
 				var spid := int(sp) if sp.is_valid_int() else 0
@@ -2509,3 +2511,30 @@ func _army_hotkey(i: int) -> void:
 		return
 	ui.army_bar._sig = ""
 	ui.army_bar.refresh()
+
+
+## Screenshot only (--busy=1): a building, a settling and recruits under way in
+## the player's towns, half done, and one "완성" card, so the status marks show.
+func _shot_busy() -> void:
+	var me := sim.player_nation()
+	me.gold += 5000.0
+	me.production += 5000.0
+	me.manpower += 5000.0
+	var provs := Array(sim.provinces_of(me.id))
+	provs.sort_custom(func(a, b): return a == me.capital or (b != me.capital and sim.pop[a] > sim.pop[b]))
+	var built := 0
+	for pid in provs.slice(0, 4):
+		for b in sim.rules.buildings:
+			if sim.economy.can_build(me, pid, String(b["id"])) == "" and sim.economy.build(me, pid, String(b["id"])):
+				sim.build_left[pid] = maxi(1, sim.build_left[pid] / 2)
+				built += 1
+				break
+	for t in sim.rules.units.size():
+		if sim.military.can_recruit(me, me.capital, t) == "":
+			sim.military.recruit(me, me.capital, t)
+			sim.military.recruit(me, me.capital, t)
+			break
+	if ui.done_cards != null:
+		ui.done_cards.add_card("temple", "완성", "신전", me.capital)
+	_refresh_map()
+	ui.refresh()

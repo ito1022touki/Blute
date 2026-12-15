@@ -218,6 +218,11 @@ func _draw_body() -> void:
 		dots.append(sp)
 		placements.append([c, chosen, w, h, fs, f, sc, great])
 		budget -= 1
+	# the player's provinces with soldiers in training get a little banner
+	_training_at.clear()
+	for r in sim.recruit_queue:
+		if int(r["n"]) == sim.player:
+			_training_at[int(r["p"])] = true
 	# one kind of thing at a time (towns, pennants, letter edges, letters), so
 	# the graphics card draws each kind in a few batches, not four per town
 	for phase in 4:
@@ -295,6 +300,11 @@ func _banner(pl: Array, z: float, phase := -1) -> void:
 		var hem := flag.duplicate()
 		hem.append(flag[0])
 		draw_polyline(hem, UiTheme.GILT.darkened(0.2), 1.0, true)
+	if c["main"] and (phase < 0 or phase == 1):
+		if sim.build_item[pid] != -1:
+			_scaffold(isz, pid)
+		if _training_at.has(pid):
+			_drill_banner(isz, col)
 	# the name, lettered on the map with a dark edge
 	var tc := UiTheme.IVORY
 	if ctrl != null and owner != null and ctrl.id != owner.id:
@@ -304,3 +314,63 @@ func _banner(pl: Array, z: float, phase := -1) -> void:
 		draw_string_outline(f, at, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0.07, 0.05, 0.03, 0.9))
 	if phase < 0 or phase == 3:
 		draw_string(f, at, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tc)
+
+
+var _training_at := {}        ## pid -> true: the player's recruits are training there
+
+const WOOD := Color(0.36, 0.24, 0.12)
+const WOOD_LIGHT := Color(0.62, 0.45, 0.24)
+const AMBER := Color("e0a63a")
+
+
+## Work going on in a town: a wooden crane and scaffold poles on its left,
+## with a small amber ring for how far along the work is. Drawn in the town's
+## own (screen-sized) space, a handful of lines.
+func _scaffold(isz: float, pid: int) -> void:
+	var x0 := -isz * 0.62
+	var foot := -isz * 0.12
+	var top := -isz * 0.95
+	var ink := Color(0.06, 0.04, 0.02, 0.85)
+	# scaffold: two poles and three boards
+	var sx := x0 + isz * 0.16
+	for px in [sx, sx + isz * 0.18]:
+		draw_line(Vector2(px, foot), Vector2(px, top + isz * 0.3), ink, 3.0)
+		draw_line(Vector2(px, foot), Vector2(px, top + isz * 0.3), WOOD_LIGHT, 1.4)
+	for k in 3:
+		var y := foot - isz * 0.16 * float(k + 1)
+		draw_line(Vector2(sx - 2.0, y), Vector2(sx + isz * 0.18 + 2.0, y), ink, 3.0)
+		draw_line(Vector2(sx - 2.0, y), Vector2(sx + isz * 0.18 + 2.0, y), WOOD_LIGHT, 1.4)
+	# crane: mast, jib, rope and hook
+	var mast_top := Vector2(x0, top)
+	draw_line(Vector2(x0, foot), mast_top, ink, 3.4)
+	draw_line(Vector2(x0, foot), mast_top, WOOD, 1.8)
+	var jib := mast_top + Vector2(isz * 0.42, isz * 0.08)
+	draw_line(mast_top, jib, ink, 3.0)
+	draw_line(mast_top, jib, WOOD_LIGHT, 1.5)
+	draw_line(jib, jib + Vector2(0, isz * 0.22), Color(0.9, 0.85, 0.7, 0.9), 1.0)
+	draw_rect(Rect2(jib + Vector2(-2.5, isz * 0.22), Vector2(5, 4)), AMBER)
+	# progress ring at the crane's foot
+	var st := ProgressChip.build_state(sim, pid)
+	if not st.is_empty():
+		var c := Vector2(x0, foot + 6.0)
+		draw_circle(c, 6.0, Color(0.07, 0.06, 0.05, 0.85))
+		draw_arc(c, 5.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(float(st["frac"]), 0.02, 1.0), 16, AMBER, 2.0, true)
+
+
+## Soldiers drilling in a town: a small swallow-tail banner on the right.
+func _drill_banner(isz: float, col: Color) -> void:
+	var foot := Vector2(isz * 0.5, -isz * 0.1)
+	var top := Vector2(isz * 0.5, -isz * 0.82)
+	draw_line(foot, top, Color(0.06, 0.04, 0.02, 0.9), 2.6)
+	draw_line(foot, top, WOOD_LIGHT, 1.2)
+	var fw := isz * 0.26
+	var fh := isz * 0.2
+	var flag := PackedVector2Array([top, top + Vector2(fw, 0), top + Vector2(fw * 0.72, fh * 0.5), top + Vector2(fw, fh), top + Vector2(0, fh)])
+	draw_colored_polygon(flag, col.lerp(Color(0.85, 0.2, 0.15), 0.35))
+	var hem := flag.duplicate()
+	hem.append(top)
+	draw_polyline(hem, AMBER, 1.0, true)
+	# crossed spears on the cloth
+	var m := top + Vector2(fw * 0.36, fh * 0.5)
+	draw_line(m + Vector2(-fh * 0.3, -fh * 0.3), m + Vector2(fh * 0.3, fh * 0.3), Color(1, 0.95, 0.85), 1.0)
+	draw_line(m + Vector2(-fh * 0.3, fh * 0.3), m + Vector2(fh * 0.3, -fh * 0.3), Color(1, 0.95, 0.85), 1.0)

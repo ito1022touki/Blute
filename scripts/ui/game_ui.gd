@@ -58,6 +58,7 @@ var _log: RichTextLabel
 var _mode_btns := {}
 var _dialog_layer: Control
 var _toast: Label
+var done_cards: DoneCards              ## finished-work cards (progress_chip / done_cards)
 
 var selected_pid := 0
 var army_bar: ArmyBar
@@ -1221,6 +1222,13 @@ func show_hud() -> void:
 	_place(_notice_col, Control.PRESET_BOTTOM_RIGHT, -54, -BOTTOM_H - 430, -6, -BOTTOM_H - 6)
 	_notice_col.set_meta("ui_name", "알림 기둥")
 	_hud.add_child(_notice_col)
+	# "완성: 신전" cards beside the notices (scripts/ui/done_cards.gd)
+	done_cards = DoneCards.new()
+	_place(done_cards, Control.PRESET_BOTTOM_RIGHT, -64 - DoneCards.W, -BOTTOM_H - 170, -64, -BOTTOM_H - 6)
+	done_cards.set_meta("ui_name", "완성 카드")
+	done_cards.set_meta("ui_overlay_ok", true)
+	_hud.add_child(done_cards)
+	done_cards.bind(sim, func(pid): province_requested.emit(pid))
 
 	# --- top right: round buttons and the ruler's portrait
 	var tr := _framed(false)
@@ -1817,7 +1825,9 @@ func _training_rows(me: NationRegistry.Nation, pid: int) -> void:
 		var d: Dictionary = sim.rules.units[t] if t >= 0 else {"name": "사단"}
 		var weeks := sim.campaign.weeks_until(r)
 		var h := _hbox(6)
-		var lab := UiTheme.label("%s, %d주 남음" % [d["name"], weeks], "", true)
+		var tst := ProgressChip.train_state(sim, r)
+		var lab := ProgressChip.make("army", String(d["name"]) + (" (대기)" if tst.get("waiting", false) else ""), tst["frac"], tst["text"],
+				"%s, %d주 남음" % [d["name"], weeks], ProgressChip.AMBER if not tst.get("waiting", false) else UiTheme.IVORY_DIM)
 		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(lab)
 		var cost := sim.campaign.rush_cost(r)
@@ -2365,9 +2375,13 @@ func _fill_province() -> void:
 		_prov_box.add_child(built)
 	if sim.build_item[pid] >= 0:
 		var bd2: Dictionary = sim.rules.buildings[sim.build_item[pid]]
-		_prov_box.add_child(_chip(bd2["id"], "%s 공사 중, %s 남음" % [bd2["name"], sim.economy.time_text(sim.build_left[pid])], "", UiTheme.IVORY_DIM))
+		var bst := ProgressChip.build_state(sim, pid)
+		_prov_box.add_child(ProgressChip.make(bd2["id"], "%s 짓는 중" % bd2["name"], bst["frac"], bst["text"],
+				"%s 공사 중, %s 남음" % [bd2["name"], sim.economy.time_text(sim.build_left[pid])]))
 	elif sim.build_item[pid] == -2:
-		_prov_box.add_child(_chip("settle", "개척 중, %s 남음" % sim.economy.time_text(sim.build_left[pid]), "", UiTheme.IVORY_DIM))
+		var sst := ProgressChip.build_state(sim, pid)
+		_prov_box.add_child(ProgressChip.make("settle", "개척 중", sst["frac"], sst["text"],
+				"개척 중, %s 남음" % sim.economy.time_text(sim.build_left[pid])))
 
 	var me := sim.player_nation()
 	# armies here: who, under whom, fed or starving, and what they are doing
