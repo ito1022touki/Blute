@@ -55,6 +55,11 @@ FX = {
     "fx_battle": ["dust", "clash", "arrows", "shields", "banner_fall", "rout"],
     "fx_siege": ["smoke_wall", "tower", "catapult", "burning_gate", "surrender", "camp"],
 }
+# drawn size of each ui part: ("w", width) or ("h", height) in pixels
+UI_TARGET = {"frame_l": ("w", 300), "frame_m": ("w", 220), "frame_s": ("w", 150), "topbar": ("h", 56),
+             "minimap": ("w", 220), "btn_normal": ("h", 46), "btn_hover": ("h", 46), "btn_pressed": ("h", 46),
+             "iconbtn_normal": ("h", 46), "iconbtn_hover": ("h", 46), "iconbtn_pressed": ("h", 46),
+             "tab_active": ("h", 40), "tab_inactive": ("h", 40), "scroll": ("h", 320), "divider": ("w", 360)}
 # ui_kit rows, top to bottom, left to right, as the prompt orders them
 UI_ROWS = [["frame_l", "frame_m", "frame_s"],
            ["topbar", "minimap"],
@@ -111,13 +116,41 @@ def rgba(rgb, key):
     return np.dstack([col, a * 255.0]).clip(0, 255).astype(np.uint8)
 
 
+MARK_BOX = (0.915, 0.97)   # the generator's sparkle, as a share of the image side
+
+
 def hide_mark(rgb, key):
-    """The generator's sparkle sits in the bottom-right corner; paint it over."""
+    """The sparkle sits in the bottom-right corner, translucent over the key
+    colour. Turn whatever in that box is still mostly key back into pure key,
+    so a medallion rim that reaches the box is left alone."""
     if key is None:
         return
     h, w = rgb.shape[:2]
-    fill = [0, 255, 0] if key == "green" else [255, 0, 255]
-    rgb[int(h * 0.94):, int(w * 0.94):] = fill
+    y0, y1 = int(h * MARK_BOX[0]), int(h * MARK_BOX[1])
+    x0, x1 = int(w * MARK_BOX[0]), int(w * MARK_BOX[1])
+    box = rgb[y0:y1, x0:x1]
+    r, g, b = box[..., 0], box[..., 1], box[..., 2]
+    if key == "green":
+        keyish = (g - np.maximum(r, b)) > 25
+        fill = [0, 255, 0]
+    else:
+        keyish = (np.minimum(r, b) - g) > 25
+        fill = [255, 0, 255]
+    box[keyish] = fill
+
+
+def inpaint_mark(a):
+    """On a painting there is no key colour: cover the sparkle with the patch
+    just above it, feathered in, so the texture keeps its grain."""
+    h, w = a.shape[:2]
+    y0, y1 = int(h * MARK_BOX[0]), int(h * MARK_BOX[1])
+    x0, x1 = int(w * MARK_BOX[0]), int(w * MARK_BOX[1])
+    ph, pw = y1 - y0, x1 - x0
+    src = a[y0 - ph - 8:y0 - 8, x0:x1].copy()
+    yy, xx = np.mgrid[0:ph, 0:pw]
+    edge = np.minimum.reduce([yy, xx, ph - 1 - yy, pw - 1 - xx]).astype(np.float32)
+    wgt = np.clip(edge / (min(ph, pw) * 0.2), 0, 1)[..., None]
+    a[y0:y1, x0:x1] = a[y0:y1, x0:x1] * (1 - wgt) + src * wgt
 
 
 # ---------------------------------------------------------------- cutting
@@ -220,24 +253,55 @@ def do_faces(sheet, rgb, report):
         report["made"].append(f"{culture}/{name}")
 
 
+def _corr(x, y):
+    x = x - x.mean()
+    y = y - y.mean()
+    return float((x * y).sum() / max(np.sqrt((x * x).sum() * (y * y).sum()), 1e-6))
+
+
+def _wrap_blend(a, m):
+    """Make an image tile: cross-fade the last m columns into the first m and
+    drop them, then the same for rows. Only a thin band changes, so the middle
+    keeps its detail; the new edges are pixels that were neighbours."""
+    h, w = a.shape[:2]
+    ramp = np.linspace(0.0, 1.0, m)[None, :, None]
+    out = a[:, :w - m].copy()
+    out[:, :m] = a[:, :m] * ramp + a[:, w - m:] * (1 - ramp)
+    ramp = np.linspace(0.0, 1.0, m)[:, None, None]
+    res = out[:h - m].copy()
+    res[:m] = out[:m] * ramp + out[h - m:] * (1 - ramp)
+    return res
+
+
 def do_texture(sheet, path, report):
     terrain = sheet[len("tex_"):]
-    im = Image.open(path).convert("RGB")
-    side = min(im.size)
-    im = im.crop(((im.size[0] - side) // 2, (im.size[1] - side) // 2,
-                  (im.size[0] + side) // 2, (im.size[1] + side) // 2)).resize((512, 512), Image.LANCZOS)
-    a = np.asarray(im).astype(np.float32)
-    # blend with a half-offset copy whose weight is zero on the edges, so the
-    # edges come from the copy's continuous middle and the tile wraps cleanly
-    rolled = np.roll(np.roll(a, 256, 0), 256, 1)
-    t = np.sin(np.linspace(0, np.pi, 512)) ** 0.6
-    wgt = (t[:, None] * t[None, :])[..., None]
-    out = a * wgt + rolled * (1 - wgt)
+    a = np.asarray(Image.open(path).convert("RGB")).astype(np.float32)
+    side = min(a.shape[:2])
+    a = a[(a.shape[0] - side) // 2:(a.shape[0] + side) // 2, (a.shape[1] - side) // 2:(a.shape[1] + side) // 2]
+    g = a.mean(2)
+    h = side // 2
+    quads = [g[:h, :h], g[:h, h:], g[h:, :h], g[h:, h:]]
+    rep = max(_corr(quads[0], quads[1]), _corr(quads[0], quads[2]), _corr(quads[0], quads[3]))
+    if rep > 0.75:
+        # the painter repeated itself 2x2: the top-left quarter is one whole
+        # tile, and it is clear of the sparkle in the bottom-right
+        a = a[:h, :h]
+        report["note"] = "2x2 repeat (%.2f): used the top-left quarter" % rep
+        m = max(8, a.shape[0] // 24)
+    else:
+        inpaint_mark(a)
+        m = max(16, a.shape[0] // 8)
+    out = _wrap_blend(a, m)
+    im = Image.fromarray(out.clip(0, 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS)
     os.makedirs(f"{ROOT}/terrain", exist_ok=True)
-    Image.fromarray(out.clip(0, 255).astype(np.uint8)).save(f"{ROOT}/terrain/{terrain}.png", optimize=True)
-    mean = out.reshape(-1, 3).mean(0)
+    im.save(f"{ROOT}/terrain/{terrain}.png", optimize=True)
+    # seam check on the result: wrap difference against the ordinary neighbour difference
+    o = np.asarray(im).astype(np.float32).mean(2)
+    report["seam"] = "%.1f/%.1f x, %.1f/%.1f y" % (np.abs(o[:, 0] - o[:, -1]).mean(), np.abs(o[:, 1] - o[:, 0]).mean(),
+                                                  np.abs(o[0] - o[-1]).mean(), np.abs(o[1] - o[0]).mean())
     report["made"].append(terrain)
-    report["mean"] = "#%02x%02x%02x" % tuple(int(v) for v in mean)
+    report["mean"] = "#%02x%02x%02x" % tuple(int(v) for v in o.reshape(-1).mean() * np.ones(3)) if False else \
+        "#%02x%02x%02x" % tuple(int(v) for v in np.asarray(im).reshape(-1, 3).mean(0))
 
 
 def do_ui_kit(rgb, key, report):
@@ -255,6 +319,14 @@ def do_ui_kit(rgb, key, report):
         rows.append(cur)
     folder = f"{ROOT}/ui"
     os.makedirs(folder, exist_ok=True)
+    # the two tab headers often share one baseline bar: cut the bar off and split them
+    if len(rows) == len(UI_ROWS) and len(rows[-1]) == len(UI_ROWS[-1]) - 1:
+        first = min(rows[-1], key=lambda b: b["cx"])
+        split = _split_tabs(rgb, key, first)
+        if len(split) == 2:
+            rows[-1].remove(first)
+            rows[-1].extend(split)
+            report["note"] = "tabs shared a baseline bar: bar removed, split in two"
     expect = [len(r) for r in UI_ROWS]
     got = [len(r) for r in rows]
     if got != expect:
@@ -268,12 +340,45 @@ def do_ui_kit(rgb, key, report):
     for r, names in zip(rows, UI_ROWS):
         for b, name in zip(sorted(r, key=lambda b: b["cx"]), names):
             im = crop(rgb, key, b["box"], pad=1)
-            # keep it big enough for 9-slice stretching but not wasteful
-            k = min(1.0, 512 / max(im.size))
-            if k < 1.0:
-                im = im.resize((round(im.size[0] * k), round(im.size[1] * k)), Image.LANCZOS)
+            if name.endswith("_hover"):
+                im = _warm_glow(im)
+            # nine-slice boxes draw their borders at texture size, so store
+            # each part at the size it is drawn in the game
+            kind, val = UI_TARGET.get(name, ("w", 300))
+            k = val / (im.size[0] if kind == "w" else im.size[1])
+            im = im.resize((max(1, round(im.size[0] * k)), max(1, round(im.size[1] * k))), Image.LANCZOS)
             im.save(f"{folder}/{name}.png", optimize=True)
             report["made"].append(name)
+
+
+def _split_tabs(rgb, key, blob):
+    y0, y1, x0, x1 = blob["box"]
+    a = alpha_of(rgb[y0:y1, x0:x1], key) > 0.5
+    cover = a.mean(1)
+    # baseline rows: nearly the full width is solid; drop them from the bottom up
+    cut = a.shape[0]
+    while cut > 0 and cover[cut - 1] > 0.85:
+        cut -= 1
+    if cut == a.shape[0] or cut < a.shape[0] * 0.4:
+        return []
+    lab, n = ndimage.label(a[:cut])
+    parts = []
+    for i, sl in enumerate(ndimage.find_objects(lab), start=1):
+        if sl is None or (lab[sl] == i).sum() < 400:
+            continue
+        box = [y0 + sl[0].start, y0 + cut, x0 + sl[1].start, x0 + sl[1].stop]
+        parts.append({"box": box, "cx": (box[2] + box[3]) / 2, "cy": (box[0] + box[1]) / 2, "n": int((lab[sl] == i).sum())})
+    return parts if len(parts) == 2 else []
+
+
+def _warm_glow(im):
+    """A hover glow painted over green keys out as a greenish haze: give the
+    see-through rim a warm gold instead, keeping its alpha."""
+    a = np.asarray(im).astype(np.float32)
+    soft = (a[..., 3] > 0) & (a[..., 3] < 235)
+    gold = np.array([236, 186, 96], np.float32)
+    a[soft, :3] = gold
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
 
 
 def do_event(scene, path, report):

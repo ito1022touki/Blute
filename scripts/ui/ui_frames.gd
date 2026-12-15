@@ -81,7 +81,7 @@ static func _corners() -> String:
 
 ## The main panel: slate inside a brass moulding, cast corners. `warm` = brown wood ground.
 static func panel(warm := false, ornate := true, alpha := 0.95) -> StyleBoxTexture:
-	var art := Art.box("frame_l" if ornate else "frame_s", Vector4(18, 14, 18, 14) if ornate else Vector4(12, 10, 12, 10))
+	var art := Art.box("frame_l" if ornate else "frame_s", Vector4(18, 14, 18, 14) if ornate else Vector4(12, 10, 12, 10), 0.14)
 	if art != null:
 		art.modulate_color.a = alpha
 		return art
@@ -101,7 +101,7 @@ static func panel(warm := false, ornate := true, alpha := 0.95) -> StyleBoxTextu
 
 ## A brass-rimmed plate for buttons. state: normal, hover, pressed, disabled.
 static func plate(state: String, radius := 4.0, wood := false) -> StyleBoxTexture:
-	var art := Art.box("btn_" + ("normal" if state == "disabled" else state), Vector4(10, 6, 10, 6), 0.25)
+	var art := Art.box("btn_" + ("normal" if state == "disabled" else state), Vector4(10, 6, 10, 6), 0.3)
 	if art != null:
 		if state == "disabled":
 			art.modulate_color = Color(0.55, 0.55, 0.55, 0.9)

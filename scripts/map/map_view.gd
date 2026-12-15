@@ -51,6 +51,7 @@ func setup(data: MapData, registry: NationRegistry) -> void:
 	if ResourceLoader.exists(TERRAIN_PATH):
 		_shader_mat.set_shader_parameter("terrain_tex", load(TERRAIN_PATH))
 		_shader_mat.set_shader_parameter("has_terrain", true)
+	_make_ground(data)
 	material = _shader_mat
 	_make_field(data)
 
@@ -58,6 +59,60 @@ func setup(data: MapData, registry: NationRegistry) -> void:
 	refresh_owners()
 	refresh_colors()
 	queue_redraw()
+
+
+## Painted ground textures that repeat across each province by its terrain
+## (assets/art/terrain, from tools/import_art.py). Layers follow GROUND_LAYERS;
+## the shader blends plains toward forest, jungle or steppe where the relief
+## underneath is green, tropical or dry. Without the files the map keeps the relief alone.
+const GROUND_LAYERS := ["plains", "forest", "hills", "mountains", "desert", "steppe", "jungle", "tundra", "marsh"]
+const GROUND_OF := {"plains": 0, "hills": 2, "mountains": 3, "desert": 4, "tundra": 7, "ice": 7, "marsh": 8}
+
+
+func _make_ground(data: MapData) -> void:
+	if "--noground" in OS.get_cmdline_user_args():
+		return
+	var imgs: Array[Image] = []
+	var means := PackedVector3Array()
+	for k in GROUND_LAYERS:
+		var t := Art.terrain(k)
+		if t == null:
+			return
+		var im := t.get_image()
+		if im == null:
+			return
+		if im.is_compressed():
+			im.decompress()
+		im.convert(Image.FORMAT_RGBA8)
+		if im.get_width() != 512 or im.get_height() != 512:
+			im.resize(512, 512, Image.INTERPOLATE_LANCZOS)
+		var small := im.duplicate() as Image
+		small.resize(1, 1, Image.INTERPOLATE_BILINEAR)
+		var c := small.get_pixel(0, 0)
+		means.append(Vector3(c.r, c.g, c.b))
+		im.clear_mipmaps()
+		im.generate_mipmaps()
+		imgs.append(im)
+	var arr := Texture2DArray.new()
+	if arr.create_from_images(imgs) != OK:
+		return
+	var kind_img := Image.create(LOOKUP_WIDTH, _color_img.get_height(), false, Image.FORMAT_RGBA8)
+	for id in range(1, data.max_id + 1):
+		var pr := data.get_province(id)
+		if pr.is_empty():
+			continue
+		kind_img.set_pixel(id % LOOKUP_WIDTH, id / LOOKUP_WIDTH, Color8(int(GROUND_OF.get(pr["terrain"], 0)), 0, 0, 255))
+	_shader_mat.set_shader_parameter("ground_tex", arr)
+	_shader_mat.set_shader_parameter("kind_lookup", ImageTexture.create_from_image(kind_img))
+	_shader_mat.set_shader_parameter("ground_mean", means)
+	_shader_mat.set_shader_parameter("has_ground", true)
+	_shader_mat.set_shader_parameter("equator_y", 84.0 / 0.0439453125 * float(data.height) / 3277.0)
+
+
+## Painted ground textures on or off (the setting; off falls back to the relief alone).
+func set_ground(on: bool) -> void:
+	if _shader_mat.get_shader_parameter("ground_tex") != null:
+		_shader_mat.set_shader_parameter("has_ground", on)
 
 
 ## The soft effects along borders and coasts (border wash, the gilt rim of

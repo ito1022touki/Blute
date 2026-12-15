@@ -15,6 +15,19 @@ uniform float paint = 1.0;
 // painted relief under everything (assets/map/terrain.webp, same projection as id_map)
 uniform sampler2D terrain_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool has_terrain = false;
+// painted ground layers (plains, forest, hills, mountains, desert, steppe, jungle, tundra, marsh)
+// repeated across each province by its terrain; kind_lookup.r = layer index
+uniform sampler2DArray ground_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D kind_lookup : filter_nearest, repeat_disable;
+uniform bool has_ground = false;
+uniform float ground_scale = 0.0078125;
+uniform float ground_mix = 0.55;
+uniform float equator_y = 1911.5;
+// average colour of each ground layer: the texture brings its brushwork and
+// only part of its own colour, so neighbouring provinces of different
+// terrain do not jump in colour at the border
+uniform vec3 ground_mean[9];
+uniform float ground_colour = 0.35;
 // 0 = realm: relief with a light wash of each nation's colour and coloured borders
 // 1 = flat: opaque province colours (data maps), relief only as light and shade
 // 2 = land: the relief alone
@@ -123,6 +136,44 @@ float clouds(vec2 p) {
 
 float weave(vec2 sp) {
 	return 0.5 + 0.25 * sin(sp.x * 1.9) + 0.25 * sin(sp.y * 1.9);
+}
+
+// The ground texture for a province's terrain at this point. Plains lean toward
+// forest (jungle near the equator) where the relief is dark green and toward
+// steppe where it is pale and dry. The terrain is read a few texels off, by
+// noise, so the change between two provinces is ragged instead of a ruler line.
+vec3 ground_at(vec2 p, int id, vec3 relief) {
+	vec2 j = vec2(vnoise(p * 0.07), vnoise(p * 0.07 + 17.3)) - 0.5;
+	int kid = id_at(p + j * 7.0);
+	if (kid == 0) {
+		kid = id;
+	}
+	float k = round(lookup(kind_lookup, kid).r * 255.0);
+	vec2 uv = p * ground_scale;
+	vec3 g = texture(ground_tex, vec3(uv, k)).rgb;
+	vec3 m = ground_mean[int(k)];
+	if (k < 0.5 && quality > 0) {
+		float ll = dot(relief, vec3(0.299, 0.587, 0.114));
+		float green = relief.g - 0.5 * (relief.r + relief.b);
+		float wf = smoothstep(0.015, 0.06, green) * smoothstep(0.60, 0.38, ll);
+		float wd = smoothstep(0.01, -0.03, green) * smoothstep(0.42, 0.60, ll);
+		if (wf > 0.02) {
+			float lat = abs(p.y - equator_y) * 0.0439453125;
+			int lf = lat < 15.0 ? 6 : 1;
+			g = mix(g, texture(ground_tex, vec3(uv, float(lf))).rgb, wf);
+			m = mix(m, ground_mean[lf], wf);
+		}
+		if (wd > 0.02) {
+			g = mix(g, texture(ground_tex, vec3(uv, 5.0)).rgb, wd * 0.85);
+			m = mix(m, ground_mean[5], wd * 0.85);
+		}
+	}
+	// brushwork on the relief's own colour, plus some of the texture's colour
+	vec3 detail = relief * g / max(m, vec3(0.05));
+	g = mix(detail, g, ground_colour);
+	// large slow light and dark patches so the repeat does not read as a grid
+	g *= 0.9 + 0.2 * vnoise(p * 0.012);
+	return g;
 }
 
 void fragment() {
@@ -250,7 +301,16 @@ void fragment() {
 			vec3 land = texture(terrain_tex, p / vec2(map_size)).rgb;
 			// soften the relief: blend toward a blurrier level of the same picture
 			vec3 soft = textureLod(terrain_tex, p / vec2(map_size), 3.5).rgb;
-			land = mix(land, soft, relief_soften);
+			if (has_ground) {
+				// painted ground, lit by the relief: hills keep their light and shadow
+				vec3 g = ground_at(p, id, soft);
+				float lr = dot(land, vec3(0.299, 0.587, 0.114));
+				float lb = dot(textureLod(terrain_tex, p / vec2(map_size), 5.5).rgb, vec3(0.299, 0.587, 0.114));
+				float shade = clamp(lr / max(lb, 0.05), 0.72, 1.3);
+				land = mix(mix(land, soft, relief_soften), g * shade, ground_mix);
+			} else {
+				land = mix(land, soft, relief_soften);
+			}
 			float ll = dot(land, vec3(0.299, 0.587, 0.114));
 			land = mix(land, vec3(ll) * vec3(1.07, 1.0, 0.84), grade_desat);
 			land = mix(vec3(0.46, 0.43, 0.34), land, 1.0 - grade_soft);
