@@ -116,7 +116,7 @@ func _draw_sea_leg(a: Vector2, b: Vector2, leg: Array, zoom: float, landing := f
 	var at := mid + Vector2(-font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5 / 1.5, -17) * k
 	draw_set_transform(at, 0.0, Vector2(k, k) / 1.5)
 	draw_string_outline(font, Vector2.ZERO, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.85))
-	draw_string(font, Vector2.ZERO, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.4, 0.35) if danger else (sea if lifted else Color(1.0, 0.75, 0.45)))
+	draw_string(font, Vector2.ZERO, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.4, 0.35) if danger else (sea if lifted and not landing else Color(1.0, 0.75, 0.45)))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

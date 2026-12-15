@@ -1,16 +1,13 @@
 extends RefCounted
-## The player's (and anyone's) fleets: ships lying in the same harbor grouped
-## into a 함대, moved together along the sea lanes, and given a mission:
-##   patrol    (순찰) sit in a sea and go after enemy ships that come into it
-##   escort    (호위) stay at the harbor where our army or transports cross
-##   blockade  (봉쇄) lie off a chosen enemy port (cuts its trade)
-##   attack    (공격) hunt enemy fleets in a sea
+## Warships, Civ style: each ship is a unit on the water, picked and sent by
+## right-click like an army. Ships lying in one harbor may be grouped into a
+## 함대 and moved together. There are no missions: a warship next to our army
+## at sea escorts it (Military._sea_crossing_blocked), one at an enemy port
+## blockades it (Military.harbor_blockaded); ship_status() says which.
 ## Winter storms hurt ships crossing open sea (coast-hugging lanes are safe).
 ##
-## Kept on the ship itself (saved with the units):
-##   fl   fleet id (0 = none)      fm   mission ("" none)
-##   fz   mission place (sea zone, or the port for a blockade)
-##   fgo  where the mission last sent it (another target = the player moved it)
+## Old saves may carry mission fields on ships (fl fleet id, fm/fz/fgo/home_sea
+## mission): fl is kept, the mission fields are dropped on the next day.
 
 const MISSIONS := ["patrol", "escort", "blockade", "attack"]
 const MISSION_NAME := {"patrol": "순찰", "escort": "호위", "blockade": "봉쇄", "attack": "공격", "": "대기"}
