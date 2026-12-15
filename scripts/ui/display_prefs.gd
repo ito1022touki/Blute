@@ -209,7 +209,9 @@ const FPS_CAP := [[0, "30"], [1, "60"], [2, "제한 없음"]]
 
 
 static func fps_cap() -> int:
-	return get_int("fps_cap", 1, 0, 2)
+	# no choice saved yet: on low effects (a laptop's built-in graphics) start at
+	# 30, which halves the work and keeps the laptop cool enough not to slow down
+	return get_int("fps_cap", 0 if effects() == 0 else 1, 0, 2)
 
 
 static func apply_fps_cap() -> void:
@@ -232,7 +234,8 @@ static func show_fps() -> bool:
 
 
 static func label_density() -> int:
-	return get_int("labels", 1, 0, 2)
+	# no choice saved yet: fewer town names on low effects (each name is drawn text)
+	return get_int("labels", 0 if effects() == 0 else 1, 0, 2)
 
 
 ## "연구·노선 자동 선택": off by default, so a finished research or 노선 leaves an empty slot.

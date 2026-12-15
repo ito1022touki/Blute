@@ -2007,8 +2007,10 @@ func _bench_print(what: String, frames: PackedFloat32Array, cpu: float, gpu: flo
 	sorted.sort()
 	print("BENCH %s: %d frames, avg %.1f ms (%.0f fps), worst %.1f ms, render cpu %.2f ms, gpu %.2f ms" % [
 		what, n, total / maxf(n, 1) * 1000.0, n / maxf(total, 0.0001), sorted[-1] * 1000.0, cpu / maxf(n, 1), gpu / maxf(n, 1)])
-	print("BENCH   draw calls %d, video memory %.0f MB (textures %.0f MB)" % [
+	print("BENCH   draw calls %d, objects %d, primitives %d, video memory %.0f MB (textures %.0f MB)" % [
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
 		Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0])
 	print(Prof.report(n))

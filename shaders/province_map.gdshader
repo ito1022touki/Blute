@@ -245,7 +245,9 @@ void fragment() {
 	// (cubic B-spline), and every shape and line follows the half-way contour
 	// of that blend: stair steps become even curves, lines keep one width and
 	// get a soft one-pixel edge.
-	bool smooth_px = tpp < 1.25;
+	// low (built-in laptop graphics): the smoothing reads 16 texels and runs
+	// a 16x16 vote per pixel; there the plain four-direction test is kept
+	bool smooth_px = quality > 0 && tpp < 1.25;
 	float d_rim = 99.0;
 	float k_prov = 1.0;
 	float k_nat = 1.0;

@@ -39,6 +39,7 @@ func setup(s: Simulation, data: MapData, cam: Camera2D) -> void:
 
 
 var _drawn_ver := -1
+var _drawn_msec := 0
 
 
 func refresh_owners() -> void:
@@ -49,6 +50,12 @@ func refresh_owners() -> void:
 	var ver := sim.nations.owner_ver * 1000 + sim.nations.nations.size()
 	if ver == _drawn_ver:
 		return
+	# in a war the land changes hands every month: repaint (about 15 ms) at most
+	# every few seconds, the next call after that catches up
+	var now := Time.get_ticks_msec()
+	if sim.realtime and _drawn_ver != -1 and now - _drawn_msec < 3000:
+		return
+	_drawn_msec = now
 	_drawn_ver = ver
 	# one colour per province, then the bytes in one go: set_pixel on every
 	# sample cost about 20 ms each turn
