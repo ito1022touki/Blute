@@ -530,15 +530,32 @@ static func medal(kind: String, px: int) -> Texture2D:
 	var key := "medal|%s|%d" % [kind, px]
 	if _cache.has(key):
 		return _cache[key]
-	var base: Image = UiMaterial.coin(px, Color("c29550"), Color("221c16")).get_image()
-	base = base.duplicate()
-	base.convert(Image.FORMAT_RGBA8)
-	var ipx := int(px * 0.56)
-	var icon: Image = UiIcons.tex(kind, ipx, Color("e6d3a4")).get_image()
-	icon.convert(Image.FORMAT_RGBA8)
-	var o := (px - ipx) / 2
-	base.blend_rect(icon, Rect2i(0, 0, icon.get_width(), icon.get_height()), Vector2i(o, o))
-	var t := ImageTexture.create_from_image(base)
+	var t: Texture2D
+	var painted := Art.icon(kind, px)
+	if painted != null:
+		# a painted icon is already a whole medallion with its own brass rim:
+		# it is the medal, never a picture set inside another coin. Its stored
+		# pixels can be larger than px, so they are scaled to fit exactly.
+		var pimg: Image = painted.get_image().duplicate()
+		pimg.convert(Image.FORMAT_RGBA8)
+		var side := px * 2 if pimg.get_width() >= px * 2 else px      # 2x keeps it sharp on a scaled-up screen
+		pimg.resize(side, side, Image.INTERPOLATE_LANCZOS)
+		var it := ImageTexture.create_from_image(pimg)
+		it.set_size_override(Vector2i(px, px))
+		t = it
+	else:
+		var base: Image = UiMaterial.coin(px, Color("c29550"), Color("221c16")).get_image()
+		base = base.duplicate()
+		base.convert(Image.FORMAT_RGBA8)
+		var ipx := int(px * 0.56)
+		var icon: Image = UiIcons.tex(kind, ipx, Color("e6d3a4")).get_image()
+		icon.convert(Image.FORMAT_RGBA8)
+		if icon.get_width() != ipx or icon.get_height() != ipx:
+			icon.resize(ipx, ipx, Image.INTERPOLATE_LANCZOS)
+		var o := (px - ipx) / 2
+		base.blend_rect(icon, Rect2i(0, 0, ipx, ipx), Vector2i(o, o))
+		t = ImageTexture.create_from_image(base)
+	t.set_meta("medal", true)      # the screen check (UiAudit) holds these to a centred round shape
 	_cache[key] = t
 	return t
 

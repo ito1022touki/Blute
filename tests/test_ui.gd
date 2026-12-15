@@ -97,5 +97,14 @@ func _initialize() -> void:
 	check(up.find("#%s]+6" % bad) >= 0 and up.find("#%s]+2" % good) >= 0, "discontent +6 red, stability +2 green")
 	var down := RichTip.colorize(UiText.effects({"war_exhaustion": -5}, sim), false)
 	check(down.find("#%s]-5" % good) >= 0, "war exhaustion -5 green")
+	# every medal, painted or drawn, is one round shape centred in its square
+	var kinds := Array(UiIcons.SVG.keys()) + Array(Art.ICON_ALIAS.keys())
+	var bad_medals := []
+	for k in kinds:
+		for px in [24, 34, 38, 48]:
+			var why := UiAudit.medal_fault(UiFrames.medal(String(k), px))
+			if why != "":
+				bad_medals.append("%s@%d %s" % [k, px, why])
+	check(bad_medals.is_empty(), "every medal is centred (%d kinds; off: %s)" % [kinds.size(), str(bad_medals.slice(0, 6))])
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)

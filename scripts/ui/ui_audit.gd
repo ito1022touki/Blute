@@ -105,6 +105,15 @@ static func _inside(n: Node, frame: Rect2, out: Array, top: String, depth: int) 
 			if r.end.x > frame.end.x + TOL * 2 or r.end.y > frame.end.y + TOL * 2 or r.position.x < frame.position.x - TOL * 2 or r.position.y < frame.position.y - TOL * 2:
 				out.append("넘침: %s 안의 %s %s > %s" % [top, _name(c), _rs(r), _rs(frame)])
 				continue
+		var mt: Texture2D = null
+		if c is Button:
+			mt = (c as Button).icon
+		elif c is TextureRect:
+			mt = (c as TextureRect).texture
+		if mt != null and mt.has_meta("medal"):
+			var why := medal_fault(mt)
+			if why != "":
+				out.append("그림 어긋남: %s 안의 %s (%s)" % [top, _name(c), why])
 		if c is Label:
 			var l := c as Label
 			# cut hard, with no "…" to show there is more
@@ -117,6 +126,44 @@ static func _inside(n: Node, frame: Rect2, out: Array, top: String, depth: int) 
 				if w > l.size.x + 1.0:
 					out.append("글자 잘림: %s 안의 '%s'" % [top, l.text.left(16)])
 		_inside(c, frame, out, top, depth + 1)
+
+
+## A medal must be one round shape centred in its square. "" when it is.
+static func medal_fault(t: Texture2D) -> String:
+	var img := t.get_image()
+	if img == null:
+		return ""
+	var bb := img.get_used_rect()
+	var w := float(img.get_width())
+	if bb.size.x <= 0:
+		return "비어 있음"
+	var off := (Vector2(bb.position) + Vector2(bb.size) / 2.0) - Vector2(w, float(img.get_height())) / 2.0
+	if off.length() > maxf(1.5, w * 0.04):
+		return "가운데서 %.0f,%.0f 벗어남" % [off.x / w * 38.0, off.y / w * 38.0]
+	if float(bb.size.x) < w * 0.8 or float(bb.size.y) < w * 0.8:
+		return "너무 작음"
+	# the picture on the coin: where the medal differs from a blank coin, its
+	# middle must be the coin's middle
+	var blank := UiMaterial.coin(int(w), Color("c29550"), Color("221c16")).get_image()
+	if blank != null and blank.get_width() == img.get_width():
+		var a := img.duplicate() as Image
+		a.convert(Image.FORMAT_RGBA8)
+		blank = blank.duplicate() as Image
+		blank.convert(Image.FORMAT_RGBA8)
+		var sum := Vector2.ZERO
+		var n := 0.0
+		for y in img.get_height():
+			for x in img.get_width():
+				var d := a.get_pixel(x, y) - blank.get_pixel(x, y)
+				var m := absf(d.r) + absf(d.g) + absf(d.b) + absf(d.a)
+				if m > 0.3:
+					sum += Vector2(x + 0.5, y + 0.5) * m
+					n += m
+		if n > 0.0:
+			var c := sum / n - Vector2(w, w) / 2.0
+			if c.length() > w * 0.145:     # a drawn icon leans a little (sling, levy); a slipped one is 6+ px off on 38
+				return "그림이 가운데서 %.0f,%.0f 벗어남" % [c.x / w * 38.0, c.y / w * 38.0]
+	return ""
 
 
 static func _rs(r: Rect2) -> String:
