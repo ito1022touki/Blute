@@ -301,6 +301,10 @@
    ],
    "culture": [
     "steppe"
+   ],
+   "countries": [
+    "KAZ",
+    "KGZ"
    ]
   },
   {
@@ -358,6 +362,13 @@
    ],
    "culture": [
     "middle_east"
+   ],
+   "countries": [
+    "IRN",
+    "AFG",
+    "TKM",
+    "TJK",
+    "UZB"
    ]
   },
   {
@@ -387,6 +398,11 @@
    "later": [],
    "culture": [
     "middle_east"
+   ],
+   "countries": [
+    "ARM",
+    "GEO",
+    "AZE"
    ]
   },
   {
@@ -451,6 +467,20 @@
    "later": [],
    "culture": [
     "mediterranean"
+   ],
+   "countries": [
+    "GRC",
+    "CYP",
+    "ALB"
+   ],
+   "coast_countries": [
+    "TUR",
+    "ITA",
+    "EGY",
+    "LBY",
+    "CYN",
+    "FRA",
+    "SYR"
    ]
   },
   {
@@ -483,6 +513,11 @@
    ],
    "culture": [
     "mediterranean"
+   ],
+   "countries": [
+    "ITA",
+    "SMR",
+    "VAT"
    ]
   },
   {
@@ -512,6 +547,15 @@
    "later": [],
    "culture": [
     "mediterranean"
+   ],
+   "countries": [
+    "LBN",
+    "ISR",
+    "PSX",
+    "TUN"
+   ],
+   "coast_countries": [
+    "SYR"
    ]
   },
   {
@@ -546,6 +590,11 @@
    "later": [],
    "culture": [
     "african"
+   ],
+   "countries": [
+    "DZA",
+    "MAR",
+    "LBY"
    ]
   },
   {
@@ -576,6 +625,10 @@
    "culture": [
     "african",
     "mediterranean"
+   ],
+   "countries": [
+    "EGY",
+    "SDN"
    ]
   },
   {
@@ -610,6 +663,18 @@
    "later": [],
    "culture": [
     "middle_east"
+   ],
+   "countries": [
+    "IRQ",
+    "SYR",
+    "JOR",
+    "KWT",
+    "SAU",
+    "YEM",
+    "OMN",
+    "ARE",
+    "QAT",
+    "BHR"
    ]
   },
   {
@@ -679,6 +744,13 @@
    "later": [],
    "culture": [
     "european_tribal"
+   ],
+   "countries": [
+    "FRA",
+    "BEL",
+    "GBR",
+    "IRL",
+    "CHE"
    ]
   },
   {
@@ -742,6 +814,12 @@
    "later": [],
    "culture": [
     "european_tribal"
+   ],
+   "countries": [
+    "BGR",
+    "MKD",
+    "SRB",
+    "ROU"
    ]
   },
   {
@@ -771,6 +849,12 @@
    "later": [],
    "culture": [
     "european_tribal"
+   ],
+   "countries": [
+    "ESP",
+    "PRT",
+    "GIB",
+    "AND"
    ]
   },
   {
@@ -1016,9 +1100,10 @@
    "hellene": 1.0
   },
   "ROM": {
-   "latin": 0.7,
-   "hellene": 0.2,
-   "celt": 0.1
+   "latin": 0.6,
+   "iberian_lusitanian": 0.25,
+   "hellene": 0.1,
+   "celt": 0.05
   },
   "CAR": {
    "phoenician": 0.6,
@@ -1126,11 +1211,11 @@
    "andean": 1.0
   },
   "SEL": {
-   "iranian": 0.45,
-   "hellene": 0.2,
-   "arab": 0.15,
-   "caucasian": 0.05,
-   "phoenician": 0.15
+   "iranian": 0.4,
+   "arab": 0.25,
+   "hellene": 0.15,
+   "phoenician": 0.1,
+   "caucasian": 0.1
   },
   "BAC": {
    "iranian": 0.75,
@@ -1166,5 +1251,6 @@
   "south_asia": "남아시아 문화",
   "american": "아메리카 문화",
   "generic": "알 수 없는 문화"
- }
+ },
+ "_note_countries": "countries: modern countries (map 'country' codes) where a people lived around 200 BC; coast_countries: only the coastal provinces there. Used to place the peoples of a mixed realm at the start. Arab stands in for the Aramaic-speaking peoples of Mesopotamia and Syria, which the data has no people for."
 }

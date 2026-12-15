@@ -325,6 +325,10 @@ func init_distribution() -> void:
 			continue
 		_fill_from_nation(pid, o)
 		frontier.append(pid)
+	# a realm of several peoples: each people where it lived, not the same mix everywhere
+	for n in sim.nations.nations.values():
+		if n.is_alive() and (people_of_tag.get(n.tag, {}) as Dictionary).size() > 1:
+			_localize(n.id)
 	# spread a few steps into empty land
 	for _step in SPREAD_STEPS:
 		var nxt: Array = []
@@ -356,6 +360,65 @@ func _fill_from_nation(pid: int, nid: int) -> void:
 	prov_people[pid] = (mix as Dictionary).duplicate()
 	var ck := _culture_key(n)
 	prov_culture[pid] = {ck: 1.0} if ck != "" else {}
+
+
+## The peoples of a mixed realm placed by where they lived (the data's modern
+## countries, or their coasts for seafaring peoples), keeping the realm's mix as
+## a whole: weights, then a few rounds of fitting every people's total back to
+## its share of the realm.
+func _localize(nid: int) -> void:
+	var n = sim.nations.get_nation(nid)
+	var mix: Dictionary = people_of_tag.get(n.tag, {})
+	var provs: Array = Array(sim.provinces_of(nid))
+	if provs.size() < 2 or mix.size() < 2:
+		return
+	var rows := {}
+	for pid in provs:
+		var pr: Dictionary = sim.map.get_province(pid)
+		var cc := String(pr.get("country", ""))
+		var coast := bool(pr.get("coastal", false))
+		var row := {}
+		var sum := 0.0
+		for k in mix:
+			var x := get_eth(String(k))
+			var m := 1.0
+			if cc in x.get("countries", []):
+				m = 6.0
+			elif coast and cc in x.get("coast_countries", []):
+				m = 3.0
+			row[k] = float(mix[k]) * m
+			sum += float(row[k])
+		for k in row:
+			row[k] = float(row[k]) / sum
+		rows[pid] = row
+	for _round_i in 6:
+		for k in mix:
+			var col := 0.0
+			for pid in provs:
+				col += float(rows[pid][k])
+			var want := float(mix[k]) * provs.size()
+			if col <= 0.0:
+				continue
+			var f := want / col
+			for pid in provs:
+				rows[pid][k] = float(rows[pid][k]) * f
+		for pid in provs:
+			var sum := 0.0
+			for k in rows[pid]:
+				sum += float(rows[pid][k])
+			for k in rows[pid]:
+				rows[pid][k] = float(rows[pid][k]) / sum
+	for pid in provs:
+		var row: Dictionary = rows[pid]
+		var keep := {}
+		var sum := 0.0
+		for k in row:
+			if float(row[k]) >= 0.02:
+				keep[k] = float(row[k])
+				sum += float(row[k])
+		for k in keep:
+			keep[k] = float(keep[k]) / sum
+		prov_people[pid] = keep
 
 
 func people_at(pid: int) -> Dictionary:

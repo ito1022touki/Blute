@@ -127,6 +127,35 @@ func _initialize() -> void:
 	check(absf(float(tp2.get("huaxia", 0.0)) - float(tp.get("huaxia", 0.0))) < 0.002, "the distribution comes back")
 	check(sim2.ethnicity.changes.size() == eth.changes.size(), "and the record of changes")
 
+	# a realm of several peoples: each where it lived, the realm's mix kept
+	var fresh := Simulation.new()
+	fresh.setup(sim.map)
+	fresh.new_game("res://data/scenarios/ancient.json", "ROM", 7)
+	var fe := fresh.ethnicity
+	var rom := fresh.nation_by_tag("ROM")
+	var by_country := {}
+	for pid in fresh.provinces_of(rom.id):
+		var cc := String(fresh.map.get_province(pid)["country"])
+		var m := Ethnicity.majority(fe.people_at(pid))
+		by_country[cc + ":" + m] = int(by_country.get(cc + ":" + m, 0)) + 1
+	check(int(by_country.get("ITA:latin", 0)) >= 20 and int(by_country.get("ESP:iberian_lusitanian", 0)) >= 10 and not by_country.has("ESP:latin"),
+		"Rome: Italy is Latin, Spain Iberian (%s)" % [by_country])
+	var rc := fe.composition(rom.id)
+	check(String(rc[0][0]) == "latin" and float(rc[0][1]) > 0.55, "and Rome as a whole is still mostly Latin (%.2f)" % float(rc[0][1]))
+	var sel := fresh.nation_by_tag("SEL")
+	var iraq := 0
+	var iraq_arab := 0
+	for pid in fresh.provinces_of(sel.id):
+		if String(fresh.map.get_province(pid)["country"]) == "IRQ":
+			iraq += 1
+			if Ethnicity.majority(fe.people_at(pid)) == "arab":
+				iraq_arab += 1
+			if iraq == 1:
+				check(fe.people_at(pid).size() >= 2, "a Seleucid province keeps some of the realm's mix")
+	check(iraq > 0 and iraq_arab == iraq, "Seleucid Mesopotamia is not Iranian (%d of %d)" % [iraq_arab, iraq])
+	var gj := fresh.nation_by_tag("GJS")
+	check(fe.people_at(gj.capital).size() == 1, "a realm of one people is left as it was")
+
 	# real time: the monthly step is cheap
 	sim2.realtime = true
 	var t0 := Time.get_ticks_usec()
