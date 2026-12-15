@@ -4588,7 +4588,7 @@ func _fit_bottom() -> void:
 	var w := get_viewport().get_visible_rect().size.x
 	const GAP := 6.0
 	var NEWS_MIN := maxf(230.0, _b_nw.get_combined_minimum_size().x) if _b_nw != null and is_instance_valid(_b_nw) else 250.0
-	const CC_W := 264.0
+	const CC_W := 250.0  # 250: leaves ~14 px slack at 1600 wide so a longer ruler or treasury line does not push the console out
 	for cap in _action_caps:
 		if is_instance_valid(cap):
 			(cap as Control).visible = true
