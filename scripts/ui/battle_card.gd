@@ -28,6 +28,7 @@ func setup(s: Simulation, g: GameUI, f: Dictionary, att: bool) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	custom_minimum_size = Vector2(520, 0)
 	set_meta("ui_name", "결전 작전 카드")
+	add_to_group(&"tactic_card")     # the event scene's banner steps aside while this is up
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	add_child(box)

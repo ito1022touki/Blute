@@ -254,6 +254,9 @@ func step(delta: float) -> void:
 		_ring.zoom = camera.zoom.x
 		_ring.queue_redraw()
 	if _banner != null:
+		# a tactic card (결전 작전 카드) opened during the scene sits where the
+		# banner is: the card wins, the banner stays hidden while it is up
+		_banner.visible = not (is_inside_tree() and get_tree().get_first_node_in_group(&"tactic_card") != null)
 		_banner.modulate.a = clampf(minf(_t * 4.0, 1.0) if state == GO else (1.0 - _t / BACK_TIME if state == BACK else 1.0), 0.0, 1.0)
 
 
