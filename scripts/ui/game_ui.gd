@@ -1482,6 +1482,10 @@ func show_hud() -> void:
 
 	# --- bottom: the command console (what needs doing, what is under way)
 	var cc := _framed(false)
+	# the first line starts under the 명령 tab, which hangs over the frame's top
+	var ccs := (cc.get_theme_stylebox("panel") as StyleBox).duplicate() as StyleBox
+	ccs.set_content_margin(SIDE_TOP, ccs.get_content_margin(SIDE_TOP) + 8.0)
+	cc.add_theme_stylebox_override("panel", ccs)
 	_place(cc, Control.PRESET_BOTTOM_LEFT, 1052, -BOTTOM_H + 24, 1316, 0)
 	cc.set_meta("ui_name", "명령 창")
 	_hud.add_child(cc)
@@ -1501,6 +1505,12 @@ func show_hud() -> void:
 	_attention = _console
 	_console_frame = cc
 	_console_tab = tab
+	# a long list grows the frame upward: the tab rides on its top edge, off the first line
+	cc.item_rect_changed.connect(func():
+		if is_instance_valid(tab) and is_instance_valid(cc):
+			var ty := cc.position.y - 22.0
+			if absf(tab.position.y - ty) > 0.5:
+				tab.position.y = ty)
 	if not get_viewport().size_changed.is_connected(_fit_bottom):
 		get_viewport().size_changed.connect(_fit_bottom)
 	_fit_bottom.call_deferred()
