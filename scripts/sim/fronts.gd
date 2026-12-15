@@ -648,20 +648,51 @@ func _place_on_line(a: Dictionary, us: Array, line: Array) -> void:
 	var threat := {}
 	for p in line:
 		threat[p] = threat_at(nid, vs, p)
+	var ai := nid != sim.player and ArmyAI.SMART
+	if ai:
+		# the capital and the land around it are held first
+		var me := sim.nation(nid)
+		var cap := me.capital if me != null else -1
+		if cap > 0:
+			for p in line:
+				if p == cap or cap in sim.neighbors_of(p):
+					threat[p] = float(threat[p]) * 1.5 + 1.0
 	var held := {}           # province -> our power placed there
 	var count := {}
 	var loose := []
+	var worn := []
+	var fit := 0
 	for u in us:
 		if not _ready(u) or u.has("atk"):
 			continue
 		if _hostile(nid, sim.controller[int(u["p"])], 0) and (u["path"] as Array).is_empty():
 			continue      # standing on enemy land it took: it lays siege there until the town falls
+		if ai and ArmyAI.weak(sim, u):
+			worn.append(u)
+			continue
+		fit += 1
 		var s := int(u.get("fs", -1))
 		if on.has(s) and (sim.day < int(u.get("fsu", 0)) or int(u["p"]) == s):
 			held[s] = float(held.get(s, 0.0)) + m()._power(u, false)
 			count[s] = int(count.get(s, 0)) + 1
 		else:
 			loose.append(u)
+	if not worn.is_empty():
+		# worn-out divisions rest one step behind the line while enough fit ones hold it
+		if fit >= line.size():
+			for u in worn:
+				var r := ArmyAI.rest_spot(sim, self, nid, vs, int(u["p"]), on)
+				if r > 0:
+					u.erase("fs")
+					_go_to(u, r)
+				elif not on.has(int(u["p"])):
+					loose.append(u)
+		else:
+			loose.append_array(worn)
+	var focus := {}
+	if ai and ArmyAI.smart(sim):
+		var dist := _arrow_field(a) if int(a["arrow"]) > 0 else {}
+		focus = ArmyAI.focus(line, threat, dist, sim, nid, vs, self)
 	# first: one division on every province of the line, the most threatened first
 	var order := line.duplicate()
 	order.sort_custom(func(x, y): return float(threat[x]) > float(threat[y]))
@@ -688,7 +719,9 @@ func _place_on_line(a: Dictionary, us: Array, line: Array) -> void:
 		var best := -1
 		var bs := -INF
 		for p in line:
-			var need := float(threat[p]) - float(held.get(p, 0.0))
+			var need := float(threat[p]) * (ArmyAI.FOCUS_RATIO if focus.has(p) else 1.0) - float(held.get(p, 0.0))
+			if focus.has(p):
+				need += 1.0      # the spearhead takes the spare men even where the enemy is thin
 			need -= _cdist(int(u["p"]), int(p)) * 0.01      # a little nearer is a little better
 			if need > bs:
 				bs = need
@@ -800,6 +833,8 @@ func _strike(a: Dictionary, us: Array) -> void:
 	var vs := int(a["vs"])
 	var dist := _arrow_field(a)
 	var need := PLAYER_ATTACK_RATIO if nid == sim.player else AI_ATTACK_RATIO
+	if nid != sim.player and ArmyAI.SMART:
+		need = ArmyAI.LOCAL_NEED if ArmyAI.smart(sim) else ArmyAI.LOCAL_NEED_EASY
 	var min_org := 0.5 if nid == sim.player else 0.65
 	var groups := {}         # enemy province -> [our units next to it]
 	for u in us:
@@ -941,6 +976,9 @@ func _ai_decide(n: NationRegistry.Nation, a: Dictionary) -> void:
 	var r := ours / maxf(theirs, 1.0)
 	a["ratio"] = snappedf(r, 0.01)
 	var idle := not bool(a["go"]) and not bool(a["fb"])
+	if idle and ArmyAI.SMART and r >= 1.0 and (int(a["arrow"]) <= 0 or _friendly(n.id, sim.controller[int(a["arrow"])])):
+		# aim before striking: the line masses toward the objective while the plan grows
+		a["arrow"] = _ai_target(n, vs)
 	# an overwhelming army does not sit planning for weeks: it keeps pushing
 	var need_plan := 14.0 if r < 2.0 else (6.0 if r < 3.0 else 0.0)
 	if sim.day - int(a["dec"]) < (7 if idle and r >= 2.0 else 21):
@@ -994,10 +1032,22 @@ func _ai_target(n: NationRegistry.Nation, vs: int) -> int:
 					queue.append(q)
 	var best := -1
 	var bp := -1.0
+	var seen := {}
 	for q in info["across"]:
 		for r in [q] + sim.neighbors_of(q):
-			if _hostile(n.id, sim.controller[r], vs) and sim.pop[r] > bp:
-				bp = sim.pop[r]
+			if seen.has(r) or not _hostile(n.id, sim.controller[r], vs):
+				continue
+			seen[r] = true
+			var sc := float(sim.pop[r])
+			if ArmyAI.SMART:
+				# worth most where it is worth taking and least defended
+				var foes := 0.0
+				for v in m().units_at(int(r)):
+					if _hostile(n.id, int(v["n"]), vs) and not m().is_naval(v):
+						foes += m()._power(v, false)
+				sc = ArmyAI.value_of(sim, r, vs) / (1.0 + foes * 0.2)
+			if sc > bp:
+				bp = sc
 				best = r
 	return best
 

@@ -591,6 +591,7 @@ func _recruit(n: NationRegistry.Nation) -> void:
 	# a hoard far past any need turns into soldiers: neighbours feel it
 	if n.gold > 500.0 + n.province_count * 3.0:
 		target *= 1.3
+	target = ArmyAI.threat_target(sim, n, target)
 	if have < target:
 		_hire(n, net)
 	if have >= target or net < 1.0:
@@ -598,8 +599,8 @@ func _recruit(n: NationRegistry.Nation) -> void:
 	var types := sim.military.best_unit_types(n)
 	if types.is_empty():
 		return
-	# a decade per turn: big realms raise several units at once
-	var batch := clampi(int(ceil((target - have) / 2.0)), 1, 4)
+	# a decade per turn: big realms raise several units at once (more when a war is going badly)
+	var batch := clampi(int(ceil((target - have) / 2.0)), 1, ArmyAI.batch_cap(sim, n))
 	for i in batch:
 		var before := sim.recruit_queue.size()
 		if not _recruit_one(n, types):
