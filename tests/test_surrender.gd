@@ -7,6 +7,20 @@ extends SceneTree
 var failures := 0
 
 
+## How many of loser's provinces held by `by` would go to `by` once
+## cut-off bits are tidied away (tidy_borders.gd): the land a capitulation hands over.
+func handed(sim: Simulation, loser: int, by: int) -> int:
+	var by_new := {}
+	for pid in sim.provinces_of(loser):
+		var c := sim.controller[pid]
+		if c != loser and c != 0:
+			if not by_new.has(c):
+				by_new[c] = PackedInt32Array()
+			by_new[c].append(pid)
+	var t := TidyBorders.tidy(sim, by_new)
+	return t[by].size() if t.has(by) else 0
+
+
 func check(cond: bool, label: String) -> void:
 	print(("PASS " if cond else "FAIL ") + label)
 	if not cond:
@@ -84,9 +98,11 @@ func _init() -> void:
 			held += 1
 	check(sim.diplomacy.surrender_progress(xio.id) >= 80.0, "now at %.1f" % sim.diplomacy.surrender_progress(xio.id))
 	check(held < xio.province_count, "some Xiongnu land is still free (%d of %d held)" % [held, xio.province_count])
+	var gets := handed(sim, xio.id, me.id)
+	check(gets > 0 and gets <= held, "we will get the held land that joins ours (%d of %d)" % [gets, held])
 	sim.diplomacy.monthly()
 	check(not sim.diplomacy.at_war_with(me.id, xio.id), "AI crossing 80 always capitulates: war over")
-	check(me.province_count == my_before + held, "we take the occupied land (%d -> %d)" % [my_before, me.province_count])
+	check(me.province_count == my_before + gets, "we take the occupied land (%d -> %d)" % [my_before, me.province_count])
 	check(xio.is_alive() and not xio.exiled, "the Xiongnu keep what is left")
 	var xu := 0
 	for u in sim.units:
@@ -106,6 +122,7 @@ func _init() -> void:
 	for pid in sim.provinces_of(b.id):
 		if sim.controller[pid] == a.id:
 			bheld += 1
+	bheld = handed(sim, b.id, a.id)
 	sim.diplomacy.monthly()
 	check(not sim.diplomacy.at_war_with(a.id, b.id), "AI vs AI: Satavahana capitulates at 80")
 	check(a.province_count == a_before + bheld, "Maurya takes what it held (%d)" % bheld)
@@ -119,6 +136,7 @@ func _init() -> void:
 		if sim.controller[pid] == gjs.id:
 			lost += 1
 	var mine_before := me.province_count
+	lost = handed(sim, me.id, gjs.id)
 	sim.diplomacy.monthly()
 	check(not sim.diplomacy.at_war_with(me.id, gjs.id), "the player capitulates at 80 too")
 	check(me.province_count == mine_before - lost and me.province_count > 0, "we lose the occupied land only (%d left)" % me.province_count)

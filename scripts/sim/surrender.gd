@@ -124,6 +124,7 @@ func capitulate(n: NationRegistry.Nation) -> void:
 				by_new[c] = PackedInt32Array()
 			by_new[c].append(pid)
 			lost += 1
+	by_new = TidyBorders.tidy(sim, by_new)
 	var winners := {}
 	for w in wars:
 		winners[dip.enemy_leader(w, n.id)] = true
@@ -132,6 +133,7 @@ func capitulate(n: NationRegistry.Nation) -> void:
 	sim.military.remove_units_of(n.id)     # armies interned
 	n.divisions = 0.0
 	for c in by_new:
+		sim.nations.cause = "capitulate"
 		sim.nations.transfer(by_new[c], c)
 		for pid in by_new[c]:
 			sim.siege[pid] = 0

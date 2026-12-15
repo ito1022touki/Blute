@@ -614,6 +614,7 @@ func _construction() -> void:
 			continue
 		sim.build_item[pid] = -1
 		if item == -2:
+			sim.nations.cause = "settle"
 			sim.nations.transfer(PackedInt32Array([pid]), by)
 			sim.controller[pid] = by
 			sim.ctrl_ver += 1

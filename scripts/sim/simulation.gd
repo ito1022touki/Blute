@@ -398,6 +398,7 @@ func _month() -> void:
 			elif player_auto_build:
 				ai.build_for_player(n)
 			economy.yearly(n)
+			TidyBorders.drift_nation(self, n)     # small walled-in bits go over (tidy_borders.gd)
 		if n.id % MONTHS_PER_TURN == mi % MONTHS_PER_TURN:
 			if n.id != player:
 				ai.decade(n)

@@ -380,6 +380,7 @@ func start_civil_war(n: NationRegistry.Nation) -> int:
 	var nname := "%s %s" % [adj, n.name]
 	var col := n.color.lerp(Color(sim.rules.ideologies.get(side, {}).get("color", "#777777")), 0.55)
 	var pop_before := sim.total_pop(n.id)
+	sim.nations.cause = "revolt"
 	var new_id := sim.nations.split_off(region, "%s%d" % [n.tag, sim.nations._next_id], nname, col)
 	var r := sim.nation(new_id)
 	r.name_en = n.name_en
@@ -521,6 +522,7 @@ func _exile_turn(n: NationRegistry.Nation) -> void:
 			region.append(pid)
 	if region.is_empty():
 		return
+	sim.nations.cause = "revival"
 	sim.nations.transfer(region, n.id)
 	n.exiled = false
 	sim.ethnicity.record(holder, n.id, "restore")

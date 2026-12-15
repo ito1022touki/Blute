@@ -133,6 +133,11 @@ func owner_nation(province_id: int) -> Nation:
 	return nations.get(owner_of[province_id])
 
 
+## Why the next transfer() happens ("peace", "capitulate", ...): read by
+## probes that look at how land changes hands; cleared after each transfer.
+var cause := ""
+
+
 ## Give provinces to a nation (0 = make them unowned).
 func transfer(province_ids: PackedInt32Array, nation_id: int) -> void:
 	var touched := {}
@@ -151,6 +156,7 @@ func transfer(province_ids: PackedInt32Array, nation_id: int) -> void:
 			nation_emptied.emit(old_id)
 	owner_ver += 1
 	ownership_changed.emit(province_ids)
+	cause = ""
 
 
 ## Create a new nation from part of an existing one (civil war, independence, ...).

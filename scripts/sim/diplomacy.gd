@@ -417,7 +417,12 @@ func make_peace(w: Dictionary, proposer: int, terms: String) -> void:
 			if not by_new.has(c):
 				by_new[c] = PackedInt32Array()
 			by_new[c].append(pid)
+		by_new = TidyBorders.tidy(sim, by_new)
+		gained = []
 		for c in by_new:
+			gained.append_array(Array(by_new[c]))
+		for c in by_new:
+			sim.nations.cause = "peace"
 			sim.nations.transfer(by_new[c], c)
 	var paid := 0.0
 	var extra := ""
@@ -533,11 +538,13 @@ func _capitulate(n: NationRegistry.Nation) -> void:
 		if not by_new.has(c):
 			by_new[c] = PackedInt32Array()
 		by_new[c].append(pid)
+	by_new = TidyBorders.tidy(sim, by_new, false)    # a fallen realm keeps nothing
 	var takers := []
 	for c in by_new:
 		takers.append(sim.nation(c).name)
 	sim.military.remove_units_of(n.id)
 	for c in by_new:
+		sim.nations.cause = "collapse"
 		sim.nations.transfer(by_new[c], c)
 		sim.ethnicity.record(n.id, int(c), "conquest")
 	sim.notify("%s 무너졌습니다. 땅은 %s에게 넘어갔습니다" % [Simulation.jo(n.name, "가"), ", ".join(takers)], "world", [n.id] + by_new.keys(), n.capital, "collapse")
@@ -757,6 +764,7 @@ func propose_union(a: int, b: int) -> bool:
 	sim.tributes = keep
 	na.manpower += nb.manpower
 	na.gold += maxf(nb.gold, 0.0)
+	sim.nations.cause = "union"
 	sim.nations.transfer(pids, a)
 	sim.ethnicity.record(b, a, "union")
 	nb.history.append({"turn": sim.turn, "year": sim.years_label(), "text": "%s 하나가 됨" % Simulation.jo(na.name, "와")})
