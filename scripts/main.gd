@@ -1100,6 +1100,10 @@ const RT_UI_GAP_MSEC := 500
 func _rt_day() -> void:
 	var nb := sim.next_battle_id
 	sim.advance_day()
+	# the player's month of taxes lands on its own day of the month (each
+	# nation has one): show the new purse then, not at the next month's start
+	if sim.player != 0 and sim.day % Simulation.DAYS_PER_MONTH == sim.player % Simulation.DAYS_PER_MONTH:
+		_rt_ui_due = true
 	if sim.day % Simulation.DAYS_PER_MONTH == 0 and map_view.mode == MapView.Mode.PEOPLE:
 		_rt_map_dirty = true      # peoples shift a little every month
 	if sim.next_battle_id > nb:

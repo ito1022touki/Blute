@@ -847,6 +847,10 @@ var _pick_pins: Control
 
 func _process(_delta: float) -> void:
 	_tick_fps(_delta)
+	_live_t += _delta
+	if _live_t >= 0.15:
+		_live_t = 0.0
+		recheck_costs()
 	var _pt := Prof.t()
 	_process_body(_delta)
 	Prof.add("ui process", _pt)
@@ -2193,6 +2197,9 @@ func _training_rows(me: NationRegistry.Nation, pid: int) -> void:
 					Sfx.play("build")
 					refresh())
 			b.tooltip_text = "금을 더 써서 다음 주에 훈련을 마칩니다. 남은 주가 많을수록 비쌉니다." + (("\n\n" + why) if why != "" else "")
+			_live(b, why, func() -> String:
+				var c2 := sim.campaign.rush_cost(rr)
+				return "" if me.gold >= c2 else "금 %d가 필요합니다" % int(c2), false)
 			h.add_child(b)
 		_prov_box.add_child(h)
 
@@ -2467,6 +2474,7 @@ func _refresh_attention() -> void:
 				toast("옛 땅의 지지자들에게 금을 보냈습니다")
 				refresh())
 		fb.disabled = why != ""
+		_live(fb, why, func() -> String: return sim.politics.can_fund_exile(me), false)
 		fb.tooltip_text = "보낼 때마다 가능성 +6%%p, %d번까지. 나라를 되찾으면 지지자는 다시 흩어집니다.%s" % [Politics.EXILE_FUND_MAX, ("\n" + why) if why != "" else ""]
 		_console.add_child(fb)
 		return
@@ -2629,6 +2637,71 @@ func _cost_tint(b: Button, why: String) -> void:
 	elif short:
 		b.add_theme_color_override("font_disabled_color", UiTheme.BAD)
 		b.tooltip_text = b.tooltip_text
+
+
+## Buttons that cost gold, production or men. The panels are rebuilt only
+## now and then (once a month in real time, and never while the mouse rests
+## on them), so a button stayed grey for weeks after the money came in.
+## These are checked again whenever the player's purse changes.
+var _live_btns: Array = []     # [Button, why at creation, Callable -> why now]
+var _live_sig := ""
+var _live_t := 0.0
+
+
+## Keeps b's grey/lit state and its reason line in step with the purse.
+## why is the reason it was built with; check gives the reason now.
+func _live(b: Button, why: String, check: Callable, tint := true) -> void:
+	b.set_meta("live_why", why)
+	b.set_meta("live_tint", tint)
+	if _live_btns.size() > 300:
+		_live_btns = _live_btns.filter(func(e): return is_instance_valid(e[0]) and not (e[0] as Node).is_queued_for_deletion())
+	_live_btns.append([b, why, check])
+
+
+## Re-asks every live button whether it can be pressed now. Cheap: runs only
+## when the player's gold, production or manpower moved (or when forced).
+func recheck_costs(force := false) -> void:
+	var me := sim.player_nation() if sim != null else null
+	if me == null or _live_btns.is_empty():
+		return
+	var sig := "%d|%d|%d" % [floori(me.gold), floori(me.production), floori(me.manpower)]
+	if sig == _live_sig and not force:
+		return
+	_live_sig = sig
+	var keep := []
+	for e in _live_btns:
+		if not is_instance_valid(e[0]) or (e[0] as Node).is_queued_for_deletion():
+			continue
+		var b: Button = e[0]
+		keep.append(e)
+		if not b.is_inside_tree():
+			continue
+		if not b.has_meta("live_base"):
+			# what the tooltip says without its reason line, worked out once
+			var w0: String = e[1]
+			var tt := String(b.tooltip_text)
+			var sep := "\n\n"
+			if w0 != "" and tt.ends_with(w0):
+				tt = tt.substr(0, tt.length() - w0.length())
+				sep = ""
+				while tt.ends_with("\n"):
+					tt = tt.substr(0, tt.length() - 1)
+					sep += "\n"
+			b.set_meta("live_base", tt)
+			b.set_meta("live_sep", sep if sep != "" else "\n\n")
+		var why: String = (e[2] as Callable).call()
+		if why == String(b.get_meta("live_why", "")):
+			continue
+		b.set_meta("live_why", why)
+		b.disabled = why != ""
+		var base := String(b.get_meta("live_base"))
+		b.tooltip_text = (base + (String(b.get_meta("live_sep")) + why if base != "" else why)) if why != "" else base
+		if bool(b.get_meta("live_tint", true)):
+			if why != "":
+				b.remove_theme_color_override("font_color")
+				b.remove_theme_color_override("icon_normal_color")
+			_cost_tint(b, why)
+	_live_btns = keep
 
 
 ## Which fold of the province card is open: "짓기" or "모병". One at a time keeps the card short.
@@ -2800,6 +2873,7 @@ func _fill_province() -> void:
 				var wt := UiTheme.tile(bid, "%s\n금%d 생%d" % [b["name"], int(b["cost_gold"]), int(b["cost_prod"])])
 				wt.disabled = why != ""
 				_cost_tint(wt, why)
+				_live(wt, why, func() -> String: return sim.economy.can_build(me, pid, bid))
 				wt.tooltip_text = "%s (불가사의), %s\n%s\n\n%s\n나라 전체: %s\n명성 +%d\n\n세상에 하나뿐입니다. 다른 나라가 먼저 세우면 공사비 절반만 돌려받습니다.%s" % [
 					b["name"], sim.economy.time_text(sim.economy.build_time(b)), b.get("desc", ""), UiText.cost(b["cost_gold"], b["cost_prod"]),
 					UiText.stats(b.get("national", {}), sim), int(b.get("fame", 0)), ("\n\n" + why) if why != "" else ""]
@@ -2817,6 +2891,7 @@ func _fill_province() -> void:
 			var t := UiTheme.tile(bid, "%s\n금%d 생%d" % [b["name"], int(b["cost_gold"]), int(b["cost_prod"])])
 			t.disabled = why != ""
 			_cost_tint(t, why)
+			_live(t, why, func() -> String: return sim.economy.can_build(me, pid, bid))
 			t.tooltip_text = "%s 짓기, %s\n%s\n%s%s" % [b["name"], sim.economy.time_text(sim.economy.build_time(b)), UiText.cost(b["cost_gold"], b["cost_prod"]), UiText.stats(b.get("stats", {}), sim), ("\n\n" + why) if why != "" else ""]
 			t.pressed.connect(func():
 				if sim.economy.build(me, pid, bid):
@@ -2852,6 +2927,7 @@ func _fill_province() -> void:
 				ub.icon = UiIcons.tex(UNIT_ICON.get(String(d.get("id", "")), "army"), 32, UiTheme.cat("army"))
 				ub.disabled = why2 != ""
 				_cost_tint(ub, why2)
+				_live(ub, why2, func() -> String: return sim.military.can_recruit(me, pid, tix))
 				ub.tooltip_text = ("%s 모집 (" + ("훈련 %d주" % sim.campaign.train_weeks(ti) if sim.realtime else "다음 턴에 나옵니다") + ")\n공격 %d, 방어 %d, 이동 %d\n%s, 유지비 %.1f%s") % [d["name"], d["attack"], d["defense"], d["moves"], UiText.cost(d["cost_gold"], d["cost_prod"], d["manpower"]), d["upkeep"], ("\n\n" + why2) if why2 != "" else ""]
 				if d.get("naval", false):
 					ub.tooltip_text += "\n배는 항구(건물)가 있는 해안 도시에서만 만듭니다. 같은 항구의 배는 함대로 묶을 수 있습니다"
@@ -2878,6 +2954,7 @@ func _fill_province() -> void:
 		var st := UiTheme.tile("settle", "개척하기\n금%d 생%d" % [int(cc["gold"]), int(cc["production"])])
 		st.disabled = why3 != ""
 		_cost_tint(st, why3)
+		_live(st, why3, func() -> String: return sim.economy.can_settle(me, pid))
 		st.tooltip_text = ("%s 뒤 우리 땅이 됩니다.\n" % sim.economy.time_text(6 if sim.realtime else 2) + "%s%s") % [UiText.cost(cc["gold"], cc["production"]), ("\n\n" + why3) if why3 != "" else ""]
 		st.pressed.connect(func():
 			if sim.economy.settle(me, pid):
@@ -3300,6 +3377,7 @@ func _civ_unit_card(u: Dictionary, me: NationRegistry.Nation) -> Control:
 			var ub := UiTheme.icon_button("barracks", "%s 개량 (금 %d)" % [Simulation.jo(String(to_d["name"]), "로"), int(civ.upgrade_cost(u))], 18)
 			ub.disabled = why_u != ""
 			_cost_tint(ub, why_u)
+			_live(ub, why_u, func() -> String: return civ.can_upgrade(u))
 			ub.focus_mode = Control.FOCUS_NONE
 			ub.tooltip_text = "무장을 바꿉니다. 등급, 경험, 익힌 기술은 그대로이고 이번 턴은 움직이지 못합니다.%s" % (("\n\n" + why_u) if why_u != "" else "")
 			ub.pressed.connect(func():
@@ -3377,6 +3455,7 @@ func _my_army_controls(pid: int, me: NationRegistry.Nation, mine: Array) -> void
 		var hb := UiTheme.icon_button("general", "장군 고용 (금 %d)" % int(sim.officers.hire_cost(me)), 20)
 		hb.disabled = why != ""
 		_cost_tint(hb, why)
+		_live(hb, why, func() -> String: return sim.officers.can_hire(me))
 		hb.tooltip_text = "새 장군이 이 군대를 이끕니다. 실력과 특성은 사람마다 다릅니다.%s" % (("\n\n" + why) if why != "" else "")
 		var uid := int(land[0]["id"])
 		hb.pressed.connect(func():
@@ -3595,6 +3674,7 @@ func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 		var hb := UiTheme.icon_button("general", "장군 고용 (금 %d)" % int(sim.officers.hire_cost(n)), 18)
 		hb.disabled = why != ""
 		_cost_tint(hb, why)
+		_live(hb, why, func() -> String: return sim.officers.can_hire(n))
 		hb.tooltip_text = "새 장군은 장군이 없는 가장 큰 군대를 맡습니다.%s" % (("\n\n" + why) if why != "" else "")
 		hb.pressed.connect(func():
 			var g := sim.officers.hire(n)
@@ -3609,6 +3689,7 @@ func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 			var mb := UiTheme.icon_button("gold", "용병 고용: %s (금 %d)" % [mname, int(sim.military.merc_cost(n))], 18)
 			mb.disabled = mwhy != ""
 			_cost_tint(mb, mwhy)
+			_live(mb, mwhy, func() -> String: return sim.military.can_hire_merc(n))
 			mb.tooltip_text = "용병 고용\n인력 없이 금으로 사는 병사입니다. 수도에서 바로 나옵니다.\n지금 %d / %d부대\n!유지비 두 배, 금이 바닥나면 가장 먼저 떠납니다%s" % [sim.military.mercs_of(n.id), sim.military.merc_cap(n), ("\n\n" + mwhy) if mwhy != "" else ""]
 			mb.pressed.connect(func():
 				if not sim.military.hire_merc(n).is_empty():
@@ -4262,6 +4343,7 @@ func _tab_overview(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 					toast("%s: 시행했습니다" % resp["name"])
 					refresh())
 			b.tooltip_text = "%s\n\n%s%s" % [resp.get("desc", ""), UiText.effects(resp.get("effects", {}), sim), ("\n\n" + why) if why != "" else ""]
+			_live(b, why, func() -> String: return sim.politics.can_respond(n, rk), false)
 			b.icon = UiIcons.tex(rk, 24, UiTheme.cat(rk))
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			grid.add_child(b)
@@ -4507,9 +4589,11 @@ func _diplo_target(v: VBoxContainer, me: NationRegistry.Nation, t: NationRegistr
 		decl.tooltip_text = "청구권이 없어 안정이 8 떨어지고 이웃과의 관계가 나빠집니다"
 	v.add_child(decl)
 	var cost := 15.0 + me.province_count * 0.3
-	v.add_child(_ibtn("gift", "선물로 관계 개선 (금 %d, 관계 +15)" % int(cost), "" if me.gold >= cost else "금이 부족합니다", func():
+	var gb := _ibtn("gift", "선물로 관계 개선 (금 %d, 관계 +15)" % int(cost), "" if me.gold >= cost else "금이 부족합니다", func():
 		sim.diplomacy.improve_relations(me.id, t.id)
-		refresh()))
+		refresh())
+	_live(gb, "" if me.gold >= cost else "금이 부족합니다", func() -> String: return "" if me.gold >= cost else "금이 부족합니다", false)
+	v.add_child(gb)
 	var ar := sim.diplomacy.alliance_refusal(me.id, t.id)
 	v.add_child(_ibtn("alliance", "동맹 제안", ar, func():
 		sim.diplomacy.make_alliance(me.id, t.id)
