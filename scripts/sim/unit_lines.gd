@@ -192,3 +192,19 @@ static func ai_upgrade(sim: Simulation, n: NationRegistry.Nation) -> void:
 	if n.gold < reserve + 10.0:
 		return
 	upgrade_units(sim, n, sim.military.units_of(n.id), reserve, 3)
+
+
+## The newer units for the unit guide: every later step of a line, and the
+## people's own units of this nation only (all of them with no nation).
+static func guide_extra(sim: Simulation, n: NationRegistry.Nation) -> Array:
+	var out := []
+	for i in sim.rules.units.size():
+		var d: Dictionary = sim.rules.units[i]
+		if d.has("upgrades_from") or d.get("transport", false):
+			out.append(String(d["id"]))
+		elif d.has("replaces"):
+			var cul: Array = d.get("cultures", [])
+			var tags: Array = d.get("tags", [])
+			if n == null or n.culture in cul or n.tag in tags:
+				out.append(String(d["id"]))
+	return out

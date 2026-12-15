@@ -1591,6 +1591,8 @@ func _save_screenshot(path: String) -> void:
 						break
 			elif opts.get("dialog", "") == "chronicle":
 				ui._show_chronicle()
+			elif opts.get("dialog", "") == "unitguide":
+				ui.show_unit_guide()
 			elif opts.get("dialog", "") == "wargoal":
 				var foe2 := sim.nation_by_tag(String(opts.get("war", "")))
 				if foe2 != null:

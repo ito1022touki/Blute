@@ -3082,7 +3082,7 @@ func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 		tg.toggled.connect(func(on: bool): battle_mode = "ask" if on else "auto")
 		v.add_child(tg)
 	if own and n.id == sim.player and sim.civ.on():
-		var gb := UiTheme.button("병종 도감: 12 병종의 힘과 상성 보기")
+		var gb := UiTheme.button("병종 도감: 병종의 힘과 상성 보기")
 		gb.focus_mode = Control.FOCUS_NONE
 		gb.tooltip_text = "어떤 부대가 무엇에 강하고 약한지, 무엇을 연구해야 기를 수 있는지 (단축키 U)"
 		gb.pressed.connect(show_unit_guide)
@@ -4923,7 +4923,7 @@ func show_unit_guide() -> void:
 	var by_id := {}
 	for i in sim.rules.units.size():
 		by_id[String(sim.rules.units[i]["id"])] = i
-	for uid in GUIDE_ORDER:
+	for uid in GUIDE_ORDER + UnitLines.guide_extra(sim, me):
 		if not by_id.has(uid):
 			continue
 		var t: int = by_id[uid]
@@ -4954,13 +4954,13 @@ func show_unit_guide() -> void:
 		col.add_child(nm)
 		var mp := maxi(1, int(ceil(float(d["moves"]) / 2.0)))
 		var hit := ""
-		if uid == "siege":
+		if d.has("siege"):
 			hit = "원거리 40 (도시) / 15"
 		elif int(d.get("ranged", 0)) > 0:
 			hit = "원거리 %d" % (5 * int(d["ranged"]) + 5)
 		else:
 			hit = "근접 %d" % (5 * int(d["attack"]) + 5)
-		var dfn := 5 * int(d["defense"]) + (0 if int(d.get("ranged", 0)) > 0 or uid == "siege" else 5)
+		var dfn := 5 * int(d["defense"]) + (0 if int(d.get("ranged", 0)) > 0 or d.has("siege") else 5)
 		var stats := UiTheme.label("%s, 방어 %d, 이동 %d" % [hit, dfn, mp], "Caption")
 		stats.add_theme_color_override("font_color", ink)
 		col.add_child(stats)
@@ -4969,6 +4969,10 @@ func show_unit_guide() -> void:
 			var l := UiTheme.label("%s %s" % [ln[0], ln[1]], "Caption", true)
 			l.add_theme_color_override("font_color", Color("2f6b2a") if good else Color("8a2318"))
 			col.add_child(l)
+		if not GUIDE_LINES.has(uid):   # newer units: their own words
+			var dl := UiTheme.label(String(d.get("desc", "")), "Caption", true)
+			dl.add_theme_color_override("font_color", Color("3a2a18"))
+			col.add_child(dl)
 		var foot := "금 %d, 생산 %d" % [int(d["cost_gold"]), int(d["cost_prod"])]
 		if CivCombat.UPGRADE.has(uid) and by_id.has(String(CivCombat.UPGRADE[uid])):
 			foot += ", %s 개량" % Simulation.jo(String(sim.rules.units[by_id[String(CivCombat.UPGRADE[uid])]]["name"]), "로")
