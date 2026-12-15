@@ -188,6 +188,8 @@ func _on_start(path: String) -> void:
 	ui.show_pick()
 	_set_mode(MapView.Mode.POLITICAL)
 	_after_world_change()
+	if Tutorial.on(sim):
+		_on_nation_chosen(Tutorial.player_id(sim))   # the tutorial has its own realm: no choosing
 
 
 func _on_nation_chosen(nid: int) -> void:
@@ -222,6 +224,11 @@ func _on_nation_chosen(nid: int) -> void:
 		sim.notify("세계를 지켜봅니다. 스페이스를 누르면 시간이 흐릅니다." if sim.realtime else "세계를 지켜봅니다. 자동 진행을 누르면 턴이 저절로 넘어갑니다.", "world")
 	ui.show_hud()
 	_set_mode(MapView.Mode.POLITICAL)
+	if n != null and Tutorial.on(sim):
+		Tutorial.prepare(sim)
+		_after_world_change()
+		ui.start_tutorial()
+		return
 	if n != null and not OS.get_cmdline_user_args().has("--no-guide"):
 		ui.start_hints()
 	if n != null and not OS.get_cmdline_user_args().has("--no-guide") and (Guide.should_offer() or OS.get_cmdline_user_args().has("--guide")):
@@ -234,7 +241,7 @@ func _on_nation_chosen(nid: int) -> void:
 ## Leaving a game, by the menu or by closing the window, keeps it in the autosave,
 ## so "이어 하기" always starts where the player stopped.
 func _save_on_leave() -> void:
-	if not in_game or _busy or sim == null or sim.player == 0:
+	if not in_game or _busy or sim == null or sim.player == 0 or Tutorial.on(sim):
 		return
 	DirAccess.make_dir_recursive_absolute("user://saves")
 	sim.save_to(AUTOSAVE)
@@ -484,7 +491,7 @@ func _on_civil_war(old_id: int, new_id: int) -> void:
 
 func _quick_save() -> void:
 	DirAccess.make_dir_recursive_absolute("user://saves")
-	if sim.save_to(QUICKSAVE) == OK:
+	if sim.save_to(Tutorial.SAVE if Tutorial.on(sim) else QUICKSAVE) == OK:   # the tutorial keeps its own file
 		ui.toast("저장했습니다")
 	else:
 		ui.toast("저장하지 못했습니다")

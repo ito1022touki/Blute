@@ -663,6 +663,8 @@ func show_menu(has_quicksave: bool, save_line := "") -> void:
 		_menu_entry(v, "이어 하기", save_line if save_line != "" else "가장 최근 저장을 엽니다.", func(): load_requested.emit(), "PrimaryButton")
 	_menu_entry(v, "새 게임: 고대에서 시작", "기원전 200년, 65개 나라. 군대를 직접 움직이고 땅을 개척합니다.",
 		func(): start_requested.emit("res://data/scenarios/ancient.json"), "" if has_quicksave else "PrimaryButton")
+	_menu_entry(v, "튜토리얼", "처음이라면 여기부터. 작은 나라로 15분 동안 하나씩 해 봅니다.",
+		func(): start_requested.emit(Tutorial.SCENARIO))
 	# the modern start stays in the code but is off the menu: this build is about antiquity
 	var row := _hbox(10)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -5446,6 +5448,20 @@ func start_hints() -> void:
 	_hud.add_child(hints)
 
 
+var tutorial: Tutorial
+
+
+## The separate tutorial's step card (tutorial.gd), over the HUD.
+func start_tutorial() -> void:
+	if _hud == null or not is_instance_valid(_hud) or sim.player_nation() == null:
+		return
+	if tutorial != null and is_instance_valid(tutorial):
+		tutorial.queue_free()
+	tutorial = Tutorial.new()
+	tutorial.setup(self, sim)
+	_hud.add_child(tutorial)
+
+
 func start_guide() -> void:
 	if _hud == null or not is_instance_valid(_hud) or sim.player_nation() == null:
 		return
@@ -5459,7 +5475,11 @@ func start_guide() -> void:
 func _show_game_menu() -> void:
 	dialog("메뉴", ("스페이스: 시간 멈추기와 흐르기\n+ / -: 빠르기\n" if sim.realtime else "스페이스: 턴 넘기기\n") + "1~6: 지도 바꾸기 (두루마리가 떠 있으면 그 번호 고르기)\n왼쪽 클릭: 지역과 내 부대 고르기\n왼쪽 끌기: 상자 안 사단 고르기 (Shift 더하기)\n군 사단을 끌어 적 땅에 놓기: 공세 화살표\n오른쪽 클릭: 고른 부대 보내기\n오른쪽·가운데 끌기: 지도 옮기기\nEsc: 취소 (취소할 것이 없으면 이 메뉴)\nTab: 장부 접고 펴기\nU: 병종 도감\nM: 소리 끄고 켜기\nF5 저장, F9 불러오기\nF11 전체 화면", [["계속하기", func(): pass], ["길잡이 다시 보기", func():
 		Hints.reset()
-		start_guide()], ["빠른 저장 (F5)", func(): save_requested.emit()],
+		start_guide()]] + ([["튜토리얼 끝내기", func():
+			if tutorial != null and is_instance_valid(tutorial):
+				tutorial.end(true)
+			else:
+				menu_requested.emit()]] if Tutorial.on(sim) else []) + [["빠른 저장 (F5)", func(): save_requested.emit()],
 		["빠른 저장 불러오기 (F9)", func(): quickload_requested.emit()], ["만든 이와 사용 허가", func(): show_credits()], ["처음 화면으로", func(): menu_requested.emit()]], -1.0, UiTheme.GILT, _sound_panel())
 
 
