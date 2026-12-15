@@ -103,7 +103,7 @@ func refresh() -> void:
 			var b2 := _small("이 군에 넣기", "고른 부대를 %s에 넣습니다" % sim.fronts.army(sel)["name"])
 			b2.pressed.connect(func(): ui.army_command.emit("add", sel))
 			_cards.add_child(b2)
-	elif mine.is_empty():
+	elif mine.is_empty() and not (ui.guide != null and is_instance_valid(ui.guide)):    # the guide's card sits there at the start
 		var hint := UiTheme.label("지도에서 내 부대를 고른 뒤 Ctrl+1 을 누르면 군이 됩니다", "Caption")
 		hint.add_theme_color_override("font_color", UiTheme.IVORY)
 		hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))

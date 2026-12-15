@@ -24,7 +24,7 @@ var _research_picked := false
 
 ## [title, text, target, done check]; target and check name methods below
 const STEPS := [
-	["이곳이 우리 나라입니다", "지도 가운데가 수도입니다. 목표는 서기 500년까지 명성을 가장 높이 쌓는 것입니다. 땅, 백성, 큰 도시, 이룬 야망, 이긴 전쟁이 모두 명성이 됩니다.", "", ""],
+	["이곳이 우리 나라입니다", "금빛 화살표가 가리키는 곳이 수도입니다. 목표는 서기 500년까지 명성을 가장 높이 쌓는 것입니다. 땅, 백성, 큰 도시, 이룬 야망, 이긴 전쟁이 모두 명성이 됩니다.", "", ""],
 	["먼저 연구를 고르세요", "아래쪽 연구 단추를 누르고, 배울 기술 하나를 고르세요. 색은 분류입니다: 빨강 군사, 금색 경제, 주황 건설, 파랑 학문, 보라 통치.", "research_btn", "chose_research"],
 	["건물을 하나 지으세요", "건설 단추를 누르면 수도의 카드가 열립니다. 농장이나 시장처럼 금과 생산이 되는 건물을 하나 고르세요.", "build_btn", "built"],
 	["군대를 하나 모으세요", "징병 단추를 누르고 부대 하나를 고르세요. 군대가 없으면 이웃이 쉽게 쳐들어옵니다.", "recruit_btn", "recruited"],
@@ -35,11 +35,13 @@ const STEPS := [
 ]
 
 
-## In real time the last two steps teach the clock instead of the turn button.
+## In real time the last steps teach the clock instead of the turn button
+## (keys are STEPS indexes: 4 야망, 5 부대, 6 시간, 7 혼자서).
 const RT_STEPS := {
-	4: ["부대를 움직여 보세요", "지도에서 우리 병사를 왼쪽 클릭해 고르세요. 가고 싶은 곳을 오른쪽 클릭하면 길과 걸리는 날수가 나오고, 시간이 흐르면 그 길로 걸어갑니다. 적군이 있는 곳으로 보내면 며칠에 걸쳐 싸웁니다.", "", "moved"],
-	5: ["시간을 흐르게 하세요", "왼쪽 위 시계 단추(또는 스페이스)로 시간을 흐르게 하고 멈춥니다. +와 -로 빠르기를 바꿉니다. 전투나 큰 일이 생기면 알림이 뜨고, 멈춰 놓고 천천히 명령해도 됩니다.", "next_btn", "turn_passed"],
-	6: ["이제 혼자서 해 보세요", "아래 명령 칸이 지금 할 일을 알려 줍니다. 빨간 숫자는 나빠지는 것, 초록은 좋아지는 것입니다. 마우스를 올리면 왜 그런지 나옵니다.", "", ""],
+	4: ["야망을 확인하세요", "왼쪽 목표와 명성을 눌러 보세요. 야망은 몇 년 안에 이룰 작은 목표이고, 이루면 명성과 안정을 줍니다.", "goals_btn", "saw_goals"],
+	5: ["부대를 움직여 보세요", "지도에서 우리 병사를 왼쪽 클릭해 고르세요. 가고 싶은 곳을 오른쪽 클릭하면 길과 걸리는 날수가 나오고, 시간이 흐르면 그 길로 걸어갑니다. 적군이 있는 곳으로 보내면 며칠에 걸쳐 싸웁니다.", "", "moved"],
+	6: ["시간을 흐르게 하세요", "왼쪽 위 시계 단추(또는 스페이스)로 시간을 흐르게 하고 멈춥니다. +와 -로 빠르기를 바꿉니다. 전투나 큰 일이 생기면 알림이 뜨고, 멈춰 놓고 천천히 명령해도 됩니다.", "next_btn", "turn_passed"],
+	7: ["이제 혼자서 해 보세요", "아래 명령 칸이 지금 할 일을 알려 줍니다. 빨간 숫자는 나빠지는 것, 초록은 좋아지는 것입니다. 마우스를 올리면 왜 그런지 나옵니다.", "", ""],
 }
 
 
@@ -70,21 +72,23 @@ func setup(u: GameUI, s: Simulation) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
 	_begin(0)
+	_refresh_army_bar.call_deferred()
 
 
 func _build() -> void:
 	_card = PanelContainer.new()
 	_card.add_theme_stylebox_override("panel", UiFrames.scroll())
 	_card.custom_minimum_size = Vector2(380, 0)
-	# Sits in the open sea between the left menu and the province card, above the bottom bar.
-	_card.anchor_left = 0.44
-	_card.anchor_right = 0.44
+	# Sits in the lower-left corner beside the left menu, above the bottom bar, so the
+	# middle of the map (the capital, where the camera starts) stays in view.
+	_card.anchor_left = 0.0
+	_card.anchor_right = 0.0
 	_card.anchor_top = 1.0
 	_card.anchor_bottom = 1.0
-	_card.offset_left = -210
-	_card.offset_right = 210
-	_card.offset_top = -330
-	_card.offset_bottom = -178
+	_card.offset_left = 262
+	_card.offset_right = 682
+	_card.offset_top = -310
+	_card.offset_bottom = -160
 	_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_card)
@@ -146,8 +150,6 @@ func _begin(i: int) -> void:
 	var check: String = s[3]
 	_next.text = "시작하기" if i == STEPS.size() - 1 else ("다음" if check == "" else "건너뛰기")
 	_next.theme_type_variation = "" if check != "" else "AccentButton"
-	if i == 0 and me != null and me.capital > 0:
-		ui.province_requested.emit(me.capital)
 	queue_redraw()
 
 
@@ -162,6 +164,14 @@ func _advance() -> void:
 func _finish() -> void:
 	mark_done()
 	queue_free()
+	_refresh_army_bar.call_deferred()
+
+
+## The army bar's "Ctrl+1" hint gives way to the guide's card while it is up.
+func _refresh_army_bar() -> void:
+	if ui != null and is_instance_valid(ui) and ui.army_bar != null and is_instance_valid(ui.army_bar):
+		ui.army_bar._sig = ""
+		ui.army_bar.refresh()
 
 
 func note_goals_opened() -> void:
@@ -236,6 +246,8 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if step == 0:
+		_draw_capital_arrow()
 	var t := _target()
 	if t == null or not is_instance_valid(t) or not t.is_visible_in_tree():
 		return
@@ -257,3 +269,30 @@ func _draw() -> void:
 	else:
 		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-11, -16), tip + Vector2(11, -16)]), Color(0, 0, 0, 0.55))
 		draw_colored_polygon(PackedVector2Array([tip + Vector2(0, -2), tip + Vector2(-8, -14), tip + Vector2(8, -14)]), gold)
+
+
+## Step one: a gold arrow from the guide's card to the capital on the map.
+func _draw_capital_arrow() -> void:
+	var me := sim.player_nation()
+	if me == null or me.capital <= 0 or sim.map == null:
+		return
+	var c: Vector2 = sim.map.get_province(me.capital)["center"]
+	var at := get_viewport().get_canvas_transform() * c - get_global_rect().position
+	if not Rect2(Vector2.ZERO, size).has_point(at):
+		return
+	var cr := _card.get_global_rect()
+	cr.position -= get_global_rect().position
+	var from := Vector2(cr.end.x - 30.0, cr.position.y + 10.0)
+	var pulse := 0.5 + 0.5 * sin(_ring_t * 4.0)
+	var dir := (at - from).normalized()
+	var tip := at - dir * (22.0 + pulse * 6.0)
+	if from.distance_to(tip) < 30.0:
+		return
+	var gold := Color(1.0, 0.8, 0.3)
+	draw_line(from, tip, Color(0, 0, 0, 0.55), 7.0, true)
+	draw_line(from, tip, Color(gold, 0.9), 3.5, true)
+	var side := dir.orthogonal()
+	var head := PackedVector2Array([tip + dir * 4.0, tip - dir * 16.0 + side * 10.0, tip - dir * 16.0 - side * 10.0])
+	draw_colored_polygon(head, gold)
+	draw_arc(at, 18.0 + pulse * 5.0, 0.0, TAU, 32, Color(0, 0, 0, 0.5), 5.0, true)
+	draw_arc(at, 18.0 + pulse * 5.0, 0.0, TAU, 32, Color(gold, 0.85), 2.5, true)

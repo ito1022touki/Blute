@@ -60,6 +60,7 @@ func open(s: Simulation, n: NationRegistry.Nation, which: String) -> void:
 	t.timeout.connect(func():
 		if kind == "route" and _items.size() != sim.politics.route_nodes(nation.route_set).size():
 			rebuild()
+		_refresh_tip()
 		queue_redraw())
 	add_child(t)
 	grab_focus.call_deferred()
@@ -392,10 +393,36 @@ func _notification(what: int) -> void:
 		_fit()
 
 
+## The tooltip shown for a node keeps the same text while the mouse stays on
+## that node: Godot drops a tooltip whose text changed under the cursor, and
+## with time running the days left change every moment (a blinking tip).
+## The shown tip is refreshed in place instead (_refresh_tip, on the timer).
+var _tip_id := ""
+var _tip_text := ""
+var _tip_label: RichTextLabel
+
+
 func _get_tooltip(at: Vector2) -> String:
 	var id := _node_at(at)
 	if id == "":
+		_tip_id = ""
 		return ""
+	if id == _tip_id:
+		return _tip_text
+	_tip_id = id
+	_tip_text = _tip_for(id)
+	return _tip_text
+
+
+func _refresh_tip() -> void:
+	if _tip_id == "" or _tip_label == null or not is_instance_valid(_tip_label) or not _tip_label.is_visible_in_tree():
+		return
+	var now := _tip_for(_tip_id)
+	if now != _tip_text:
+		_tip_label.text = RichTip.colorize(now)    # same text kept for Godot's check, new figures shown
+
+
+func _tip_for(id: String) -> String:
 	var st := state(id)
 	var lines := []
 	if kind == "research":
@@ -433,7 +460,8 @@ func _get_tooltip(at: Vector2) -> String:
 
 
 func _make_custom_tooltip(for_text: String) -> Object:
-	return RichTip.make(for_text)
+	_tip_label = RichTip.make(for_text) as RichTextLabel
+	return _tip_label
 
 
 # ------------------------------------------------------------------ drawing

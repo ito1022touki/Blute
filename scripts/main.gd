@@ -885,7 +885,7 @@ func _process_body(delta: float) -> void:
 			if _civ_hover(_shot_hover, sp):
 				ui.hover_province(0, delta)
 			else:
-				ui.hover_province(_shot_hover, delta, sp)
+				ui.hover_province(_shot_hover, maxf(delta, 0.3), sp)    # screenshots: no wait for the card
 			_rt_preview(_shot_hover)
 		else:
 			var over_ui := get_viewport().gui_get_hovered_control() != null
@@ -1031,6 +1031,9 @@ func _rt_process(delta: float) -> void:
 		_rt_ui_due = false
 		_rt_ui_last = Time.get_ticks_msec()
 		_rt_ui_parts = ["top", "province", "nation", "alerts", "wars", "tips"]
+	elif _rt_ui_parts.is_empty() and not ui._held_parts.is_empty() and Time.get_ticks_msec() - _rt_ui_last >= RT_UI_GAP_MSEC:
+		_rt_ui_last = Time.get_ticks_msec()
+		_rt_ui_parts = ui.held_parts()    # panels skipped while hovered: try them again
 	if _rt_ui_parts.size() > 0 and _rt_ui_t > 0.05:
 		_rt_ui_t = 0.0
 		var part: String = _rt_ui_parts.pop_front()

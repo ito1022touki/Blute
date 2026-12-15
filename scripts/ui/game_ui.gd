@@ -103,6 +103,7 @@ func _ready() -> void:
 var _hover_tip: PanelContainer
 var _hover_pid := 0
 var _hover_t := 0.0
+var _hover_age := 0.0     ## since the place card was last filled
 
 
 ## Resting the mouse on a province for a moment shows its name and owner by the
@@ -120,7 +121,7 @@ func hover_province(pid: int, delta: float, at_screen := Vector2(-1, -1)) -> voi
 			_hover_tip.visible = false
 		return
 	_hover_t += delta
-	if _hover_t < 0.45:
+	if _hover_t < 0.3:    # a short rest of the mouse, then the card; a new place hides it at once
 		return
 	if _hover_tip == null or not is_instance_valid(_hover_tip):
 		_hover_tip = PanelContainer.new()
@@ -130,10 +131,18 @@ func hover_province(pid: int, delta: float, at_screen := Vector2(-1, -1)) -> voi
 	var hp_sum := 0
 	for hu in sim.military.units_at(pid):
 		hp_sum += int(hu["hp"]) + 1000 * int(hu.get("lvl", 0))
-	var key := "%d:%d:%d:%d" % [pid, sim.turn, sim.units.size(), hp_sum]
-	if not _hover_tip.visible or String(_hover_tip.get_meta("key", "")) != key:
+	# what the card shows, not the clock: rebuilt only when that changes
+	var key := "%d:%d:%d:%d:%d" % [pid, sim.nations.owner_of[pid], sim.controller[pid], sim.military.units_at(pid).size(), hp_sum]
+	_hover_age += delta
+	var same := _hover_tip.visible and int(_hover_tip.get_meta("pid", 0)) == pid
+	# the same place: new figures at most four times a second, and the card
+	# only grows (a width jumping back and forth reads as a blink)
+	if not same or (String(_hover_tip.get_meta("key", "")) != key and _hover_age >= 0.25):
+		_hover_age = 0.0
 		_clear(_hover_tip)
 		_hover_tip.set_meta("key", key)
+		_hover_tip.set_meta("pid", pid)
+		_hover_tip.custom_minimum_size = Vector2(_hover_tip.size.x if same else 0.0, 0.0)
 		var v := _vbox(0)
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_hover_tip.add_child(v)
@@ -199,10 +208,15 @@ func hover_province(pid: int, delta: float, at_screen := Vector2(-1, -1)) -> voi
 
 func _place_hover(at_screen: Vector2) -> void:
 	var vp := root.get_viewport_rect().size
-	var at := (at_screen if at_screen.x >= 0 else root.get_local_mouse_position()) + Vector2(18, 20)
+	var cur := at_screen if at_screen.x >= 0 else root.get_local_mouse_position()
+	var at := cur + Vector2(18, 20)
 	var sz := _hover_tip.get_combined_minimum_size()
-	at.x = minf(at.x, vp.x - sz.x - 6)
-	at.y = minf(at.y, vp.y - sz.y - 6)
+	# near the right or bottom edge the card goes to the other side of the
+	# cursor rather than sliding under it
+	if at.x + sz.x > vp.x - 6:
+		at.x = maxf(cur.x - sz.x - 12, 6)
+	if at.y + sz.y > vp.y - 6:
+		at.y = maxf(cur.y - sz.y - 12, 6)
 	_hover_tip.position = at
 
 
@@ -1806,26 +1820,75 @@ func refresh() -> void:
 	_show_big_next()
 
 
+## Parts of refresh_part() skipped because the mouse was on them.
+var _held_parts := {}
+
+
+## True when the control under the mouse is c or lies inside it.
+func mouse_on(c: Node) -> bool:
+	if c == null or not is_instance_valid(c) or not c.is_inside_tree():
+		return false
+	var h := c.get_viewport().gui_get_hovered_control()
+	return h != null and (h == c or c.is_ancestor_of(h))
+
+
+## Parts held back while hovered, ready to run now that the mouse has left them.
+func held_parts() -> Array:
+	var out := []
+	for k in _held_parts.keys():
+		out.append(k)
+	_held_parts.clear()
+	return out
+
+
 ## One part of refresh(), for real time: the main scene spreads them over frames.
 func refresh_part(part: String) -> void:
 	if _hud == null or not is_instance_valid(_hud):
 		return
+	# a panel the mouse rests on is not rebuilt: rebuilding frees the control
+	# under the cursor and its tooltip blinks out. It is caught up once the
+	# mouse moves off (see held_parts).
 	match part:
-		"top": _refresh_top()
-		"province": refresh_province()
-		"nation": _refresh_nation_panel()
+		"top":
+			if mouse_on(_top_stats):
+				_held_parts["top"] = true
+				refresh_clock()
+			else:
+				_refresh_top()
+		"province":
+			if mouse_on(_prov_box):
+				_held_parts["province"] = true
+			else:
+				refresh_province()
+		"nation":
+			if mouse_on(_tabs):
+				_held_parts["nation"] = true
+			else:
+				_refresh_nation_panel()
 		"alerts":
 			var _pa := Prof.t()
-			_refresh_attention()
+			if mouse_on(_console):
+				_held_parts["alerts"] = true
+			else:
+				_refresh_attention()
 			Prof.add("ui: attention", _pa)
 			_pa = Prof.t()
-			_refresh_alerts()
+			if mouse_on(_alert_row):
+				_held_parts["alerts"] = true
+			else:
+				_refresh_alerts()
 			Prof.add("ui: alert row", _pa)
 		"wars":
-			_refresh_wars()
-			_refresh_notices()
+			if mouse_on(_war_strip) or mouse_on(_notice_col):
+				_held_parts["wars"] = true
+			else:
+				_refresh_wars()
+				_refresh_notices()
 			if army_bar != null and is_instance_valid(army_bar):
-				army_bar.refresh()
+				if mouse_on(army_bar) or (fleet_bar != null and is_instance_valid(fleet_bar) and mouse_on(fleet_bar)):
+					_held_parts["wars"] = true
+				else:
+					army_bar.refresh()
 		"tips":
 			RichTip.apply_tree(_hud)
 			_show_big_next()
