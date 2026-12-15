@@ -2242,7 +2242,7 @@ func _drag_press(mb: InputEventMouseButton) -> void:
 	_l_down = true
 	_l_drag = false
 	_l_press = mb.position
-	_l_world = get_global_mouse_position()
+	_l_world = get_canvas_transform().affine_inverse() * mb.position    # where the button went down, not a stale pointer
 	_l_last_world = _l_world
 	_l_stroke = []
 	_l_army = 0

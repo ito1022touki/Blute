@@ -1100,6 +1100,7 @@ const DRAWERS := [["nation", "나라와 궁정", "나라"], ["laurel", "목표�
 	["army", "군사와 징병", "군사"], ["tech", "기술과 문화", "기술"], ["route", "노선과 개혁", "노선"]]
 const TOP_H := 62.0
 const MENU_W := 246.0
+const ARMY_BAR_W := 660.0     ## the army bar's widest (cards wrap onto more rows)
 const LEDGER_W := 392.0
 const BOTTOM_H := 172.0
 const PROV_W := 392.0
@@ -1572,8 +1573,10 @@ func show_hud() -> void:
 	# the player's armies, above the bottom bar
 	army_bar = ArmyBar.new()
 	army_bar.setup(sim, self)
-	_place(army_bar, Control.PRESET_CENTER_BOTTOM, -430, -BOTTOM_H - 150, 430, -BOTTOM_H - 2)
-	army_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	# docked at the left, just above the bottom bar and right of the big menu:
+	# out of the middle of the map, where the player's own armies stand
+	_place(army_bar, Control.PRESET_BOTTOM_LEFT, MENU_W + 18.0, -BOTTOM_H - 150, MENU_W + 18.0 + ARMY_BAR_W, -BOTTOM_H - 2)
+	army_bar.grow_horizontal = Control.GROW_DIRECTION_END
 	army_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	army_bar.set_meta("ui_name", "군 막대")
 	_hud.add_child(army_bar)
@@ -4747,13 +4750,13 @@ func _fit_side(w: float) -> void:
 			(kids[k] as Control).visible = false
 			k += 1
 	if army_bar != null and is_instance_valid(army_bar):
-		var menu_bottom := (_b_lm.offset_top + _b_lm.get_combined_minimum_size().y) if _b_lm != null and is_instance_valid(_b_lm) else 0.0
-		var bar_top := h - BOTTOM_H - 150.0
-		var half := 430.0
-		if menu_bottom > bar_top:
-			half = minf(half, w * 0.5 - MENU_W - 10.0)
-		army_bar.offset_left = -half
-		army_bar.offset_right = half
+		# right of the big menu, no wider than the room left of the news column
+		var left := MENU_W + 18.0
+		var right := w - 6.0
+		if _notice_col != null and is_instance_valid(_notice_col) and _notice_col.visible:
+			right = minf(right, _notice_col.get_global_rect().position.x - 8.0)
+		army_bar.offset_left = left
+		army_bar.offset_right = left + clampf(right - left, 340.0, ARMY_BAR_W)
 
 
 # ================================================================== alerts and notices

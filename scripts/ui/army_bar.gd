@@ -22,19 +22,19 @@ func setup(s: Simulation, g: GameUI) -> void:
 	add_theme_constant_override("separation", 4)
 	# the picked army's divisions, one chip each: a click picks that one alone
 	_roster = HFlowContainer.new()
-	_roster.alignment = FlowContainer.ALIGNMENT_CENTER
+	_roster.alignment = FlowContainer.ALIGNMENT_BEGIN
 	_roster.add_theme_constant_override("h_separation", 3)
 	_roster.add_theme_constant_override("v_separation", 3)
 	_roster.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_roster)
 	_orders = HBoxContainer.new()
-	_orders.alignment = BoxContainer.ALIGNMENT_CENTER
+	_orders.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_orders.add_theme_constant_override("separation", 4)
 	_orders.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_orders)
 	# cards wrap onto a second row when there are more armies than fit
 	_cards = HFlowContainer.new()
-	_cards.alignment = FlowContainer.ALIGNMENT_CENTER
+	_cards.alignment = FlowContainer.ALIGNMENT_BEGIN
 	_cards.add_theme_constant_override("h_separation", 6)
 	_cards.add_theme_constant_override("v_separation", 4)
 	_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -471,7 +471,7 @@ var _abil: HBoxContainer
 func _build_abilities(a: Dictionary) -> void:
 	if _abil == null:
 		_abil = HBoxContainer.new()
-		_abil.alignment = BoxContainer.ALIGNMENT_CENTER
+		_abil.alignment = BoxContainer.ALIGNMENT_BEGIN
 		_abil.add_theme_constant_override("separation", 4)
 		_abil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_abil)

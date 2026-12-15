@@ -36,6 +36,7 @@ func move(at: Vector2) -> void:
 
 ## press, drag through the points, release, all in one frame
 func drag(pts: Array) -> void:
+	move(pts[0])          # the pointer is there before the button goes down, as with a hand
 	press(pts[0], true)
 	for i in range(1, pts.size()):
 		var a: Vector2 = pts[i - 1]
@@ -43,6 +44,14 @@ func drag(pts: Array) -> void:
 		for k in range(1, 9):
 			move(a.lerp(b, k / 8.0))
 	press(pts[-1], false)
+
+
+## Nothing of the interface under this point (a click there reaches the map).
+func clear_of_ui(at: Vector2) -> bool:
+	move(at)
+	await process_frame
+	var c: Control = main.get_viewport().gui_get_hovered_control()
+	return c == null
 
 
 func center(pid: int) -> Vector2:
@@ -109,10 +118,11 @@ func _initialize() -> void:
 	var info: Dictionary = sim.fronts.army_line_info(a)
 	var across: Array = info["across"]
 	check(not across.is_empty(), "the army faces enemy land")
+	# a division and a target the player can reach: on the map, not under a panel
 	var grab: Dictionary = {}
 	for u in us:
 		var at := scr(sim.campaign.visual_pos(u, sim.day_frac))
-		if Rect2(Vector2(40, 120), vp - Vector2(80, 360)).has_point(at):
+		if Rect2(Vector2(40, 120), vp - Vector2(80, 360)).has_point(at) and await clear_of_ui(at):
 			grab = u
 			break
 	var tgt := -1
@@ -120,7 +130,7 @@ func _initialize() -> void:
 		var best := INF
 		for q in across:
 			var at2 := scr(center(int(q)))
-			if Rect2(Vector2(40, 120), vp - Vector2(80, 360)).has_point(at2) and main.map_view.province_at_world(center(int(q))) == int(q):
+			if Rect2(Vector2(40, 120), vp - Vector2(80, 360)).has_point(at2) and main.map_view.province_at_world(center(int(q))) == int(q) and await clear_of_ui(at2):
 				var d := at2.distance_to(scr(sim.campaign.visual_pos(grab, sim.day_frac)))
 				if d < best:
 					best = d
