@@ -864,7 +864,7 @@ const AIMS := {
 	"lineage": {"name": "이름을 잇자", "icon": "laurel",
 		"desc": "같은 민족의 나라가 살아 있는가, 그리고 이야기를 몇 번 이어 갔는가"},
 	"exchange": {"name": "이웃과 오가자", "icon": "diplomacy",
-		"desc": "맺은 동맹과 강화, 민족의 나라 안에 함께 사는 다른 민족"},
+		"desc": "지금 함께하는 동맹국, 최근 100년 사이의 동맹과 강화, 민족의 나라 안에 함께 사는 다른 민족"},
 	"legacy": {"name": "오래 남는 흔적", "icon": "population",
 		"desc": "세계 사람 가운데 이 민족이 차지하는 비율, 처음과 견주어"},
 }
@@ -882,7 +882,9 @@ const AIM_FOCUS := {
 	"indo_aryan": ["culture", "lineage"], "dravidian": ["exchange", "culture"], "maya": ["culture", "lineage"],
 	"zapotec": ["homeland", "culture"], "andean": ["homeland", "legacy"],
 }
-const AIM_GRADES := [[0.8, "민족의 황금기"], [0.6, "번영한 민족"], [0.4, "이어진 민족"], [0.2, "흔들린 민족"], [0.0, "잊혀 가는 민족"]]
+## Calibrated on 1,000-year AI runs of 12 peoples: holding on as at the start
+## lands near 0.55 (이어진 민족); only a people that clearly grew reaches the top.
+const AIM_GRADES := [[0.85, "민족의 황금기"], [0.68, "번영한 민족"], [0.45, "이어진 민족"], [0.25, "흔들린 민족"], [0.0, "잊혀 가는 민족"]]
 
 
 func aim_focus(eth_id: String) -> Array:
@@ -1000,11 +1002,14 @@ func aims() -> Array:
 				v = clampf((0.7 if alive > 0 else 0.0) + 0.1 * float(hand), 0.0, 1.0)
 				detail = "살아 있는 나라 %d개, 이어 간 일 %d번" % [alive, hand]
 			"exchange":
+				# what holds now, so it can be lost again: allies today, deals of
+				# the last hundred years, other peoples living in the people's realms
 				var deals := 0
 				for c in chronicle:
-					if String(c["k"]) in ["ally", "peace"]:
+					if String(c["k"]) in ["ally", "peace"] and float(c["y"]) >= sim.year - 100.0:
 						deals += 1
 				var others := {}
+				var partners := {}
 				for nid in own:
 					var n = sim.nations.get_nation(int(nid))
 					if n == null or not n.is_alive():
@@ -1012,8 +1017,11 @@ func aims() -> Array:
 					for kv in composition(n.id):
 						if String(kv[0]) != pe and float(kv[1]) >= 0.05:
 							others[String(kv[0])] = true
-				v = clampf(0.12 * float(deals) + 0.15 * float(others.size()), 0.0, 1.0)
-				detail = "동맹과 강화 %d번, 함께 사는 민족 %d" % [deals, others.size()]
+					for al in sim.diplomacy.allies_of(n.id):
+						if not own.has(int(al)):
+							partners[int(al)] = true
+				v = clampf(0.2 * float(mini(partners.size(), 3)) + 0.05 * float(mini(deals, 4)) + 0.1 * float(mini(others.size(), 2)), 0.0, 1.0)
+				detail = "동맹국 %d, 최근 100년 동맹과 강화 %d번, 함께 사는 민족 %d" % [partners.size(), deals, others.size()]
 			"legacy":
 				var sh := float(people_share(pe)[0])
 				v = _grow(sh, float(aim_base.get("share", 0.0)))

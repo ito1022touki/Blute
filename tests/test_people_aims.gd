@@ -83,14 +83,22 @@ func _initialize() -> void:
 	var ex0 := float(_aim(eth, "exchange")["value"])
 	sim.notify("고조선과 진국이 동맹을 맺었습니다", "diplomacy", [gjs.id, sim.nation_by_tag("JIN").id])
 	check(float(_aim(eth, "exchange")["value"]) > ex0, "an alliance raises the exchange aim")
+	for i in 12:
+		sim.notify("동맹 %d" % i + "을 맺었습니다 (동맹)", "diplomacy", [gjs.id, han.id])
+	check(float(_aim(eth, "exchange")["value"]) <= 0.21, "talk alone does not fill the exchange aim (%.2f)" % float(_aim(eth, "exchange")["value"]))
+	sim.diplomacy.make_alliance(gjs.id, sim.nation_by_tag("JIN").id)
+	check(float(_aim(eth, "exchange")["value"]) >= 0.4, "a standing ally counts more (%.2f)" % float(_aim(eth, "exchange")["value"]))
 
 	# 3. a full aim is written once
 	eth.aims_done.clear()
-	for i in 12:
-		sim.notify("동맹 %d" % i + "을 맺었습니다 (동맹)", "diplomacy", [gjs.id, han.id])
+	var more := Array(sim.provinces_of(han.id)).slice(0, 150)
+	sim.nations.transfer(PackedInt32Array(more), gjs.id)
+	for pid in more:
+		sim.controller[pid] = gjs.id
+	check(float(_aim(eth, "kin")["value"]) >= 0.999, "much more land fills the kin aim (%.2f)" % float(_aim(eth, "kin")["value"]))
 	eth._check_aims()
 	eth._check_aims()
-	var amb := eth.chronicle.filter(func(c): return String(c["k"]) == "ambition" and "이웃과 오가자" in String(c["t"]))
+	var amb := eth.chronicle.filter(func(c): return String(c["k"]) == "ambition" and "가까운 나라들의 번영" in String(c["t"]))
 	check(amb.size() == 1, "a full aim is in the chronicle once (%d)" % amb.size())
 
 	# 4. every nation of the people falls: the line is broken
