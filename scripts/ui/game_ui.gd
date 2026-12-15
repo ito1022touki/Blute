@@ -2228,9 +2228,10 @@ func _card_clear_of_ledger() -> void:
 	if led_open and _prov_panel.visible:
 		var vw := root.size.x
 		var led_r := _nation_panel.offset_left + maxf(_nation_panel.get_combined_minimum_size().x, _nation_panel.offset_right - _nation_panel.offset_left)
-		var over := led_r + 8.0 - (vw + right - w)
+		led_r = maxf(led_r, _nation_panel.get_global_rect().end.x)
+		var over := led_r + 6.0 - (vw + right - w)
 		if over > 0.0:
-			right = minf(-6.0, right + over)
+			right = minf(-2.0, right + over)
 	if not is_equal_approx(_prov_panel.offset_right, right):
 		_prov_panel.offset_left = right - w
 		_prov_panel.offset_right = right

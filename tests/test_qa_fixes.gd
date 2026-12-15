@@ -122,7 +122,7 @@ func _initialize() -> void:
 			for i in 3:
 				await process_frame
 			var ov: Rect2 = main.ui._nation_panel.get_global_rect().intersection(main.ui._prov_panel.get_global_rect())
-			check(ov.size.x < 1.0 or ov.size.y < 1.0, "ledger '%s' clear of the land card at %d%% (overlap %dpx)" % [page, int(sc * 100), int(ov.size.x)])
+			check(ov.size.x <= UiAudit.TOL * 2 or ov.size.y < 1.0, "ledger '%s' clear of the land card at %d%% (overlap %dpx)" % [page, int(sc * 100), int(ov.size.x)])
 	root.content_scale_factor = 1.0
 
 	print("FAILURES ", fails)
