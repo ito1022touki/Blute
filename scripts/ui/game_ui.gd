@@ -5605,6 +5605,10 @@ func _sound_panel() -> Control:
 			[[1, "켜기"], [0, "끄기"]], DisplayPrefs.get_int("tactic_card", 1, 0, 1),
 			{1: "큰 전투가 시작되면 작전을 고릅니다 (몇 분에 한 번)", 0: "장군이 알아서 싸웁니다"},
 			func(v: int): DisplayPrefs.set_int("tactic_card", v)))
+	box.add_child(_choice_row("사건 장면 보기", "나라가 무너지거나 큰 일이 생기면 지도가 그곳을 2초쯤 비추고 원래 보던 곳으로 돌아옵니다. 시간은 멈추지 않고, 아무 곳이나 누르면 바로 돌아옵니다.",
+		[[1, "켜기"], [0, "끄기"]], DisplayPrefs.get_int("event_scene", 1, 0, 1),
+		{1: "큰 사건을 잠깐 보여 줍니다 (30초에 한 번까지)", 0: "기록에만 남깁니다"},
+		func(v: int): DisplayPrefs.set_int("event_scene", v)))
 	box.add_child(_choice_row("지도 효과", "지도를 그리는 정도입니다. 화면이 끊기면 낮음으로 바꿔 보세요.",
 		DisplayPrefs.EFFECTS, DisplayPrefs.effects(),
 		{0: "물결, 구름 그림자, 깃발 펄럭임, 붓 자국을 끄고 가장 빠르게 그립니다",

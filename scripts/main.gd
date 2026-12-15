@@ -1402,6 +1402,8 @@ func _save_screenshot(path: String) -> void:
 				ui.refresh_clock()
 			if opts.has("busy") and sim.player_nation() != null:
 				_shot_busy()      # screenshot only: work under way in our towns (progress chips, cranes)
+			if opts.has("eventscene") and event_cam != null:
+				_shot_event_scene()
 			if opts.has("select"):
 				var sp := String(opts["select"])
 				var spid := int(sp) if sp.is_valid_int() else 0
@@ -2622,6 +2624,31 @@ func _army_hotkey(i: int) -> void:
 
 ## Screenshot only (--busy=1): a building, a settling and recruits under way in
 ## the player's towns, half done, and one "완성" card, so the status marks show.
+## Screenshot only: a neighbour's capital falls and the 사건 장면 holds there.
+func _shot_event_scene() -> void:
+	var me := sim.player_nation()
+	var cap := 0
+	var who := ""
+	if me != null:
+		for pid in sim.provinces_of(me.id):
+			for q in sim.neighbors_of(int(pid)):
+				var o := sim.nation(int(sim.nations.owner_of[int(q)]))
+				if o != null and o.id != me.id and o.capital > 0:
+					cap = o.capital
+					who = o.name
+					break
+			if cap != 0:
+				break
+	if cap == 0:
+		return
+	var keep: Callable = event_cam.busy_check
+	event_cam.busy_check = Callable()
+	event_cam.show_scene(cap, "%s 수도 %s 함락되었습니다" % [who, Simulation.jo(sim.place_name(cap), "가")])
+	event_cam.busy_check = keep
+	event_cam.step(event_cam.GO_TIME + 0.4)
+	event_cam.set_process(false)      # stay in the hold for the picture
+
+
 func _shot_busy() -> void:
 	var me := sim.player_nation()
 	me.gold += 5000.0

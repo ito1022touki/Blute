@@ -155,7 +155,7 @@ func transform(n: NationRegistry.Nation, tid: String) -> void:
 	sim.add_modifier(n, t["bonus"])
 	n.stability = clampf(n.stability + 5.0, 0.0, 100.0)
 	n.history.append({"turn": sim.turn, "year": sim.years_label(), "text": "%s에서 %s로" % [old, n.name]})
-	sim.notify("%s, 이제 %s입니다. %s 즉위했습니다." % [old, n.name, Simulation.jo(String(t["ruler"]), "가")], "politics")
+	sim.notify("%s, 이제 %s입니다. %s 즉위했습니다." % [old, n.name, Simulation.jo(String(t["ruler"]), "가")], "politics", [], n.capital, "transform")
 	sim.map_changed.emit()
 
 
