@@ -81,6 +81,7 @@ func _init() -> void:
 	var raider2 := sim.military._new_unit(foe.id, ship, over)
 	raider2["p"] = over
 	sim.military.mark_dirty()
+	ok(T.unsafe_crossing(sim, a, port, over), "the computer sees the crossing is unsafe without an escort (and waits)")
 	a["path"] = [over]
 	var hp0 := float(a["hp"])
 	var tb0 := int(sim.get_meta("sea_turned_back", 0))
@@ -100,6 +101,7 @@ func _init() -> void:
 		w["p"] = port
 		escort.append(w)
 	sim.military.mark_dirty()
+	ok(not T.unsafe_crossing(sim, a, port, over), "with six warships at the harbor it is safe to go")
 	var through := 0
 	for k in 5:
 		raider["hp"] = 100.0
