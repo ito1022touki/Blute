@@ -116,6 +116,13 @@ static func auto_build() -> bool:
 	return get_int("auto_build", 1, 0, 1) == 1
 
 
+## Units on the map as painted figures (0) or as war-map counters (1).
+static func counters() -> bool:
+	if OS.get_cmdline_user_args().has("--counters=1"):
+		return true
+	return get_int("unit_look", 0, 0, 1) == 1
+
+
 static func moments() -> bool:
 	if OS.get_cmdline_user_args().has("--nomoment=1"):
 		return false   # screenshots of a long run

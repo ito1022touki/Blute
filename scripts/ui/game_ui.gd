@@ -5154,6 +5154,10 @@ func _sound_panel() -> Control:
 			DisplayPrefs.set_int("auto_build", v)
 			if sim != null:
 				sim.player_auto_build = v == 1))
+	box.add_child(_choice_row("지도 위 부대", "부대를 그림으로 보일지, 전쟁 지도처럼 깃발과 사단 수를 적은 판으로 보일지 정합니다. 판은 한 칸의 사단을 하나로 묶어 보여 줍니다.",
+		[[0, "그림"], [1, "숫자판"]], DisplayPrefs.get_int("unit_look", 0, 0, 1),
+		{0: "병사 그림이 걷고 싸웁니다", 1: "깃발, 사단 수, 병력·조직력 막대만 간결하게"},
+		func(v: int): DisplayPrefs.set_int("unit_look", v)))
 	box.add_child(_choice_row("역사 흐름", "켜면 나라들이 실제 역사에서 싸운 상대와 그 무렵에 싸우려 하고, 큰 나라는 역사의 그 해에 이름과 왕조가 바뀝니다. 국경을 억지로 옮기지는 않습니다.",
 		[[1, "역사대로"], [0, "자유롭게"]], 1 if sim.history.on else 0,
 		{1: "로마는 마케도니아와 카르타고를, 한은 흉노를 노립니다. 당신의 나라도 역사의 갈림길을 만납니다", 0: "나라들이 힘과 이웃만 보고 움직입니다"},

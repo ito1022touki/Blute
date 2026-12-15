@@ -868,7 +868,7 @@ func _group(spots: Array, zoom: float, reach := 1.0) -> Array:
 ## Three or more of one realm's divisions standing still in one province show
 ## as one token with a count, as a war map stacks them; marching and fighting
 ## ones stay apart so movement and battles still read.
-func _stack(spots: Array) -> Array:
+func _stack(spots: Array, least := 3) -> Array:
 	var buckets := {}
 	var out := []
 	for e in spots:
@@ -883,16 +883,56 @@ func _stack(spots: Array) -> Array:
 			buckets[key] = [e]
 	for key in buckets:
 		var b: Array = buckets[key]
-		if b.size() < 3:
+		if b.size() < least:
 			out.append_array(b)
 			continue
 		b.sort_custom(func(x, y): return float(x[0]["hp"]) > float(y[0]["hp"]))
 		var at := Vector2.ZERO
+		var total := 0
 		for e in b:
 			at += e[2]
+			total += int(e[4]) if e.size() > 4 else 1
 		at /= float(b.size())
-		out.append([b[0][0], b[0][1], at, at, b.size()])
+		out.append([b[0][0], b[0][1], at, at, total])
 	return out
+
+
+## A division counter as on a war map: the realm's flag on its colour, the
+## number of divisions, and under it strength (green to red) and order (blue).
+## Ours are edged in gold; one picked is lit.
+func _counter(at: Vector2, u: Dictionary, n: NationRegistry.Nation, count: int, zoom: float) -> void:
+	draw_set_transform(at, 0.0, Vector2.ONE / zoom)
+	var w := 54.0
+	var h := 24.0
+	var r := Rect2(Vector2(-w * 0.5, -h * 0.5), Vector2(w, h))
+	var mine := int(u["n"]) == sim.player
+	var picked := selected_ids.has(int(u["id"]))
+	draw_rect(Rect2(r.position + Vector2(1.5, 2.0), r.size), Color(0, 0, 0, 0.5))
+	draw_rect(r.grow(1.6), UiTheme.GILT if mine or picked else Color(0.08, 0.06, 0.04))
+	if picked:
+		draw_rect(r.grow(3.2), Color(1.0, 0.88, 0.5, 0.35), false, 2.0)
+	draw_rect(r, Color(0.13, 0.1, 0.07, 0.95))
+	var flag := Rect2(r.position + Vector2(2, 2), Vector2(20, h - 4))
+	draw_rect(flag, n.color)
+	var tex := UiIcons.arms(n.tag, n.color, 18)
+	if tex != null:
+		draw_texture_rect(tex, Rect2(flag.position + Vector2(1, 1), Vector2(18, 18)), false)
+	var fs := 14
+	var txt := str(count)
+	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var moving := not (u["path"] as Array).is_empty()
+	draw_string(font, Vector2(r.position.x + 22.0 + (w - 22.0 - tw) * 0.5, 2.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiTheme.IVORY)
+	if moving:
+		draw_colored_polygon(PackedVector2Array([Vector2(w * 0.5 - 7, -h * 0.5 + 3), Vector2(w * 0.5 - 2, -h * 0.5 + 6), Vector2(w * 0.5 - 7, -h * 0.5 + 9)]), UiTheme.GILT)
+	var hp := clampf(float(u["hp"]) / 100.0, 0.0, 1.0)
+	var org := clampf(sim.campaign.org(u) / maxf(sim.campaign.max_org(u), 0.01), 0.0, 1.0)
+	var bx := r.position.x + 24.0
+	var bw := w - 27.0
+	draw_rect(Rect2(bx, 5.0, bw, 3.0), Color(0, 0, 0, 0.7))
+	draw_rect(Rect2(bx, 5.0, bw * hp, 3.0), _hp_color(hp * 100.0))
+	draw_rect(Rect2(bx, 9.0, bw, 2.5), Color(0, 0, 0, 0.7))
+	draw_rect(Rect2(bx, 9.0, bw * org, 2.5), Color("8fc3e0"))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## The number of units a folded token stands for, on a small medallion.
@@ -1418,6 +1458,13 @@ func _draw_rt() -> void:
 	_spread(spots, zoom)
 	spots.sort_custom(func(a, b): return (a[2] as Vector2).y < (b[2] as Vector2).y)
 	var cut := _cut_off()
+	if DisplayPrefs.counters() and zoom >= CHIP_ZOOM:
+		# the war-map look: one plate per stack, flag, division count, two bars
+		for e in _stack(spots, 2):
+			if cut.has(int((e[0] as Dictionary)["id"])):
+				_cut_ring(e[2], zoom, now)
+			_counter(e[2], e[0], e[1], int(e[4]) if e.size() > 4 else 1, zoom)
+		spots = []
 	for e in spots:
 		if cut.has(int((e[0] as Dictionary)["id"])):
 			_cut_ring(e[2], zoom, now)
