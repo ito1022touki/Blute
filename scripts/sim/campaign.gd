@@ -230,6 +230,16 @@ func _arrive(u: Dictionary) -> bool:
 		if routing(u):
 			_stop(u)
 			return true
+		# a computer army that finds the enemy stronger or dug in by the time it
+		# arrives waits instead of walking into a lost battle
+		if nid != sim.player and fight_at(nxt).is_empty():
+			var foes := []
+			for v in enemies:
+				if not (int(v["n"]) in foes):
+					foes.append(int(v["n"]))
+			if not sim.ai._rt_attack_ok(sim.nation(nid), u, u["path"], foes):
+				_stop(u)
+				return true
 		_attack(u, nxt)
 		return true
 	_step(u, nxt)
