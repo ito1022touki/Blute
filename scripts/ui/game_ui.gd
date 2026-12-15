@@ -1901,14 +1901,14 @@ func _refresh_top() -> void:
 		_stat("production", UiText.num(me.production), UiTheme.delta(pr, "+%.0f" % pr),
 			_parts_tip("생산: 건물과 부대에 씁니다, %s +%.0f" % [sim.each_word(), pr], parts["production"], "%+.1f", kg))
 	var rt := me.research_tech
-	var rname: String = sim.rules.tech(rt).get("name", "") if rt != "" else "고르세요"
+	var rname: String = sim.rules.tech(rt).get("name", "") if rt != "" else "빈 연구 슬롯"
 	var rpct := 0.0
 	if rt != "":
 		rpct = me.research_progress / maxf(sim.economy.tech_cost(me, rt), 1.0) * 100.0
 	var kr := sim.economy.per_year("research")
 	var rs := float(inc["research"]) * kr
 	if not simple or rt == "":
-		_stat("research", ("%d%%" % int(rpct)) if rt != "" else "!", UiTheme.delta(rs, "+%.1f" % rs) if rt != "" else ["고르세요", UiTheme.BAD],
+		_stat("research", ("%d%%" % int(rpct)) if rt != "" else "!", UiTheme.delta(rs, "+%.1f" % rs) if rt != "" else ["빈 연구 슬롯", UiTheme.BAD],
 			_parts_tip("연구: %s +%.1f (%s)" % [sim.each_word(), rs, rname], parts["research"], "%+.1f", kr))
 	var sb := sim.politics.stability_breakdown(me)
 	var tgt := float(sb[0])
@@ -2090,7 +2090,9 @@ func _refresh_attention() -> void:
 		return
 	var items := []
 	if me.research_tech == "":
-		items.append(["research", "연구할 기술을 고르세요", "기술"])
+		items.append(["research", "빈 연구 슬롯: 기술을 고르세요", "기술"])
+	if me.route_node == "" and not me.exiled and not sim.politics.available_nodes(me).is_empty():
+		items.append(["route", "빈 노선 슬롯: 노선을 고르세요", "노선"])
 	var fr := float(me.last.get("food_ratio", 1.0))
 	if fr < 1.0:
 		items.append(["food", "식량이 모자랍니다 (%d%%)" % int(fr * 100.0), "나라"])
@@ -5480,6 +5482,13 @@ func _sound_panel() -> Control:
 			DisplayPrefs.set_int("auto_build", v)
 			if sim != null:
 				sim.player_auto_build = v == 1))
+	box.add_child(_choice_row("연구·노선 자동 선택", "연구나 노선이 끝났을 때 다음 것을 저절로 고를지 정합니다. 끄면 빈 슬롯으로 남고, 직접 고를 때까지 연구 점수는 모아 둡니다.",
+		[[0, "직접"], [1, "자동"]], DisplayPrefs.get_int("auto_pick", 0, 0, 1),
+		{0: "끝나면 \"빈 연구 슬롯\"으로 남습니다. 연구 나무에서 직접 고르세요", 1: "끝나는 대로 알맞은 다음 것을 스스로 고릅니다"},
+		func(v: int):
+			DisplayPrefs.set_int("auto_pick", v)
+			if sim != null:
+				sim.player_auto_pick = v == 1))
 	box.add_child(_choice_row("지도 위 부대", "부대를 그림으로 보일지, 전쟁 지도처럼 깃발과 사단 수를 적은 판으로 보일지 정합니다. 판은 한 칸의 사단을 하나로 묶어 보여 줍니다.",
 		[[0, "그림"], [1, "숫자판"]], DisplayPrefs.get_int("unit_look", 0, 0, 1),
 		{0: "병사 그림이 걷고 싸웁니다", 1: "깃발, 사단 수, 병력·조직력 막대만 간결하게"},
