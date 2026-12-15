@@ -1249,12 +1249,21 @@ func _save_screenshot(path: String) -> void:
 					for pid in theirs.slice(0, int(opts["occupy"])):
 						sim.controller[pid] = n.id
 					map_view.refresh_controllers()
+			if opts.has("techs") and n != null:
+				# screenshot only: open these techs (and re-arm the old units with --rearm)
+				for tid in String(opts["techs"]).split(","):
+					n.techs[tid] = true
+				if opts.has("rearm"):
+					n.gold += 3000.0
+					UnitLines.upgrade_units(sim, n, sim.military.units_of(n.id))
 			if opts.has("stance") and n != null:
 				for u in sim.military.land_units_of(n.id):
 					u["st"] = String(opts["stance"])
 			for i in int(opts.get("turns", "0")):
 				_end_turn(false)
 				ui._clear(ui._dialog_layer)
+			if opts.has("navaldemo") and n != null:
+				preload("res://scripts/sim/naval_demo.gd").setup(sim, n)
 			if sim.realtime and opts.has("days"):
 				ui.no_moments = true
 				if opts.has("attack") and n != null:

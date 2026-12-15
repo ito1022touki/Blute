@@ -106,5 +106,18 @@ func _init() -> void:
 					ok(lanes, "a %d-step voyage keeps to the sea lanes" % path.size())
 					break
 	ok(far > 0, "found a voyage")
+	# blockade: an enemy fleet at our harbor cuts tax and production
+	var foe := sim.nation_by_tag("CAR")
+	u["p"] = port
+	u["path"] = []
+	var before := sim.economy.province_yield(port, me)
+	ok(not bool(before.get("blockade", true)), "no blockade at peace")
+	sim.diplomacy.declare_war(me.id, foe.id)
+	var raider := sim.military._new_unit(foe.id, t, port)
+	raider["p"] = port
+	sim.military.mark_dirty()
+	ok(sim.military.harbor_blockaded(port), "an enemy fleet at our harbor blockades it")
+	var after := sim.economy.province_yield(port, me)
+	ok(bool(after["blockade"]) and float(after["tax"]) < float(before["tax"]) * 0.8, "blockade cuts the tax (%.2f -> %.2f)" % [float(before["tax"]), float(after["tax"])])
 	print("FAILURES: %d" % fails)
 	quit()

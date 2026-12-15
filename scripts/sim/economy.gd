@@ -125,6 +125,9 @@ func trade_index(n: NationRegistry.Nation) -> float:
 ## One province's yearly figures for its owner (0 if it is occupied).
 ## Towns pay most of the tax and do the research; the countryside grows the food,
 ## does the heavy work and fills the ranks.
+const BLOCKADE_KEEP := 0.75   ## share of tax and production left while an enemy fleet blockades the harbor
+
+
 func province_yield(pid: int, n: NationRegistry.Nation, ti := -1.0) -> Dictionary:
 	var t := province_terrain(pid)
 	var p: float = sim.pop[pid]
@@ -151,14 +154,21 @@ func province_yield(pid: int, n: NationRegistry.Nation, ti := -1.0) -> Dictionar
 	var mp_town := u * 0.0002 * k_mp
 	var mp_mult := 1.0 + sim.building_stat(pid, "manpower") + sim.stat(n, "manpower")
 	var food_mult := 1.0 + sim.building_stat(pid, "food") + sim.stat(n, "food")
+	if Rivers.on_river(pid):
+		food_mult += Rivers.FOOD_BONUS
 	var food := r * 0.55 * fertility(pid) * food_mult * (3.2 if modern else 1.0)
 	if occupied:
 		food *= 0.3
+	var river_food := food * Rivers.FOOD_BONUS / food_mult if Rivers.on_river(pid) else 0.0
+	# an enemy fleet at the harbor cuts the sea trade: a quarter of tax and production
+	var blockade := not occupied and sim.military != null and sim.military.harbor_blockaded(pid)
+	var bk := BLOCKADE_KEEP if blockade else 1.0
 	return {
-		"tax": (tax_base + tax_rural + tax_town) * tax_mult * f,
-		"production": (prod_base + prod_rural + prod_town) * prod_mult * f,
+		"tax": (tax_base + tax_rural + tax_town) * tax_mult * f * bk,
+		"production": (prod_base + prod_rural + prod_town) * prod_mult * f * bk,
+		"blockade": blockade,
 		"manpower": (mp_rural + mp_town) * mp_mult * f,
-		"food": food, "need": p, "urban": u,
+		"food": food, "need": p, "urban": u, "river_food": river_food,
 		# pieces for the breakdown tooltips
 		"tax_base": tax_base * f, "tax_rural": tax_rural * f, "tax_town": tax_town * f, "tax_mult": tax_mult,
 		"prod_base": prod_base * f, "prod_rural": prod_rural * f, "prod_town": prod_town * f, "prod_mult": prod_mult,

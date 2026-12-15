@@ -1377,6 +1377,20 @@ func ships_at(pid: int) -> Array:
 	return out
 
 
+## An enemy fleet lies at this coastal province's harbor (at war with whoever
+## holds it): its trade is cut (see Economy.province_yield).
+func harbor_blockaded(pid: int) -> bool:
+	if sim.units.is_empty():
+		return false
+	var c := sim.controller[pid]
+	if c == 0:
+		return false
+	for v in units_at(pid):
+		if is_naval(v) and int(v["n"]) != c and float(v["hp"]) > 5.0 and sim.diplomacy.at_war_with(c, int(v["n"])):
+			return true
+	return false
+
+
 ## Enemy fleets in the waters around a port: at it, or one sea leg away.
 func enemy_fleets_near(nid: int, pid: int) -> Array:
 	var out := []
