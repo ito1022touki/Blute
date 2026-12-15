@@ -32,7 +32,7 @@ uniform float ground_colour = 0.35;
 // 1 = flat: opaque province colours (data maps), relief only as light and shade
 // 2 = land: the relief alone
 uniform int map_style = 0;
-uniform float realm_tint = 0.16;
+uniform float realm_tint = 0.40;
 // slow glints on open water (off on weak machines)
 uniform bool animate_water = true;
 // colour grade for the painted terrain: less saturated, softer, warmer, like an old atlas
@@ -67,10 +67,10 @@ uniform vec4 shallow_color : source_color = vec4(0.24, 0.34, 0.33, 1.0);
 uniform vec4 varnish : source_color = vec4(0.62, 0.50, 0.30, 1.0);
 uniform vec4 coast_color : source_color = vec4(0.16, 0.14, 0.11, 1.0);
 uniform vec4 province_border_color : source_color = vec4(0.12, 0.10, 0.08, 0.45);
-uniform vec4 nation_border_color : source_color = vec4(0.10, 0.07, 0.05, 0.80);
+uniform vec4 nation_border_color : source_color = vec4(0.07, 0.05, 0.03, 0.95);
 uniform vec4 select_color : source_color = vec4(1.0, 0.93, 0.62, 1.0);
 uniform float province_border_px = 1.0;
-uniform float nation_border_px = 1.5;
+uniform float nation_border_px = 2.2;
 uniform float coast_px = 1.4;
 // Province borders fade out between these zoom levels (texels per screen pixel).
 uniform float province_border_fade_start = 1.6;
@@ -440,9 +440,12 @@ void fragment() {
 				// the nation's colour as a thin glaze, strong only along its border
 				// a painted map: the land shows through, a nation is a faint glaze and a coloured edge
 				if (own > 0) {
-					col = mix(land, land * 0.55 + ncol * 0.6, realm_tint);
+					// a richer pigment so neighbours read apart: a little more saturation
+					float nl = dot(ncol, vec3(0.299, 0.587, 0.114));
+					vec3 rich = clamp(mix(vec3(nl), ncol, 1.3), 0.0, 1.0);
+					col = mix(land, land * 0.5 + rich * 0.62, realm_tint);
 					if (near_other) {
-						col = mix(col, ncol * 1.05, 0.42);
+						col = mix(col, rich * 1.02, 0.58);
 					}
 				}
 			}
