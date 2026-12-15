@@ -105,3 +105,12 @@ static func train_state(sim: Simulation, r: Dictionary) -> Dictionary:
 	var own_days := maxi(0, (own - 1) * 7 + to_week)
 	var f := (1.0 - float(own_days) / float(maxi(1, total * 7))) if first else 0.0
 	return {"frac": f, "left": days, "text": "%d일" % days, "waiting": not first}
+
+
+## A town under siege (real time): how far the walls have given way, and about
+## how many days they hold if the siege goes on as now.
+static func siege_state(sim: Simulation, pid: int) -> Dictionary:
+	var need := maxf(float(sim.military.siege_need(pid)), 1.0)
+	var prog := float(sim.campaign.siege_prog.get(pid, 0.0))
+	var days := maxi(0, int(ceil((need - prog) * Campaign.SIEGE_WEEKS_PER_LEVEL * 7.0)))
+	return {"frac": clampf(prog / need, 0.0, 1.0), "left": days, "text": "약 %d일" % days}

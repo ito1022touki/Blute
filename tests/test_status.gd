@@ -78,6 +78,11 @@ func _initialize() -> void:
 	var b2 := cards.shown
 	sim.notify("어딘가에 신전 완공", "build", [other])
 	check(cards.shown == b2, "no card for someone else's building")
+	# a siege shows how far the walls have given way and about how long they hold
+	sim.campaign.siege_prog[pid] = 1.0
+	var sg := ProgressChip.siege_state(sim, pid)
+	check(float(sg["frac"]) > 0.0 and int(sg["left"]) > 0 and String(sg["text"]).ends_with("일"), "siege state: %s %.2f" % [sg["text"], sg["frac"]])
+	sim.campaign.siege_prog.erase(pid)
 	_done()
 
 

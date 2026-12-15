@@ -2356,7 +2356,10 @@ func _fill_province() -> void:
 		chips.add_child(_chip("gold", _plus(float(y["tax"]), "%.1f"), _parts_tip("세금 (%s)" % sim.each_word(), [["기본", y["tax_base"]], ["농촌", y["tax_rural"]], ["도시", y["tax_town"]], ["건물, 기술 ×%.2f" % y["tax_mult"], (y["tax_base"] + y["tax_rural"] + y["tax_town"]) * (y["tax_mult"] - 1.0)]])))
 		chips.add_child(_chip("production", _plus(float(y["production"]), "%.1f"), _parts_tip("생산 (%s)" % sim.each_word(), [["기본 (지형)", y["prod_base"]], ["농촌", y["prod_rural"]], ["도시 공방", y["prod_town"]], ["건물, 기술 ×%.2f" % y["prod_mult"], (y["prod_base"] + y["prod_rural"] + y["prod_town"]) * (y["prod_mult"] - 1.0)]])))
 		chips.add_child(_chip("manpower", _plus(float(y["manpower"]), "%.2f"), "인력 (%s, 천 명)" % sim.each_word()))
-	if sim.siege[pid] > 0:
+	if sim.realtime and sim.campaign.siege_prog.has(pid):
+		var sg := ProgressChip.siege_state(sim, pid)
+		chips.add_child(ProgressChip.make("siege", "포위", sg["frac"], sg["text"], "성이 포위되어 굶고 있습니다. 링이 다 차면 성이 함락됩니다.", UiTheme.BAD, 22.0))
+	elif sim.siege[pid] > 0:
 		chips.add_child(_chip("siege", "포위 %d턴" % sim.siege[pid], "포위가 길어지면 성이 함락됩니다.", UiTheme.BAD))
 	if owner != null and sim.military.harbor_blockaded(pid):
 		chips.add_child(_chip("siege", "해상 봉쇄 ▼", "적 함대가 항구를 막고 있습니다.\n바닷길 교역이 끊겨 세금과 생산이 ▼%d%% 줄어듭니다.\n우리 배로 적 함대를 쫓아내세요." % roundi((1.0 - sim.economy.BLOCKADE_KEEP) * 100.0), UiTheme.BAD))
