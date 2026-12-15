@@ -106,6 +106,26 @@ func _init() -> void:
 					ok(lanes, "a %d-step voyage keeps to the sea lanes" % path.size())
 					break
 	ok(far > 0, "found a voyage")
+	# the dotted road ahead of a selected ship stays on the water
+	var ul := UnitLayer.new()
+	ul.sim = sim
+	ul.map_data = sim.map
+	var ship := sim.military._new_unit(me.id, t, port)
+	ship["p"] = port
+	sim.military.order_move(int(ship["id"]), far)
+	ship["legto"] = int(ship["path"][0])
+	ship["legn"] = 4.0
+	ship["leg"] = 1.0
+	var road: PackedVector2Array = ul._ship_ahead(ship, sim.campaign.visual_pos(ship, 0.0))
+	var road_bad := 0
+	for i in road.size() - 1:
+		for k in 5:
+			if not wet(sim.map, road[i].lerp(road[i + 1], float(k) / 5.0), 1):
+				road_bad += 1
+	ok(road.size() >= 3 and road_bad == 0, "a ship's road ahead stays on water (%d points, %d on land)" % [road.size(), road_bad])
+	ul.free()
+	sim.units.erase(ship)
+	sim.military.mark_dirty()
 	# blockade: an enemy fleet at our harbor cuts tax and production
 	var foe := sim.nation_by_tag("CAR")
 	u["p"] = port

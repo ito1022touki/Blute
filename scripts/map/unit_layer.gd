@@ -466,6 +466,32 @@ func _walk_end(id) -> float:
 
 ## Where a walking unit stands now. A march starts gently and settles at the
 ## end; the provinces in between are passed at an even pace.
+## A sailing ship's road ahead by the water lanes, from where it is drawn now.
+func _ship_ahead(u: Dictionary, start: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array([start])
+	var path: Array = u["path"]
+	var lane: Array = _ship_lane([int(u["p"])] + path)
+	if lane.size() < 2:
+		return out
+	# skip the lane points the ship has already passed on its current leg
+	var first: PackedVector2Array = sim.sea_routes.route(int(u["p"]), int(path[0]))
+	var skip := 1
+	if first.size() >= 2 and int(u.get("legto", -1)) == int(path[0]):
+		var t := clampf(float(u.get("leg", 0.0)) / maxf(float(u.get("legn", 1.0)), 0.1), 0.0, 1.0)
+		var total := 0.0
+		for i in first.size() - 1:
+			total += first[i].distance_to(first[i + 1])
+		var run := 0.0
+		for i in first.size() - 1:
+			run += first[i].distance_to(first[i + 1])
+			if run / maxf(total, 0.001) <= t:
+				skip = i + 2
+	var shift := Vector2(roundf((start.x - (lane[0] as Vector2).x) / float(map_data.width)) * float(map_data.width), 0.0)
+	for i in range(skip, lane.size()):
+		out.append((lane[i] as Vector2) + shift)
+	return out
+
+
 ## Points a ship sails through along a chain of provinces: harbor to harbor by the water lanes.
 func _ship_lane(chain: Array) -> Array:
 	var pts := [sim.sea_routes.harbor(int(chain[0]), map_data.get_province(int(chain[0]))["center"])]
@@ -1515,8 +1541,11 @@ func _draw_rt() -> void:
 		if not selected_ids.has(int(u["id"])) or (u["path"] as Array).is_empty():
 			continue
 		var pts := PackedVector2Array([sim.campaign.visual_pos(u, frac)])
-		for q in u["path"]:
-			pts.append(map_data.get_province(int(q))["center"])
+		if sim.civ.is_naval(u) and sim.sea_routes.loaded:
+			pts = _ship_ahead(u, pts[0])
+		else:
+			for q in u["path"]:
+				pts.append(map_data.get_province(int(q))["center"])
 		for dx in shifts:
 			var sh := PackedVector2Array()
 			for p in pts:
