@@ -88,6 +88,8 @@ func reset() -> void:
 	succession.clear()
 	chronicle.clear()
 	_chron_keys.clear()
+	aim_base = {}
+	aims_done = []
 	_gain = 0
 	_loss = 0
 	_comp_cache.clear()
@@ -215,7 +217,7 @@ func to_dict() -> Dictionary:
 		pp.append(prov_people[pid])        # full precision: a loaded game must play on exactly as the saved one
 		pc.append(prov_culture[pid] if pid < prov_culture.size() else {})
 	return {"era": era, "player": player_eth, "nations": ne, "prov_people": pp, "prov_culture": pc, "changes": changes, "succession": succession,
-		"chronicle": chronicle}
+		"chronicle": chronicle, "aim_base": aim_base, "aims_done": aims_done}
 
 
 func _round(d: Dictionary) -> Dictionary:
@@ -242,6 +244,10 @@ func load_dict(d: Dictionary) -> void:
 		r["from"] = int(r["from"])
 		r["to"] = int(r["to"])
 		r["y"] = int(r["y"])
+	aim_base = d.get("aim_base", {})
+	if aim_base.has("homeland"):
+		aim_base["homeland"] = (aim_base["homeland"] as Array).map(func(x): return int(x))
+	aims_done = d.get("aims_done", [])
 	chronicle = d.get("chronicle", [])
 	_chron_keys.clear()
 	for c in chronicle:
@@ -605,6 +611,8 @@ func lines_for(nid: int) -> Array:
 # ------------------------------------------------------------------ the people's chronicle (phase 5)
 
 var _hold_rename := false
+var aim_base := {}                    ## the people's picture at the start, to measure the aims against
+var aims_done: Array = []             ## aim ids fulfilled (once each, written in the chronicle)
 
 
 func kind_name(k: String) -> String:
@@ -646,6 +654,7 @@ func chron_begin(nid: int) -> void:
 		var o = sim.nations.get_nation(int(r["nation"]))
 		if o != null and o.is_alive():
 			land += o.province_count
+	aims_begin()
 	chron("start", "%s의 이야기가 %s에서 시작됩니다. 같은 민족과 가까운 나라들의 땅은 %d곳입니다." % [eth_name(pe), n.name, land])
 
 
@@ -739,6 +748,7 @@ func chronicle_decade() -> void:
 		chron("people", "지난 10년 동안 %d곳에서 %s 더는 다수가 아닙니다." % [_loss, Simulation.jo(name, "가")])
 	_gain = 0
 	_loss = 0
+	_check_aims()
 	var y := int(floor(sim.year))
 	if posmod(y, 50) < 10:
 		var sh := people_share(pe)
@@ -772,3 +782,208 @@ func history_summary(max_lines := 8) -> Array:
 
 static func year_label(y: int) -> String:
 	return "기원전 %d년" % -y if y < 0 else "%d년" % y
+
+
+
+# ------------------------------------------------------------------ the people's aims (phase 6)
+
+## Six things a people hopes for over a long life, measured against where it
+## stood at the start. Each is worth AIM_POINTS; the two a people holds dearest
+## count half again. Shown in the goals tab and judged on the end screen,
+## beside the realm's fame (the world ranking itself stays nation against nation).
+const AIMS := {
+	"homeland": {"name": "고향을 지키자", "icon": "walls",
+		"desc": "처음에 민족이 다수로 살며 같은 민족의 나라가 다스리던 땅 가운데, 지금도 그런 곳의 비율"},
+	"culture": {"name": "문화를 심자", "icon": "scroll",
+		"desc": "민족의 나라가 다스리는 땅 가운데 그 나라의 문화가 자리 잡은 곳, 처음과 견주어"},
+	"kin": {"name": "가까운 나라들의 번영", "icon": "alliance",
+		"desc": "같은 민족과 가까운 나라들이 가진 땅, 처음과 견주어"},
+	"lineage": {"name": "이름을 잇자", "icon": "laurel",
+		"desc": "같은 민족의 나라가 살아 있는가, 그리고 이야기를 몇 번 이어 갔는가"},
+	"exchange": {"name": "이웃과 오가자", "icon": "diplomacy",
+		"desc": "맺은 동맹과 강화, 민족의 나라 안에 함께 사는 다른 민족"},
+	"legacy": {"name": "오래 남는 흔적", "icon": "population",
+		"desc": "세계 사람 가운데 이 민족이 차지하는 비율, 처음과 견주어"},
+}
+const AIM_ORDER := ["homeland", "culture", "kin", "lineage", "exchange", "legacy"]
+const AIM_POINTS := 40.0
+## What each people holds dearest (counts x1.5).
+const AIM_FOCUS := {
+	"yemaek": ["homeland", "lineage"], "han_people": ["homeland", "exchange"], "wa": ["homeland", "culture"],
+	"huaxia": ["culture", "legacy"], "baiyue": ["homeland", "exchange"], "southwest_yi": ["homeland", "lineage"],
+	"xiongnu": ["kin", "legacy"], "saka": ["kin", "exchange"], "iranian": ["culture", "lineage"],
+	"caucasian": ["homeland", "exchange"], "hellene": ["culture", "exchange"], "latin": ["culture", "legacy"],
+	"phoenician": ["exchange", "legacy"], "berber": ["homeland", "kin"], "nile": ["lineage", "homeland"],
+	"arab": ["exchange", "kin"], "celt": ["homeland", "kin"], "german": ["kin", "legacy"],
+	"thraco_illyrian": ["homeland", "kin"], "iberian_lusitanian": ["homeland", "lineage"],
+	"indo_aryan": ["culture", "lineage"], "dravidian": ["exchange", "culture"], "maya": ["culture", "lineage"],
+	"zapotec": ["homeland", "culture"], "andean": ["homeland", "legacy"],
+}
+const AIM_GRADES := [[0.8, "민족의 황금기"], [0.6, "번영한 민족"], [0.4, "이어진 민족"], [0.2, "흔들린 민족"], [0.0, "잊혀 가는 민족"]]
+
+
+func aim_focus(eth_id: String) -> Array:
+	return AIM_FOCUS.get(eth_id, ["homeland", "lineage"])
+
+
+## Nations whose land counts as the people's own: its nations, and the core and
+## regime nations of its data.
+func _people_nations(eth_id: String) -> Dictionary:
+	var out := {}
+	for r in related(eth_id):
+		if String(r["rel"]) in ["core", "regime"] and int(r["nation"]) != 0:
+			out[int(r["nation"])] = true
+	for n in sim.nations.nations.values():
+		if of_nation(n.id) == eth_id:
+			out[n.id] = true
+	return out
+
+
+## Nations of the people and those near it (kin, dynasty ties too).
+func _kin_nations(eth_id: String) -> Dictionary:
+	var out := _people_nations(eth_id)
+	for r in related(eth_id):
+		if int(r["nation"]) != 0:
+			out[int(r["nation"])] = true
+	return out
+
+
+func _land_of(ids: Dictionary) -> int:
+	var c := 0
+	for nid in ids:
+		var n = sim.nations.get_nation(int(nid))
+		if n != null and n.is_alive():
+			c += n.province_count
+	return c
+
+
+func _culture_held(ids: Dictionary) -> int:
+	var c := 0
+	for pid in range(1, mini(prov_culture.size(), sim.nations.owner_of.size())):
+		var o := int(sim.nations.owner_of[pid])
+		if o == 0 or not ids.has(o):
+			continue
+		var d: Dictionary = prov_culture[pid]
+		if not d.is_empty() and majority(d) == _culture_key(sim.nations.get_nation(o)):
+			c += 1
+	return c
+
+
+## The picture at the start (or, for a save from before the aims, at loading).
+func aims_begin() -> void:
+	var pe := player_people()
+	if pe == "" or sim == null or prov_people.is_empty():
+		return
+	var own := _people_nations(pe)
+	var home: Array = []
+	for pid in range(1, prov_people.size()):
+		if majority(prov_people[pid]) == pe and own.has(int(sim.nations.owner_of[pid])):
+			home.append(pid)      # the people's land that its own nations hold
+	aim_base = {"eth": pe, "homeland": home, "culture": _culture_held(own), "kin": _land_of(_kin_nations(pe)),
+		"share": float(people_share(pe)[0])}
+
+
+## Growth against the start, as 0..1: the same as the start is half way, half
+## again as much is full, half as much or less is nothing.
+static func _grow(now: float, base: float) -> float:
+	if base <= 0.0:
+		return 1.0 if now > 0.0 else 0.0
+	return clampf(now / base - 0.5, 0.0, 1.0)
+
+
+## Each aim as {id, name, desc, value 0..1, detail, points, max, focus}.
+func aims() -> Array:
+	var pe := player_people()
+	if pe == "" or sim == null:
+		return []
+	if aim_base.is_empty() or String(aim_base.get("eth", "")) != pe:
+		aims_begin()
+	if aim_base.is_empty():
+		return []
+	var own := _people_nations(pe)
+	var focus := aim_focus(pe)
+	var out: Array = []
+	for id in AIM_ORDER:
+		var v := 0.0
+		var detail := ""
+		match id:
+			"homeland":
+				var home: Array = aim_base.get("homeland", [])
+				var kept := 0
+				for pid in home:
+					var o := int(sim.nations.owner_of[int(pid)])
+					if own.has(o) and (sim.controller.is_empty() or int(sim.controller[int(pid)]) == o):
+						kept += 1
+				v = float(kept) / float(home.size()) if not home.is_empty() else 0.0
+				detail = "고향 %d곳 가운데 %d곳" % [home.size(), kept]
+			"culture":
+				var now := _culture_held(own)
+				v = _grow(float(now), float(aim_base.get("culture", 0)))
+				detail = "%d곳 (처음 %d곳)" % [now, int(aim_base.get("culture", 0))]
+			"kin":
+				var now := _land_of(_kin_nations(pe))
+				v = _grow(float(now), float(aim_base.get("kin", 0)))
+				detail = "땅 %d곳 (처음 %d곳)" % [now, int(aim_base.get("kin", 0))]
+			"lineage":
+				var alive := 0
+				for nid in own:
+					var n = sim.nations.get_nation(int(nid))
+					if n != null and n.is_alive():
+						alive += 1
+				var hand := 0
+				for r in succession:
+					if String(r["type"]) in ["continue", "restore", "split", "dynasty", "regime", "union", "succession"] and (_ours(int(r["from"])) or _ours(int(r["to"]))):
+						hand += 1
+				v = clampf((0.7 if alive > 0 else 0.0) + 0.1 * float(hand), 0.0, 1.0)
+				detail = "살아 있는 나라 %d개, 이어 간 일 %d번" % [alive, hand]
+			"exchange":
+				var deals := 0
+				for c in chronicle:
+					if String(c["k"]) in ["ally", "peace"]:
+						deals += 1
+				var others := {}
+				for nid in own:
+					var n = sim.nations.get_nation(int(nid))
+					if n == null or not n.is_alive():
+						continue
+					for kv in composition(n.id):
+						if String(kv[0]) != pe and float(kv[1]) >= 0.05:
+							others[String(kv[0])] = true
+				v = clampf(0.12 * float(deals) + 0.15 * float(others.size()), 0.0, 1.0)
+				detail = "동맹과 강화 %d번, 함께 사는 민족 %d" % [deals, others.size()]
+			"legacy":
+				var sh := float(people_share(pe)[0])
+				v = _grow(sh, float(aim_base.get("share", 0.0)))
+				detail = "세계 사람의 %.1f%% (처음 %.1f%%)" % [sh * 100.0, float(aim_base.get("share", 0.0)) * 100.0]
+		var mx := AIM_POINTS * (1.5 if id in focus else 1.0)
+		out.append({"id": id, "name": AIMS[id]["name"], "desc": AIMS[id]["desc"], "icon": AIMS[id]["icon"],
+			"value": v, "detail": detail, "points": round(v * mx), "max": mx, "focus": id in focus})
+	return out
+
+
+## [points, max, grade name]
+func aims_total(list_: Array = []) -> Array:
+	if list_.is_empty():
+		list_ = aims()
+	var pts := 0.0
+	var mx := 0.0
+	for a in list_:
+		pts += float(a["points"])
+		mx += float(a["max"])
+	var frac := pts / mx if mx > 0.0 else 0.0
+	var grade := ""
+	for g in AIM_GRADES:
+		if frac >= float(g[0]):
+			grade = String(g[1])
+			break
+	return [pts, mx, grade]
+
+
+## An aim reached in full is written in the chronicle, once.
+func _check_aims() -> void:
+	if aim_base.is_empty():
+		return
+	for a in aims():
+		if float(a["value"]) >= 0.999 and not aims_done.has(a["id"]):
+			aims_done.append(a["id"])
+			chron("ambition", "%s의 염원을 이루었습니다: %s." % [eth_name(player_people()), String(a["name"])])

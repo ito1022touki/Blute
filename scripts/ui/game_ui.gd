@@ -3967,6 +3967,8 @@ func _tab_goals(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 		bar.tooltip_text = tip[p[0]]
 		pl.tooltip_text = tip[p[0]]
 		pl.mouse_filter = Control.MOUSE_FILTER_PASS
+	if n.id == sim.player:
+		_people_aims(v)
 	v.add_child(HSeparator.new())
 	v.add_child(UiTheme.label("야망", "Lead"))
 	var e: Dictionary = lg.data.get(n.id, {})
@@ -4034,6 +4036,56 @@ func _tab_goals(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 
 
 ## Eight wonders, one of each in the world: who holds it, who is racing for it, what it needs.
+## The people's six aims (민족의 염원) in the goals tab: a bar each, the two the
+## people holds dearest marked, the total and its grade on top.
+func _people_aims(v: VBoxContainer) -> void:
+	var eth := sim.ethnicity
+	var list := eth.aims()
+	if list.is_empty():
+		return
+	var pname := eth.eth_name(eth.player_people())
+	var tot := eth.aims_total(list)
+	v.add_child(HSeparator.new())
+	var head := _hbox(8)
+	head.set_meta("ui_name", "민족의 염원")
+	v.add_child(head)
+	var hl := UiTheme.label("%s의 염원" % pname, "Lead")
+	hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(hl)
+	var tl := UiTheme.label("%d / %d, %s" % [int(tot[0]), int(tot[1]), String(tot[2])], "Caption")
+	tl.add_theme_color_override("font_color", UiTheme.cat("laurel"))
+	head.add_child(tl)
+	var cap := UiTheme.label("나라가 바뀌어도 이어지는 민족의 바람입니다. 별표는 %s 특히 바라는 것으로, 1.5배로 칩니다. 끝 화면에서 명성과 함께 평가합니다." % Simulation.jo(pname, "가"), "Caption", true)
+	cap.add_theme_color_override("font_color", UiTheme.IVORY_DIM)
+	v.add_child(cap)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 5)
+	v.add_child(grid)
+	for a in list:
+		grid.add_child(UiTheme.icon_rect(String(a["icon"]), 20))
+		var nl := UiTheme.label(("★ " if a["focus"] else "") + String(a["name"]), "Caption")
+		nl.custom_minimum_size = Vector2(150, 0)
+		nl.tooltip_text = "%s\n지금: %s" % [String(a["desc"]), String(a["detail"])]
+		nl.mouse_filter = Control.MOUSE_FILTER_PASS
+		grid.add_child(nl)
+		var frac := float(a["value"])
+		var even: bool = absf(frac - 0.5) < 0.02 and not a["id"] in ["homeland", "lineage", "exchange"]   # growth aims: same as at the start
+		var tone: Color = UiTheme.IVORY_DIM if even else (UiTheme.GOOD if frac >= 0.5 else UiTheme.BAD)
+		var bar := _bar(frac * 100.0, "", tone.darkened(0.35))
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar.custom_minimum_size = Vector2(120, 10)
+		bar.tooltip_text = nl.tooltip_text
+		grid.add_child(bar)
+		var pv := UiTheme.label("%s%d" % ["" if even else ("▲" if frac >= 0.5 else "▼"), int(a["points"])], "Caption")
+		pv.add_theme_color_override("font_color", tone)
+		pv.custom_minimum_size = Vector2(40, 0)
+		pv.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		grid.add_child(pv)
+
+
 func _wonder_board(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 	v.add_child(HSeparator.new())
 	v.add_child(UiTheme.label("세상의 불가사의", "Lead"))
@@ -4113,6 +4165,17 @@ func show_epilogue(reason: String) -> void:
 		lines.append_array(sim.legacy.epilogue(me.id, reason))
 		lines.append("")
 		lines.append("명성 %s, 세계 %d위" % [UiText.num(sim.legacy.score(me.id)), sim.legacy.rank_of(me.id)])
+		var al := sim.ethnicity.aims()
+		if not al.is_empty():
+			var at := sim.ethnicity.aims_total(al)
+			lines.append("")
+			lines.append("%s의 염원: %d / %d, %s" % [sim.ethnicity.eth_name(sim.ethnicity.player_people()), int(at[0]), int(at[1]), String(at[2])])
+			var parts := []
+			for a in al:
+				parts.append("%s%s %d" % ["★" if a["focus"] else "", String(a["name"]), int(a["points"])])
+			lines.append(", ".join(parts))
+			var fame := sim.legacy.score(me.id)
+			lines.append("최종 평가: 명성 %s + 염원 %d = %s" % [UiText.num(fame), int(at[0]), UiText.num(fame + float(at[0]))])
 		var hist := sim.ethnicity.history_summary(7)
 		if not hist.is_empty():
 			lines.append("")
