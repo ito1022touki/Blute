@@ -17,8 +17,9 @@ func scr(world: Vector2) -> Vector2:
 	return main.get_viewport().get_canvas_transform() * world
 
 
-func press(at: Vector2, down: bool) -> void:
+func press(at: Vector2, down: bool, shift := false) -> void:
 	var e := InputEventMouseButton.new()
+	e.shift_pressed = shift
 	e.button_index = MOUSE_BUTTON_LEFT
 	e.pressed = down
 	e.position = at
@@ -188,6 +189,18 @@ func _initialize() -> void:
 		check(sim.fronts.army_fallback(a).has(f1), "the army stands on the painted line")
 		main._army_command("fallback", int(a["id"]))
 		check(not bool(a["fb"]) and not a.has("fbl"), "the button takes the army back to the front")
+	# 5b. Shift keeps what was picked before; a plain box replaces it
+	main.unit_layer.selected_ids.clear()
+	main.unit_layer.selected_ids[-77] = true          # a stand-in for an earlier pick
+	press(safe.position, true)
+	for k in range(1, 9):
+		move(safe.position.lerp(safe.end, k / 8.0))
+	press(safe.end, false, true)
+	var with_shift: Array = main.unit_layer.selected_ids.keys()
+	drag([safe.position, safe.end])
+	var plain: Array = main.unit_layer.selected_ids.keys()
+	check(with_shift.has(-77) and with_shift.size() == plain.size() + 1, "Shift adds to the earlier pick (%d kept + %d)" % [with_shift.size() - plain.size(), plain.size()])
+	check(not plain.has(-77), "a box without Shift starts a new pick")
 	# 6. Esc cancels a drag in progress
 	main.unit_layer.selected_ids.clear()
 	press(safe.position, true)

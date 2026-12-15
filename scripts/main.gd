@@ -1939,7 +1939,7 @@ func _drag_finish(mb: InputEventMouseButton) -> void:
 	match kind:
 		"box":
 			var got := _box_units(Rect2(_l_press, screen - _l_press).abs())
-			if not Input.is_key_pressed(KEY_SHIFT):
+			if not (mb.shift_pressed or Input.is_key_pressed(KEY_SHIFT)):
 				unit_layer.selected_ids.clear()
 			var armies := {}
 			for u in got:
