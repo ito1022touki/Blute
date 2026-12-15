@@ -901,7 +901,9 @@ func _rt_process(delta: float) -> void:
 		var stepped := false
 		while _rt_acc >= 1.0:
 			_rt_acc -= 1.0
+			var _pd := Prof.t()
 			_rt_day()
+			Prof.add("rt: day", _pd)
 			stepped = true
 			if not ui.autoplay or ui.has_dialog() or ui.moment_showing() or Time.get_ticks_usec() - t0 > RT_BUDGET_USEC:
 				break
@@ -915,18 +917,25 @@ func _rt_process(delta: float) -> void:
 	if _rt_map_dirty and _rt_map_t > 0.3:
 		_rt_map_t = 0.0
 		_rt_map_dirty = false
+		var _p := Prof.t()
 		map_view.refresh_all()
 		city_layer.queue_redraw()
+		Prof.add("rt: map refresh", _p)
 		_rt_labels_dirty = true
 	if _rt_labels_dirty and _rt_labels_t > 2.0:
 		_rt_labels_t = 0.0
 		_rt_labels_dirty = false
+		var _p2 := Prof.t()
 		labels.rebuild()
+		Prof.add("rt: labels rebuild", _p2)
 	# the panels, part by part so no frame carries all of them
 	_rt_ui_t += delta
 	if _rt_ui_parts.size() > 0 and _rt_ui_t > 0.05:
 		_rt_ui_t = 0.0
-		ui.refresh_part(_rt_ui_parts.pop_front())
+		var part: String = _rt_ui_parts.pop_front()
+		var _p3 := Prof.t()
+		ui.refresh_part(part)
+		Prof.add("rt: ui " + part, _p3)
 
 var _rt_labels_dirty := false
 var _rt_ui_parts := []
@@ -1580,6 +1589,99 @@ func _finish_benchmark() -> void:
 ## Frames over a stretch of play, with where the time went:
 ##   --bench=pan   the camera flies over the Mediterranean at three zooms
 ##   --bench=turn  three turns ended with the map watching, then their replay
+## Real time under load: wars between the bigger neighbours, then a few
+## seconds at each speed. Prints the frame times and, for the worst frames,
+## what they spent their time on.
+func _rt_bench() -> void:
+	var nwars := 15
+	var secs := 8.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--wars="):
+			nwars = int(a.trim_prefix("--wars="))
+		if a.begins_with("--secs="):
+			secs = float(a.trim_prefix("--secs="))
+	var ns := sim.alive_nations()
+	ns.sort_custom(func(x, y): return sim.provinces_of(x.id).size() > sim.provinces_of(y.id).size())
+	var made := 0
+	for n in ns:
+		if made >= nwars:
+			break
+		if not sim.diplomacy.at_war_with_list(n.id).is_empty():
+			continue
+		for p in sim.provinces_of(n.id):
+			var hit := false
+			for q in sim.neighbors_of(p):
+				var o: int = sim.controller[q]
+				if o > 0 and o != n.id and sim.diplomacy.at_war_with_list(o).is_empty():
+					sim.diplomacy.declare_war(n.id, o)
+					made += 1
+					hit = true
+					break
+			if hit:
+				break
+	var at_war := 0
+	for n in sim.alive_nations():
+		if not sim.diplomacy.at_war_with_list(n.id).is_empty():
+			at_war += 1
+	print("RTBENCH wars declared %d, nations at war %d, units %d" % [made, at_war, sim.units.size()])
+	ui.no_moments = true
+	var speeds := [1, 2, 3, 4, 5]
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--speeds="):
+			speeds = Array(a.trim_prefix("--speeds=").split(",")).map(func(x): return int(x))
+	for sp in speeds:
+		ui.rt_speed = sp
+		ui.autoplay = true
+		ui._sync_speed()
+		var frames := PackedFloat32Array()
+		var tot := {}
+		var worst := []      # [ms, day, {key: us}]
+		Prof.on = true
+		var d0 := sim.day
+		var t := 0.0
+		while t < secs:
+			Prof.reset()
+			var f0 := Time.get_ticks_usec()
+			await get_tree().process_frame
+			var ms := float(Time.get_ticks_usec() - f0) / 1000.0
+			t += ms / 1000.0
+			frames.append(ms)
+			for k in Prof.acc:
+				tot[k] = int(tot.get(k, 0)) + int(Prof.acc[k])
+			ui._clear(ui._dialog_layer)
+			ui.autoplay = true
+			if worst.size() < 4 or ms > float(worst[-1][0]):
+				worst.append([ms, sim.day, Prof.acc.duplicate()])
+				worst.sort_custom(func(x, y): return float(x[0]) > float(y[0]))
+				if worst.size() > 4:
+					worst.pop_back()
+		Prof.on = false
+		var sorted := frames.duplicate()
+		sorted.sort()
+		var n := sorted.size()
+		var over := 0
+		for m in frames:
+			if m > 33.3:
+				over += 1
+		print("RTBENCH speed %d: %d frames, %d days, avg %.1f ms, p95 %.1f, p99 %.1f, worst %.1f, over 33ms %d" % [sp, n, sim.day - d0,
+			float(Array(frames).reduce(func(a, b): return a + b, 0.0)) / maxf(n, 1), sorted[int(n * 0.95)], sorted[int(n * 0.99)], sorted[n - 1], over])
+		var tk := tot.keys()
+		tk.sort_custom(func(x, y): return int(tot[x]) > int(tot[y]))
+		var tparts := []
+		for k in tk.slice(0, 14):
+			tparts.append("%s %.0f" % [k, float(tot[k]) / 1000.0])
+		print("RTBENCH   total ms: ", ", ".join(tparts))
+		for w in worst:
+			var acc: Dictionary = w[2]
+			var keys := acc.keys()
+			keys.sort_custom(func(x, y): return int(acc[x]) > int(acc[y]))
+			var parts := []
+			for k in keys.slice(0, 7):
+				parts.append("%s %.1f" % [k, float(acc[k]) / 1000.0])
+			print("RTBENCH   worst %.1f ms (day %d): %s" % [float(w[0]), int(w[1]), ", ".join(parts)])
+	get_tree().quit()
+
+
 func _game_bench(kind: String) -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
@@ -1599,6 +1701,9 @@ func _game_bench(kind: String) -> void:
 					"hud": ui.visible = false
 	for i in 30:
 		await get_tree().process_frame
+	if kind == "rt":
+		await _rt_bench()
+		return
 	if kind == "turn":
 		var ms := []
 		for i in 3:

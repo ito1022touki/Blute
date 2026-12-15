@@ -306,15 +306,25 @@ func month_of_year() -> int:
 
 ## One day of the world. The game calls this many times a second at high speed.
 func advance_day() -> void:
+	var _p := Prof.t()
 	campaign.tick_day()
+	Prof.add("sim: campaign day", _p)
+	_p = Prof.t()
 	fronts.tick_day()
+	Prof.add("sim: fronts day", _p)
 	day += 1
 	year = year0 + float(day) / DAYS_PER_YEAR
 	if day % 7 == 0:
+		_p = Prof.t()
 		campaign.tick_week()
+		Prof.add("sim: campaign week", _p)
+	_p = Prof.t()
 	_plan_armies()
+	Prof.add("sim: plan armies", _p)
 	if day % DAYS_PER_MONTH == 0:
+		_p = Prof.t()
 		_month()
+		Prof.add("sim: month", _p)
 
 
 ## Armies are re-planned once a week, a seventh of the nations each day, so no
@@ -334,8 +344,13 @@ func _plan_armies() -> void:
 func _month() -> void:
 	_stat_cache.clear()
 	var mi := month_index()
+	var _p := Prof.t()
 	economy.process_month()
+	Prof.add("sim: m economy", _p)
+	_p = Prof.t()
 	diplomacy.monthly()
+	Prof.add("sim: m diplomacy", _p)
+	_p = Prof.t()
 	# each nation has its yearly review in its own month, and its ten-year one in its own year
 	for n in alive_nations():
 		if n.id % 12 == mi % 12:
@@ -348,9 +363,14 @@ func _month() -> void:
 			if n.id != player:
 				ai.decade(n)
 			politics.nation_review(n)
+	Prof.add("sim: m nations", _p)
+	_p = Prof.t()
 	if mi % 12 == 0:
 		economy.process_year()
+	Prof.add("sim: m year", _p)
+	_p = Prof.t()
 	history.monthly()
+	Prof.add("sim: m history", _p)
 	if mi % MONTHS_PER_TURN == 0:
 		_decade()
 	_stat_cache.clear()

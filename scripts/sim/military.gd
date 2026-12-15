@@ -1096,9 +1096,12 @@ var _reach_ver := -1
 func _pocketed(nid: int, pid: int) -> bool:
 	if not sim.diplomacy.is_at_war(nid):
 		return false
-	if _reach_day != sim.day or _reach_ver != sim.ctrl_ver:
+	# who can reach the capital changes only when land changes hands (or, now
+	# and then, a war or alliance does): not every day
+	var rkey := sim.month_index() * 7919 + sim.turn
+	if _reach_day != rkey or _reach_ver != sim.ctrl_ver:
 		_reach.clear()
-		_reach_day = sim.day
+		_reach_day = rkey
 		_reach_ver = sim.ctrl_ver
 	if not _reach.has(nid):
 		_reach[nid] = _reach_of(nid)
@@ -1553,7 +1556,25 @@ func _shuffle(arr: Array) -> void:
 
 ## Provinces a nation can see armies in: its own and allied land, where its
 ## troops stand, and everything next to those.
+var _vis_cache := {}       ## nation id -> [key, provinces]
+
+
+## What a nation can see changes only when a day passes, land changes hands or
+## a division moves; the map asks every frame, so the answer is kept.
 func visible_provinces(nid: int) -> Dictionary:
+	var where := 0
+	for u in sim.units:
+		where = (where * 31 + int(u["p"]) * 7 + int(u["n"])) & 0x3fffffff
+	var key := "%d|%d|%d|%d" % [sim.day, sim.turn, sim.ctrl_ver, where]
+	var hit: Array = _vis_cache.get(nid, [])
+	if not hit.is_empty() and hit[0] == key:
+		return hit[1]
+	var out := _visible_provinces(nid)
+	_vis_cache[nid] = [key, out]
+	return out
+
+
+func _visible_provinces(nid: int) -> Dictionary:
 	var out := {}
 	if sim.nation(nid) == null:
 		return out

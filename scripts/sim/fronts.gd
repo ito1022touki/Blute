@@ -201,6 +201,7 @@ func line_info(nid: int, vs: int) -> Dictionary:
 	var key := "%d:%d" % [nid, vs]
 	if _line_cache.has(key):
 		return _line_cache[key]
+	var _pl := Prof.t()
 	var line := []
 	var pairs := []
 	var across := {}
@@ -223,6 +224,7 @@ func line_info(nid: int, vs: int) -> Dictionary:
 			line.append(p)
 	var info := {"line": line, "pairs": pairs, "across": across.keys()}
 	_line_cache[key] = info
+	Prof.add("fr: line_info", _pl)
 	return info
 
 
@@ -519,7 +521,9 @@ func tick_day() -> void:
 			var rate := 1.0 if placed * 10 >= us.size() * 6 else 0.3
 			a["plan"] = minf(PLAN_MAX, float(a["plan"]) + rate)
 		if (sim.day + int(a["id"])) % ORDER_EVERY == 0:
+			var _po := Prof.t()
 			_order(a)
+			Prof.add("fr: order", _po)
 
 
 func _ready(u: Dictionary) -> bool:
@@ -829,6 +833,12 @@ func _strike(a: Dictionary, us: Array) -> void:
 ## the danger, an offensive when the edge and the plan are there, a step back
 ## when the line cannot hold.
 func ai_run(n: NationRegistry.Nation) -> void:
+	var _pr := Prof.t()
+	_ai_run(n)
+	Prof.add("fr: ai_run", _pr)
+
+
+func _ai_run(n: NationRegistry.Nation) -> void:
 	var land := []
 	for u in m().land_units_of(n.id):
 		if not m().is_naval(u):

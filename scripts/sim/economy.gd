@@ -295,7 +295,9 @@ const RT_RESEARCH := 4.0
 ## Every month: taxes, upkeep, workshops, young men and research come in a month's worth.
 func process_month() -> void:
 	for n in sim.alive_nations():
+		var _pi := Prof.t()
 		var inc := income(n)
+		Prof.add("ec: income", _pi)
 		n.gold += (inc["tax"] - inc["upkeep"]) * MONTH * RT_GOLD
 		n.production = minf(n.production + inc["production"] * MONTH * RT_GOLD, 40.0 + inc["production"] * 6.0)
 		var mp_cap: float = 10.0 + inc["manpower"] * 10.0
@@ -308,7 +310,9 @@ func process_month() -> void:
 			if n.gold < -100.0:
 				n.gold = -100.0
 		_research(n, inc["research"] * MONTH * RT_RESEARCH)
+	var _pk := Prof.t()
 	_construction()
+	Prof.add("ec: construction", _pk)
 
 
 ## A nation's own yearly review (on its month): nothing yet beyond the AI's.

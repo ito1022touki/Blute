@@ -47,6 +47,9 @@ func setup(s: Simulation, data: MapData) -> void:
 const NEUTRAL_ZOOM := 1.4      ## below this zoom an exiled player sees only armies at war with it or friendly
 
 
+var _q := 0     ## Prof timer for the benchmark
+
+
 func _draw() -> void:
 	var _pt := Prof.t()
 	_draw_body()
@@ -774,6 +777,8 @@ func _draw_civ() -> void:
 			var at5 := gc + Vector2(dx, 0)
 			if view.has_point(at5):
 				spots.append([g, gn, at5, at5])
+	Prof.add("ud: spots", _q)
+	_q = Prof.t()
 	if zoom < GROUP_ZOOM:
 		spots = _group(spots, zoom)
 	elif zoom < BYSTANDER_ZOOM and sim.player != 0:
@@ -1389,13 +1394,18 @@ var _rt_seen := {}                   # unit id -> last drawn position, for facin
 func _draw_rt() -> void:
 	var zoom := get_viewport().get_canvas_transform().get_scale().x
 	var view := _view_rect()
+	_q = Prof.t()
 	var seen := _visible_provinces()
+	Prof.add("ud: seen", _q)
 	var now := Time.get_ticks_msec() / 1000.0
 	var fx := DisplayPrefs.effects()
 	var w := float(map_data.width)
 	var shifts := [-w, 0.0, w]
 	var frac := sim.day_frac
+	_q = Prof.t()
 	_draw_fronts(zoom, view, shifts, now, fx)
+	Prof.add("ud: fronts", _q)
+	_q = Prof.t()
 	# sieges: the walls' bar empties as the town starves
 	for pid in sim.campaign.siege_prog:
 		if not seen.is_empty() and not seen.has(int(pid)):
@@ -1421,6 +1431,8 @@ func _draw_rt() -> void:
 			_dotted(sh, zoom, now)
 			if view.has_point(sh[-1]):
 				_step_tag(sh[-1], "%d일" % int(ceil(sim.campaign.days_to_end(u))), zoom, true)
+	Prof.add("ud: sieges+paths", _q)
+	_q = Prof.t()
 	var spots := []
 	for u in sim.units:
 		var pid := int(u["p"])
@@ -1443,6 +1455,8 @@ func _draw_rt() -> void:
 			var at := at0 + Vector2(dx, 0)
 			if view.has_point(at):
 				spots.append([u, n, at, at])
+	Prof.add("ud: spots", _q)
+	_q = Prof.t()
 	if zoom < GROUP_ZOOM:
 		spots = _group(spots, zoom)
 	elif zoom < BYSTANDER_ZOOM and sim.player != 0:
@@ -1457,7 +1471,11 @@ func _draw_rt() -> void:
 		spots = _stack(near) + _group(far, zoom, 2.2)
 	_spread(spots, zoom)
 	spots.sort_custom(func(a, b): return (a[2] as Vector2).y < (b[2] as Vector2).y)
+	Prof.add("ud: group+spread", _q)
+	_q = Prof.t()
 	var cut := _cut_off()
+	Prof.add("ud: cut_off", _q)
+	_q = Prof.t()
 	if DisplayPrefs.counters() and zoom >= CHIP_ZOOM:
 		# the war-map look: one plate per stack, flag, division count, two bars
 		for e in _stack(spots, 2):
@@ -1474,6 +1492,8 @@ func _draw_rt() -> void:
 			_token(e[2], e[0], e[1], zoom)
 		if e.size() > 4 and int(e[4]) > 1:
 			_count_badge(e[2], int(e[4]), zoom)
+	Prof.add("ud: marks", _q)
+	_q = Prof.t()
 	# battles on top of everything, so a fight is never lost in a crowd
 	for f in sim.campaign.fights:
 		var fp := int(f["pid"])
@@ -1489,6 +1509,7 @@ func _draw_rt() -> void:
 			var at2 := c2 + Vector2(dx, 0)
 			if view.has_point(at2):
 				_battle_mark(at2, f, zoom, now, fx)
+	Prof.add("ud: battles", _q)
 
 
 ## A battle on the map: two crossed blades in a ring, the attackers' colour on

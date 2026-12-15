@@ -189,12 +189,16 @@ func tick_day() -> void:
 		if float(u["leg"]) >= float(u["legn"]):
 			if _arrive(u):
 				moved = true
+	var _pf := Prof.t()
 	for f in fights.duplicate():
 		_fight_day(f)
 		moved = true
+	Prof.add("cp: fights", _pf)
 	if moved:
+		_pf = Prof.t()
 		m()._remove_dead()
 		sim.units_changed.emit()
+		Prof.add("cp: units_changed", _pf)
 
 
 ## The unit reached the end of a step. Returns true when anything changed.
@@ -664,7 +668,9 @@ func tick_week() -> void:
 			continue
 		var nid := int(u["n"])
 		var pid := int(u["p"])
+		var _ps := Prof.t()
 		var lvl := m().supply_level(nid, pid)
+		Prof.add("cp: supply_level", _ps)
 		# order returns while the men rest and eat
 		if not in_fight(u):
 			var regen: float = [0.04, 0.10, 0.22][lvl] * max_org(u)

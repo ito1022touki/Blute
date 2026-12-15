@@ -1761,8 +1761,12 @@ func refresh_part(part: String) -> void:
 		"province": refresh_province()
 		"nation": _refresh_nation_panel()
 		"alerts":
+			var _pa := Prof.t()
 			_refresh_attention()
+			Prof.add("ui: attention", _pa)
+			_pa = Prof.t()
 			_refresh_alerts()
+			Prof.add("ui: alert row", _pa)
 		"wars":
 			_refresh_wars()
 			_refresh_notices()
@@ -4634,7 +4638,9 @@ func _refresh_alerts() -> void:
 	if _alert_row == null or not is_instance_valid(_alert_row):
 		return
 	_clear(_alert_row)
+	var _pc := Prof.t()
 	var all := AlertRules.collect(sim)
+	Prof.add("ui: alert collect", _pc)
 	var keys := {}
 	var muted_n := 0
 	for a in all:
