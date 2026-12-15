@@ -895,7 +895,7 @@ func _process_body(delta: float) -> void:
 			if _civ_hover(hp_id):
 				ui.hover_province(0, delta)
 			else:
-				ui.hover_province(hp_id, delta)
+				ui.hover_province(_card_pid(hp_id), delta)
 			_rt_preview(hp_id)
 	if in_game and sim.realtime:
 		_rt_process(delta)
@@ -1267,6 +1267,26 @@ func _rt_preview(pid: int) -> void:
 
 
 ## Over something the selected unit can strike: the attack preview instead of the place card.
+var _card_cam_pos := Vector2.INF
+var _card_cam_zoom := Vector2.ONE
+
+
+## The place card is for a resting mouse: while the view glides (an event
+## scene, a pan) it stays hidden instead of flicking from place to place, and a
+## battle's shake of the view does not change the place under the mouse.
+func _card_pid(pid: int) -> int:
+	var moving: bool = camera.position != _card_cam_pos or camera.zoom != _card_cam_zoom
+	_card_cam_pos = camera.position
+	_card_cam_zoom = camera.zoom
+	if pid <= 0 or moving:
+		return 0
+	if camera.offset != Vector2.ZERO:
+		var still: int = map_view.province_at_world(get_global_mouse_position() - camera.offset)
+		if still > 0:
+			return still
+	return pid
+
+
 func _civ_hover(pid: int, at_screen := Vector2(-1, -1)) -> bool:
 	if not in_game or not sim.civ.on():
 		return false

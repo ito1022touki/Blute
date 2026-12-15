@@ -257,11 +257,19 @@ func _initialize() -> void:
 			tok = c
 	check(tok != null, "notices: a token is shown")
 	if tok != null:
-		await process_frame
 		var tat := center_of(tok)
 		move(tat)
 		await process_frame
 		await process_frame
+		# the column may have been rebuilt before the mouse got there: the token now under it
+		var hc: Control = main.get_viewport().gui_get_hovered_control()
+		tok = null
+		for c in ui._notice_col.get_children():
+			if hc != null and (c == hc or (c as Node).is_ancestor_of(hc)):
+				tok = c
+		check(tok != null, "notices: the mouse rests on a token")
+	if tok != null:
+		var tat := center_of(tok)
 		var r0 := tok.get_global_rect()
 		var tag_i := 0
 		for i in 6:
@@ -279,6 +287,30 @@ func _initialize() -> void:
 			ui.refresh_part(h)
 		await process_frame
 		check(ui._notice_col.get_child_count() >= 3, "notices: caught up once the mouse left (%d tokens)" % ui._notice_col.get_child_count())
+
+	# ---- the view glides (an event scene) under a resting mouse: the card hides, no flicking
+	if pid > 0:
+		ui.autoplay = false
+		clear_dialogs()
+		move(at)
+		await run_for(0.8, func(): pass)
+		var cam: Camera2D = main.camera
+		var shown_while := 0
+		for i in 20:
+			cam.position += Vector2(6, 3)
+			await process_frame
+			if i > 0 and ui._hover_tip != null and is_instance_valid(ui._hover_tip) and ui._hover_tip.visible:
+				shown_while += 1
+		check(shown_while == 0, "map: the place card stays hidden while the view glides (%d frames shown)" % shown_while)
+		# the rule itself (headless has no real cursor over the moving map)
+		main._card_pid(pid)
+		check(main._card_pid(pid) == pid, "map: a resting view keeps the card's place")
+		cam.position += Vector2(4, 0)
+		check(main._card_pid(pid) == 0, "map: a gliding view hides the card")
+		await run_for(0.8, func(): pass)
+		check(ui._hover_tip != null and is_instance_valid(ui._hover_tip) and ui._hover_tip.visible, "map: the card comes back once the view rests")
+		move(Vector2(5, 450))
+		await process_frame
 
 	print("FAILURES: %d" % fails)
 	quit(1 if fails > 0 else 0)
