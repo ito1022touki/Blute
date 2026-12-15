@@ -507,6 +507,9 @@ func step_targets(nid: int, pid: int, naval := false) -> Array:
 			if sim.map.get_province(q).get("coastal", false) and (not sim.sea_routes.loaded or sim.sea_routes.has_route(pid, q)):
 				sea.append(q)
 		sea.append_array(sim.sea_links.get(pid, []))
+		for q in sim.sea_routes.river_links.get(pid, []):   # up and down the big rivers
+			if not (q in sea):
+				sea.append(q)
 		return sea
 	var out: Array = sim.neighbors_of(pid).duplicate()
 	var n := sim.nation(nid)

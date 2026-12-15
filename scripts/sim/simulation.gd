@@ -82,6 +82,7 @@ var siege := PackedInt32Array()        ## siege progress (ancient)
 var ctrl_ver := 0                     ## bumped whenever a province changes hands (for caches)
 var sea_links := {}                    ## province id -> Array of province ids
 var sea_routes = preload("res://scripts/sim/sea_routes.gd").new()  ## harbors + water lanes for ships
+var sea_zones = preload("res://scripts/sim/sea_zones.gd").new()  ## big named seas: zone_of(pid), control(z)
 var units: Array = []                  ## ancient armies, see Military
 var next_unit_id := 1
 var recruit_queue: Array = []
@@ -153,6 +154,9 @@ func setup(map_data: MapData = null) -> Error:
 ## Keep only sea crossings that a ship can sail by water (see tools/build_sea_routes.py).
 func _load_sea_routes() -> void:
 	sea_routes.load_data()
+	sea_zones.sim = self
+	sea_zones.load_data()
+	sea_routes.add_river_lanes(sea_zones.river_lanes, sea_zones.river_ports)
 	if not sea_routes.loaded:
 		return
 	for a in sea_links.keys():

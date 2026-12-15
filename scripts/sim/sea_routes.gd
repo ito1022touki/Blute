@@ -8,6 +8,9 @@ const PATH := "res://data/map/sea_routes.json"
 var harbors := {}   ## province id -> Vector2 (on water)
 var routes := {}    ## Vector2i(min id, max id) -> PackedVector2Array (from min to max)
 var loaded := false
+var river_links := {}  ## province id -> Array of province ids a ship reaches up or down a big river
+var river_ports := {}  ## province id -> Vector2 on the river (inland river provinces)
+var river_routes := {} ## Vector2i(min id, max id) -> PackedVector2Array along the river (kept apart from the water lanes)
 
 
 func load_data() -> void:
@@ -32,17 +35,60 @@ func load_data() -> void:
 	loaded = not routes.is_empty()
 
 
+## Ships may also go along the big rivers (data/map/sea_zones.json, built by
+## tools/build_sea_zones.py): the lane is the river's own line.
+func add_river_lanes(lanes: Dictionary, ports: Dictionary) -> void:
+	river_links.clear()
+	river_routes.clear()
+	river_ports = ports
+	for k in lanes:
+		var ab: PackedStringArray = String(k).split(",")
+		var a := int(ab[0])
+		var b := int(ab[1])
+		var key := Vector2i(mini(a, b), maxi(a, b))
+		if not routes.has(key):
+			var pts := PackedVector2Array()
+			for p in lanes[k]:
+				pts.append(Vector2(float(p[0]), float(p[1])))
+			if pts.size() < 2:
+				continue
+			river_routes[key] = pts
+		if not river_links.has(a):
+			river_links[a] = []
+		if not river_links.has(b):
+			river_links[b] = []
+		if not (b in river_links[a]):
+			river_links[a].append(b)
+		if not (a in river_links[b]):
+			river_links[b].append(a)
+
+
+func is_river_link(a: int, b: int) -> bool:
+	return b in river_links.get(a, [])
+
+
 func has_route(a: int, b: int) -> bool:
-	return routes.has(Vector2i(mini(a, b), maxi(a, b)))
+	var key := Vector2i(mini(a, b), maxi(a, b))
+	return routes.has(key) or river_routes.has(key)
+
+
+func _lane(a: int, b: int) -> PackedVector2Array:
+	var key := Vector2i(mini(a, b), maxi(a, b))
+	var r = routes.get(key)
+	if r == null:
+		r = river_routes.get(key, PackedVector2Array())
+	return r
 
 
 func harbor(pid: int, fallback: Vector2) -> Vector2:
-	return harbors.get(pid, fallback)
+	if harbors.has(pid):
+		return harbors[pid]
+	return river_ports.get(pid, fallback)
 
 
 ## The polyline from a to b (in that direction), or an empty array.
 func route(a: int, b: int) -> PackedVector2Array:
-	var r: PackedVector2Array = routes.get(Vector2i(mini(a, b), maxi(a, b)), PackedVector2Array())
+	var r: PackedVector2Array = _lane(a, b)
 	if a > b and not r.is_empty():
 		var rev := r.duplicate()
 		rev.reverse()
@@ -53,7 +99,7 @@ func route(a: int, b: int) -> PackedVector2Array:
 ## Point at fraction t (0..1, by length) along the lane from a to b. The lane may
 ## run past the map edge (x < 0 or > width); callers wrap like other positions.
 func point_on(a: int, b: int, t: float, fallback: Vector2) -> Vector2:
-	var r: PackedVector2Array = routes.get(Vector2i(mini(a, b), maxi(a, b)), PackedVector2Array())
+	var r: PackedVector2Array = _lane(a, b)
 	if r.size() < 2:
 		return fallback
 	if a > b:
@@ -73,7 +119,7 @@ func point_on(a: int, b: int, t: float, fallback: Vector2) -> Vector2:
 
 ## First point of the lane a->b (no copy), or fallback.
 func lane_start(a: int, b: int, fallback: Vector2) -> Vector2:
-	var r: PackedVector2Array = routes.get(Vector2i(mini(a, b), maxi(a, b)), PackedVector2Array())
+	var r: PackedVector2Array = _lane(a, b)
 	if r.is_empty():
 		return fallback
 	return r[0] if a < b else r[r.size() - 1]
