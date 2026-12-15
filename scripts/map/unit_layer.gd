@@ -85,10 +85,20 @@ func _draw_preview(zoom: float) -> void:
 ## A sea crossing in the march preview: a dotted line, a small boat and the days.
 func _draw_sea_leg(a: Vector2, b: Vector2, leg: Array, zoom: float) -> void:
 	var sea := Color(0.55, 0.82, 1.0, 0.95)
-	draw_dashed_line(a, b, Color(0, 0, 0, 0.5), 4.0 / zoom, 4.0 / zoom, true)
-	draw_dashed_line(a, b, sea, 2.5 / zoom, 4.0 / zoom, true)
 	var mid := (a + b) * 0.5
-	var k := 1.0 / zoom
+	var pts: PackedVector2Array = leg[2] if leg.size() > 2 else PackedVector2Array([a, b])
+	var total := 0.0
+	for j in range(1, pts.size()):
+		total += pts[j - 1].distance_to(pts[j])
+	var run := 0.0
+	for j in range(1, pts.size()):
+		var d := pts[j - 1].distance_to(pts[j])
+		draw_dashed_line(pts[j - 1], pts[j], Color(0, 0, 0, 0.5), 4.0 / zoom, 4.0 / zoom, true)
+		draw_dashed_line(pts[j - 1], pts[j], sea, 2.5 / zoom, 4.0 / zoom, true)
+		if run <= total * 0.5 and run + d >= total * 0.5 and d > 0.0:
+			mid = pts[j - 1].lerp(pts[j], (total * 0.5 - run) / d)
+		run += d
+	var k := 1.5 / zoom
 	var hull := PackedVector2Array([mid + Vector2(-9, 1) * k, mid + Vector2(9, 1) * k, mid + Vector2(6, 6) * k, mid + Vector2(-6, 6) * k])
 	var sail := PackedVector2Array([mid + Vector2(-1, -11) * k, mid + Vector2(-1, 0) * k, mid + Vector2(7, 0) * k])
 	draw_circle(mid + Vector2(0, -2) * k, 13.0 * k, Color(0.05, 0.1, 0.18, 0.75))
@@ -97,9 +107,9 @@ func _draw_sea_leg(a: Vector2, b: Vector2, leg: Array, zoom: float) -> void:
 	draw_colored_polygon(sail, Color(0.95, 0.93, 0.85))
 	var lifted: bool = leg[1]
 	var txt := "%d일%s" % [roundi(float(leg[0])), "" if lifted else " (배 없음)"]
-	var fs := 13
-	var at := mid + Vector2(15, 5) * k
-	draw_set_transform(at, 0.0, Vector2(k, k))
+	var fs := 15
+	var at := mid + Vector2(-font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5 / 1.5, -17) * k
+	draw_set_transform(at, 0.0, Vector2(k, k) / 1.5)
 	draw_string_outline(font, Vector2.ZERO, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.85))
 	draw_string(font, Vector2.ZERO, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, sea if lifted else Color(1.0, 0.75, 0.45))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

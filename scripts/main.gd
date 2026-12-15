@@ -1244,7 +1244,9 @@ func _rt_preview(pid: int) -> void:
 	unit_layer.preview_sea.clear()
 	if not path.is_empty() and not sim.military.is_naval(lead):
 		for leg in Transport.sea_legs(sim, sim.player, int(lead["p"]), path):
-			unit_layer.preview_sea[int(leg[0]) + 1] = [float(leg[1]), bool(leg[2])]
+			var li := int(leg[0])
+			var lf := int(lead["p"]) if li == 0 else int(path[li - 1])
+			unit_layer.preview_sea[li + 1] = [float(leg[1]), bool(leg[2]), Transport.lane_points(sim, lf, int(path[li]))]
 	unit_layer.preview_fight = not sim.military.enemy_units_at(sim.player, pid).is_empty() \
 			or sim.diplomacy.at_war_with(sim.player, sim.controller[pid])
 	unit_layer.queue_redraw()
@@ -1487,6 +1489,8 @@ func _save_screenshot(path: String) -> void:
 			if opts.has("hover"):
 				var hv := String(opts["hover"])
 				_shot_hover = int(hv) if hv.is_valid_int() else (sim.player_nation().capital if sim.player_nation() else 0)
+			if opts.has("seacross") and sim.player_nation() != null:
+				_shot_sea_cross(sim.player_nation())     # screenshot only: an army's march over the sea
 			if opts.has("civparade") and sim.player_nation() != null:
 				# screenshot only: one of every kind, standing in our provinces
 				var pm := sim.player_nation()
@@ -2323,6 +2327,37 @@ func _drag_update(screen: Vector2) -> void:
 				drag_layer.ok = pid > 0
 				drag_layer.label = ("보내기: " + sim.place_name(pid)) if pid > 0 else ""
 	drag_layer.queue_redraw()
+
+
+## Screenshot only: an army at one of our harbors, picked, with the mouse over
+## the coast across the water (the march preview shows the sea leg).
+func _shot_sea_cross(n: NationRegistry.Nation) -> void:
+	sim.nation(n.id).techs["sailing"] = true
+	var port := 0
+	var over := 0
+	var bd := 0.0
+	for p in sim.provinces_of(n.id):
+		for q in sim.sea_links.get(p, []):
+			var d: float = (map_data.get_province(p)["center"] as Vector2).distance_to(map_data.get_province(int(q))["center"])
+			var lp := Transport.lane_points(sim, p, int(q))
+			var ll := 0.0
+			for j in range(1, lp.size()):
+				ll += lp[j - 1].distance_to(lp[j])
+			if sim.nations.owner_of[int(q)] != n.id and d > bd and d < 260.0 and ll < d * 1.5 and sim.military.passable(n.id, int(q)):
+				bd = d
+				port = p
+				over = int(q)
+	if port == 0:
+		return
+	var u := sim.military._new_unit(n.id, 0, port)
+	u["p"] = port
+	sim.military.mark_dirty()
+	unit_layer.selected_ids.clear()
+	unit_layer.selected_ids[int(u["id"])] = true
+	camera.position = (Vector2(map_data.get_province(port)["center"]) + Vector2(map_data.get_province(over)["center"])) * 0.5
+	camera.zoom = Vector2.ONE * 2.4
+	camera.clamp_view()
+	_shot_hover = over
 
 
 ## Screenshot only: freeze one drag halfway so its preview can be seen.

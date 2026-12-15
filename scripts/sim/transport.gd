@@ -41,7 +41,14 @@ static func lifted(sim, nid: int, pid: int) -> bool:
 
 ## Days an army needs for one sea lane (load, sail, land).
 static func lane_days(sim, nid: int, from: int, to: int) -> float:
-	var base := _km(sim, from, to) / 60.0 + 2.0
+	var km := _km(sim, from, to)
+	if sim.sea_routes.loaded and sim.sea_routes.has_route(from, to):
+		var r: PackedVector2Array = sim.sea_routes.route(from, to)
+		var px := 0.0
+		for i in range(1, r.size()):
+			px += r[i - 1].distance_to(r[i])
+		km = maxf(km, px * sim.campaign.KM_PER_PX * 0.8)    # the way round the coast (lanes are drawn at the equator's scale)
+	var base := km / 60.0 + 2.0
 	if lifted(sim, nid, from):
 		return clampf(base, 3.0, 10.0)
 	return clampf(base * SLOW, 6.0, 20.0)
@@ -56,6 +63,25 @@ static func sea_legs(sim, nid: int, from: int, path: Array) -> Array:
 		if not (q in sim.neighbors_of(cur)):
 			out.append([i, lane_days(sim, nid, cur, q), lifted(sim, nid, cur)])
 		cur = q
+	return out
+
+
+## The way a sea leg is drawn: from the town to its harbor, along the sea lane,
+## and up to the town across the water.
+static func lane_points(sim, a: int, b: int) -> PackedVector2Array:
+	var ca: Vector2 = sim.map.get_province(a)["center"]
+	var cb: Vector2 = sim.map.get_province(b)["center"]
+	var out := PackedVector2Array([ca])
+	if sim.sea_routes.loaded and sim.sea_routes.has_route(a, b):
+		var r: PackedVector2Array = sim.sea_routes.route(a, b)
+		var w := float(sim.map.width)
+		var ok := r.size() >= 2
+		for p in r:
+			if absf(p.x - ca.x) > w * 0.5:
+				ok = false     # a lane over the map's edge: draw it straight
+		if ok:
+			out.append_array(r)
+	out.append(cb)
 	return out
 
 
