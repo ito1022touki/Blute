@@ -1042,12 +1042,67 @@ func _rt_tactic_card(f: Dictionary, force := false) -> void:
 		return
 	_tactic_ms = Time.get_ticks_msec()
 	var card := BattleCard.new()
-	ui._hud.add_child(card)
+	card.theme = ui.root.theme
+	ui.add_child(card)
 	card.setup(sim, ui, f, int(f["an"]) == sim.player)
-	card.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	card.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	card.position = Vector2((ui._hud.size.x - card.get_combined_minimum_size().x) * 0.5, 96)
+	card.size = card.get_combined_minimum_size()
+	card.position = Vector2((get_viewport().get_visible_rect().size.x - card.size.x) * 0.5, 104)
+	card.call_deferred("reset_size")
 	_tactic_card = card
+
+
+## Screenshot only (--tactic=1): our picked army gets a general and strikes the
+## nearest enemy, so the tactic card and the general's orders show.
+func _tactic_shot(n: NationRegistry.Nation) -> void:
+	var a := sim.fronts.army(ui.army_bar.sel)
+	if a.is_empty() and not sim.fronts.armies_of(n.id).is_empty():
+		a = sim.fronts.armies_of(n.id)[0]
+		ui.army_bar.sel = int(a["id"])
+	if a.is_empty():
+		return
+	if sim.fronts.general_of(a).is_empty():
+		var us := sim.fronts.units_in(a)
+		var g := sim.officers.hire(n, int(us[0]["id"])) if not us.is_empty() else {}
+		if not g.is_empty():
+			a["gen"] = int(g["id"])
+	var f := {}
+	for ff in sim.campaign.fights:
+		if int(ff["an"]) == n.id or int(ff["dn"]) == n.id:
+			f = ff
+	if f.is_empty():
+		var units := sim.fronts.units_in(a)
+		var home: Vector2 = sim.map.get_province(n.capital)["center"]
+		var best := -1.0
+		var from := 0
+		var target := 0
+		for fu in sim.units:
+			if not sim.diplomacy.at_war_with(n.id, int(fu["n"])) or sim.military.is_naval(fu):
+				continue
+			for q in sim.neighbors_of(int(fu["p"])):
+				if sim.military.passable(n.id, q) and sim.military.enemy_units_at(n.id, q).is_empty():
+					var dd := (sim.map.get_province(q)["center"] as Vector2).distance_to(home)
+					if best < 0.0 or dd < best:
+						best = dd
+						from = q
+						target = int(fu["p"])
+		if target != 0:
+			for v in units.slice(0, 5):
+				v["p"] = from
+				v["path"] = [target]
+			sim.military.mark_dirty()
+			for v in units.slice(0, 5):
+				sim.campaign._attack(v, target)
+			f = sim.campaign.fight_at(target)
+	if f.is_empty():
+		print("tactic shot: no fight")
+		return
+	sim.campaign._fight_day(f)
+	var abl := BattleTactics.abilities_of(sim, a)
+	if not abl.is_empty():
+		BattleTactics.use(sim, a, String(abl[0]))
+		ui.army_bar._sig = ""
+	_center_on(int(f["pid"]), true)
+	_rt_tactic_card(f, true)
 
 
 
@@ -1317,10 +1372,7 @@ func _save_screenshot(path: String) -> void:
 					ui.show_next_event()
 				sim.day_frac = float(opts.get("frac", "0.5"))
 				if opts.get("tactic", "") == "1":
-					for f in sim.campaign.fights:
-						if int(f["an"]) == n.id or int(f["dn"]) == n.id:
-							_rt_tactic_card(f, true)
-							break
+					_tactic_shot(n)
 				if opts.get("focus", "") == "battle" and not sim.campaign.fights.is_empty():
 					var bf: Dictionary = sim.campaign.fights[0]
 					for f in sim.campaign.fights:

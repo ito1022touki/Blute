@@ -466,7 +466,7 @@ func _build_abilities(a: Dictionary) -> void:
 			b.draw.connect(func():
 				var c := Vector2(b.size.x - 12.0, b.size.y * 0.5)
 				b.draw_arc(c, 8.0, 0.0, TAU, 24, Color(0, 0, 0, 0.5), 3.0)
-				b.draw_arc(c, 8.0, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - frac), 24, UiTheme.GILT, 3.0))
+				b.draw_arc(c, 8.0, -PI * 0.5, -PI * 0.5 + TAU * frac, 24, UiTheme.GILT, 3.0))
 			b.text += "     "
 		b.pressed.connect(func():
 			var ar := sim.fronts.army(aid)
