@@ -260,6 +260,20 @@ func end_turn() -> void:
 	turn_finished.emit(turn)
 
 
+## One of the five largest nations by land: their wars and falls are world news.
+func is_major(nid: int) -> bool:
+	var n := nation(nid)
+	if n == null or not n.is_alive():
+		return false
+	var above := 0
+	for o in alive_nations():
+		if o.province_count > n.province_count:
+			above += 1
+			if above >= 5:
+				return false
+	return true
+
+
 func alive_nations() -> Array:
 	var out := []
 	for n in nations.nations.values():

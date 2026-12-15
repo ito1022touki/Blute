@@ -183,6 +183,34 @@ def hit_sfx():
     save("march", norm(y, .55))
     rng = keep
 
+def moment_sfx():
+    """Stings for the rare big moments (a war, a fallen capital, a wonder). A
+    generator of its own, so every older sound stays exactly as it was."""
+    global rng
+    keep = rng
+    rng = np.random.default_rng(1216)
+    # sting_war: three great war drums under a low horn call
+    d = 2.6; y = np.zeros(int(d * SR))
+    for k, at in enumerate([0.0, 0.42, 0.84]):
+        mix(y, drum(52 - k * 3, 1.1, .5, .34), at, 1.0 - k * .08)
+        mix(y, lp(noise(.6), 300) * env(int(.6 * SR), .002, .09), at, .5)
+    mix(y, horn(98.0, 1.7, 4) * .55 + horn(146.83, 1.7, 4) * .3, .78)
+    save("sting_war", norm(lp(y, 5000), .8))
+    # sting_glory: a rising horn fanfare and a bright bell over it
+    d = 2.6; y = np.zeros(int(d * SR))
+    for k, f in enumerate([196.0, 246.94, 293.66]):
+        mix(y, horn(f, 1.9 - k * .25, 5) * .45, k * .16)
+    mix(y, bell(587.33, 2.2, .7) * .35, .5)
+    mix(y, drum(70, .9, .3, .25) * .6, 0.0)
+    save("sting_glory", norm(y, .8))
+    # sting_doom: a struck gong, slow and dark, with a rumble under it
+    d = 3.0; t = t_(d); y = np.zeros(len(t))
+    for r, g, dd in [(1, 1, 2.2), (1.47, .5, 1.6), (2.09, .45, 1.2), (2.56, .3, .9), (3.98, .18, .5)]:
+        y += g * np.sin(2 * np.pi * 61.0 * r * t * (1 + .004 * np.exp(-t / .5))) * env(len(t), .004, dd)
+    y += lp(noise(d), 120) * env(len(t), .05, .9) * .6
+    save("sting_doom", norm(lp(y, 3500), .8))
+    rng = keep
+
 # ---- music ---------------------------------------------------------------------
 def scale_freqs(root, steps, octaves=3):
     out = []
@@ -243,8 +271,11 @@ if __name__ == "__main__":
     import sys
     if sys.argv[1:] == ["hits"]:
         hit_sfx(); print("hit sounds written"); sys.exit(0)
+    if sys.argv[1:] == ["moments"]:
+        moment_sfx(); print("moment stings written"); sys.exit(0)
     sfx()
     hit_sfx()
+    moment_sfx()
     beat = 60 / 66; loop_track("music_peace", round(48 * 4 * beat, 3), peace_track, lambda d: drone(73.42, d) * .22)
     beat = 60 / 92; loop_track("music_war", round(48 * 4 * beat, 3), war_track, lambda d: drone(82.41, d) * .28)
     print("written to", os.path.abspath(OUT))

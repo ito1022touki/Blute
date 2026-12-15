@@ -212,7 +212,7 @@ static func is_notice(line: Dictionary) -> bool:
 
 static func notice_icon(line: Dictionary) -> String:
 	match String(line.get("tag", "")):
-		"capture", "retake": return "siege"
+		"capture", "retake", "capital_fall": return "siege"
 		"war_declared": return "war"
 		"coup": return "coup"
 		"revolution": return "revolution"

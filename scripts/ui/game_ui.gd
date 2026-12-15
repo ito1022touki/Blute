@@ -9,6 +9,7 @@ signal nation_chosen(nation_id: int)        ## 0 = watch
 signal load_requested
 signal quickload_requested
 signal end_turn_requested
+signal moment_done                  ## a big moment has left the screen
 signal save_requested
 signal menu_requested
 signal mode_requested(mode: int)
@@ -687,6 +688,13 @@ func _hide_all() -> void:
 	_menu = null
 	_pick = null
 	_hud = null
+	# a moment belongs to the game it happened in
+	_moment_pick = {}
+	if _moment_view != null and is_instance_valid(_moment_view):
+		_moment_view.queue_free()
+	_moment_view = null
+	_moment_turn = -1
+	_world_moment_turn = -99
 	_clear(_dialog_layer)
 
 
@@ -3714,10 +3722,109 @@ func _on_notified(_text: String, _kind: String) -> void:
 		var l: Dictionary = sim.log_lines[-1]
 		if AlertRules.is_notice(l):
 			_add_notice(l)
-		_note_sound(l)
-		if AlertRules.big_pause(l, sim.player) and not _muted.has("big:" + String(l.get("tag", ""))):
-			_big_queue.append(l)
+		if not _take_moment(l):
+			_note_sound(l)
+			if AlertRules.big_pause(l, sim.player) and not _muted.has("big:" + String(l.get("tag", ""))):
+				_big_queue.append(l)
 	_rebuild_log()
+
+
+# ================================================================== big moments
+
+var _moment_pick: Dictionary = {}        ## the moment this turn will show, if any
+var _moment_view: MomentView = null
+var _moment_turn := -1                   ## the turn whose moment was shown
+var _world_moment_turn := -99            ## last time other powers' news took the screen
+const WORLD_MOMENT_GAP := 6              ## turns between moments about other powers
+
+
+## Whether a line of news becomes this turn's moment. One moment a turn at most:
+## the gravest wins, the rest stay plain notices (and the scroll, if they pause).
+func _take_moment(l: Dictionary) -> bool:
+	if not DisplayPrefs.moments() or _hud == null or not is_instance_valid(_hud) or autoplay \
+			or DisplayServer.get_name() == "headless":
+		return false
+	var mo := MomentView.classify(l, sim)
+	if mo.is_empty():
+		return false
+	if bool(mo.get("major", false)) and sim.turn - _world_moment_turn < WORLD_MOMENT_GAP:
+		return false
+	if _moment_turn == sim.turn and int(mo["pri"]) < 90:
+		return false             # one a turn, unless it is the gravest kind
+	if not _moment_pick.is_empty() and int(_moment_pick["pri"]) >= int(mo["pri"]):
+		return false
+	if not _moment_pick.is_empty():
+		# the one it pushes aside goes back to being ordinary news
+		var old: Dictionary = _moment_pick["line"]
+		_note_sound(old)
+		if AlertRules.big_pause(old, sim.player) and not _muted.has("big:" + String(old.get("tag", ""))):
+			_big_queue.append(old)
+	mo["line"] = l
+	var first := _moment_pick.is_empty()
+	_moment_pick = mo
+	if first:
+		_wait_and_play.call_deferred()
+	return true
+
+
+## The main scene tells how long the map still needs to play out the strokes.
+var moment_wait := Callable()
+
+
+func _wait_and_play() -> void:
+	await get_tree().process_frame
+	var w := 0.0
+	if moment_wait.is_valid():
+		w = clampf(float(moment_wait.call()), 0.0, 4.0)
+	if w > 0.0:
+		await get_tree().create_timer(w + 0.15).timeout
+	_play_moment()
+
+
+## Whether a moment waits or plays; with `prefix`, only one whose kind starts so
+## (a fallen capital already has its moment, so it needs no headline band).
+func moment_pending(prefix := "") -> bool:
+	if not _moment_pick.is_empty():
+		return String(_moment_pick["kind"]).begins_with(prefix)
+	if _moment_view != null and is_instance_valid(_moment_view):
+		return String(_moment_view.m.get("kind", "")).begins_with(prefix)
+	return false
+
+
+func moment_showing() -> bool:
+	return _moment_view != null and is_instance_valid(_moment_view)
+
+
+func _play_moment() -> void:
+	if _moment_pick.is_empty() or (_moment_view != null and is_instance_valid(_moment_view)):
+		return
+	var mo := _moment_pick
+	_moment_pick = {}
+	show_moment(mo)
+
+
+## Puts a moment on the screen now (also for screenshots). `freeze` >= 0 holds it
+## at that second.
+func show_moment(mo: Dictionary, freeze := -1.0) -> void:
+	if bool(mo.get("major", false)):
+		_world_moment_turn = sim.turn
+	_moment_turn = sim.turn
+	var v := MomentView.new()
+	v.theme = _theme
+	root.add_child(v)
+	_moment_view = v
+	var pid := int(mo.get("pid", -1))
+	var at = null
+	if pid > 0 and _map_data != null:
+		at = _map_data.get_province(pid)["center"]
+	v.play(mo, _camera, at)
+	v.grab_focus()
+	if freeze >= 0.0:
+		v.freeze_at(freeze)
+	v.finished.connect(func():
+		_moment_view = null
+		_show_big_next()
+		moment_done.emit())
 
 
 ## One sound for a piece of news that touches the player.
@@ -4602,7 +4709,35 @@ func _sound_panel() -> Control:
 		b2.pressed.connect(func(): DisplayPrefs.set_battle_fx(v))
 		bh.add_child(b2)
 	box.add_child(bh)
+	box.add_child(_choice_row("큰 순간", "전쟁 선포, 수도 함락, 나라의 멸망, 불가사의 완성 같은 드문 일을 몇 초 동안 화면 가득 보여 줍니다. 클릭하면 바로 넘어갑니다.",
+		DisplayPrefs.MOMENTS, DisplayPrefs.get_int("moments", 1, 0, 1),
+		{1: "드문 큰일이 생기면 화면 가득 보여 줍니다", 0: "알림과 소식으로만 알려 줍니다"},
+		func(v: int): DisplayPrefs.set_int("moments", v)))
 	return box
+
+
+## A labelled row of toggle buttons for one setting in the settings box.
+func _choice_row(title: String, tip: String, opts: Array, current: int, tips: Dictionary, apply: Callable) -> Control:
+	var row := _hbox(6)
+	var l := UiTheme.label(title, "Small")
+	l.add_theme_color_override("font_color", SCROLL_INK)
+	l.custom_minimum_size.x = 70
+	l.tooltip_text = tip
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_child(l)
+	var group := ButtonGroup.new()
+	for opt in opts:
+		var b := Button.new()
+		b.text = opt[1]
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = int(opt[0]) == current
+		b.focus_mode = Control.FOCUS_NONE
+		b.tooltip_text = String(tips.get(int(opt[0]), ""))
+		var v: int = opt[0]
+		b.pressed.connect(func(): apply.call(v))
+		row.add_child(b)
+	return row
 
 
 ## Map-mode buttons for screens without the minimap (the nation picker).

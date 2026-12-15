@@ -78,3 +78,35 @@ static func set_battle_fx(v: int) -> void:
 	c.load(SETTINGS)
 	c.set_value("display", "battle_fx", _battle_fx)
 	c.save(SETTINGS)
+
+
+## Big moments (a war declared, a capital fallen, a wonder raised) take the
+## screen for a few seconds: 1 on (the default), 0 off.
+const MOMENTS := [[1, "켜기"], [0, "끄기"]]
+## Close-up of a clash: 0 every fight of ours, 1 important ones (the default), 2 never.
+const CLOSEUP := [[0, "항상"], [1, "중요할 때만"], [2, "끄기"]]
+static var _ints := {}
+
+
+static func get_int(key: String, def: int, lo: int, hi: int) -> int:
+	if not _ints.has(key):
+		var c := ConfigFile.new()
+		c.load(SETTINGS)
+		_ints[key] = clampi(int(c.get_value("display", key, def)), lo, hi)
+	return int(_ints[key])
+
+
+static func set_int(key: String, v: int) -> void:
+	_ints[key] = v
+	var c := ConfigFile.new()
+	c.load(SETTINGS)
+	c.set_value("display", key, v)
+	c.save(SETTINGS)
+
+
+static func moments() -> bool:
+	return get_int("moments", 1, 0, 1) == 1
+
+
+static func closeup() -> int:
+	return get_int("closeup", 1, 0, 2)

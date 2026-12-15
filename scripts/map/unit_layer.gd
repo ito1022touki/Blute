@@ -196,6 +196,18 @@ func _process(_d: float) -> void:
 		queue_redraw()
 
 
+## Seconds until the blows and marches now playing have landed, so a big moment
+## can wait for the stroke that caused it.
+func busy_for() -> float:
+	var real := Time.get_ticks_msec() / 1000.0
+	var end := real
+	for f in _fx:
+		end = maxf(end, float(f["t0"]) + (_impact(f) + 0.55) / maxf(0.1, float(f.get("spd", 1.0))))
+	for id in _slide.keys():
+		end = maxf(end, _walk_end(id))
+	return end - real
+
+
 ## The clock the map is drawn by. A screenshot holds the first blow at one age.
 func _now() -> float:
 	if fx_freeze >= 0.0 and not _fx.is_empty():

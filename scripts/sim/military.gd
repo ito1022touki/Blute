@@ -655,6 +655,12 @@ func capture(pid: int, nid: int) -> void:
 	if on != null and pid == on.capital and new_c != o:
 		on.war_exhaustion = minf(100.0, on.war_exhaustion + 10.0)
 		on.stability = maxf(0.0, on.stability - 5.0)
+		var tn := sim.nation(new_c)
+		if tn != null:
+			# the player's own wars, or a great power's seat: everyone hears of it
+			var big := sim.is_major(o)
+			sim.notify("%s 수도 %s 함락되었습니다. %s 차지했습니다" % [on.name, Simulation.jo(sim.place_name(pid), "가"), Simulation.jo(tn.name, "가")],
+				"world" if big else "war", [o, new_c], pid, "capital_fall")
 	sim.diplomacy.on_capture(pid, prev, new_c)
 	sim.cities.on_capture(pid, prev, new_c)
 	sim.map_changed.emit()

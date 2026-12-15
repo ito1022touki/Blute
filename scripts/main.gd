@@ -106,6 +106,7 @@ func _ready() -> void:
 	camera.setup(Vector2(map_data.width, map_data.height))
 	ui.bind(sim)
 	ui.attach_map(map_data, camera)
+	ui.moment_wait = func(): return unit_layer.busy_for() if unit_layer.visible else 0.0
 	ui.province_requested.connect(func(pid: int):
 		camera.position = map_data.get_province(pid)["center"]
 		camera.clamp_view()
@@ -252,7 +253,7 @@ func _end_turn_pressed() -> void:
 
 
 func _end_turn(show_wait := true) -> void:
-	if not in_game or _busy or ui.has_dialog():
+	if not in_game or _busy or ui.has_dialog() or ui.moment_showing():
 		return
 	_busy = true
 	if show_wait and not ui.autoplay and DisplayServer.get_name() != "headless":
@@ -273,6 +274,8 @@ func _end_turn(show_wait := true) -> void:
 	ui.thinking(false)
 	for pid in my_cities:
 		if sim.controller[pid] != me.id:
+			if ui.moment_pending("capital"):
+				break             # the fallen capital takes the whole screen instead
 			var taker := sim.nation(sim.controller[pid])
 			Sfx.play("loss")
 			ui.triumph("%s 함락당함" % sim.place_name(pid),
@@ -646,8 +649,9 @@ func _civ_order(pid: int) -> void:
 	var why := sim.civ.command(u, pid)
 	if why == "" and sim.civ.is_city(pid) and held_by != sim.player and sim.controller[pid] == sim.player:
 		var lost := sim.nation(held_by)
-		Sfx.play("win")
-		ui.triumph("%s 함락" % sim.place_name(pid), "%s의 도시가 우리 것이 되었습니다" % (lost.name if lost else "적"), true)
+		if not ui.moment_pending("capital"):
+			Sfx.play("win")
+			ui.triumph("%s 함락" % sim.place_name(pid), "%s의 도시가 우리 것이 되었습니다" % (lost.name if lost else "적"), true)
 	if why != "":
 		ui.toast(why)
 	# the blow sounds as the map plays it out (unit_layer), in time with the strike
@@ -1066,6 +1070,26 @@ func _save_screenshot(path: String) -> void:
 		ui.triumph("비잔티온 함락", "오드리사이 트라키아의 도시가 우리 것이 되었습니다", opts["triumph"] == "1")
 		var t_end := Time.get_ticks_msec() + 700
 		while Time.get_ticks_msec() < t_end:
+			await get_tree().process_frame
+	if opts.has("moment"):
+		var foe := sim.nation(int(sim.diplomacy.at_war_with_list(sim.player)[0])) if not sim.diplomacy.at_war_with_list(sim.player).is_empty() else sim.player_nation()
+		var me := sim.player_nation()
+		var pid := foe.capital
+		var place := sim.place_name(pid)
+		var samples := {
+			"war": {"title": "%s의 선전포고" % foe.name, "sub": "%s 우리에게 선전포고했습니다 (목표: 영토 정복)" % Simulation.jo(foe.name, "가")},
+			"capital_taken": {"title": "%s 함락" % place, "sub": "%s의 수도가 우리 손에 들어왔습니다" % foe.name},
+			"capital_lost": {"title": "수도 %s 함락" % sim.place_name(me.capital), "sub": "%s에게 빼앗겼습니다. 되찾을 때까지 나라가 흔들립니다" % foe.name},
+			"collapse_ours": {"title": "%s 멸망" % foe.name, "sub": "%s 무너졌습니다. 땅은 %s에게 넘어갔습니다" % [Simulation.jo(foe.name, "가"), me.name]},
+			"wonder": {"title": "대등대 완성", "sub": "%s %s에 대등대를 완성했습니다. 명성 +12" % [Simulation.jo(me.name, "가"), sim.place_name(me.capital)]},
+		}
+		var k := String(opts["moment"])
+		var mo: Dictionary = samples.get(k, samples["war"]).duplicate()
+		mo["kind"] = k
+		mo["pri"] = 90
+		mo["pid"] = me.capital if k in ["capital_lost", "wonder"] else pid
+		ui.show_moment(mo, float(opts.get("momentage", "1.6")))
+		for i in 4:
 			await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path)
