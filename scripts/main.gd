@@ -21,6 +21,7 @@ const AUTOPLAY_DELAY := 0.6
 @onready var labels: NationLabels = $NationLabels
 @onready var city_layer: CityLayer = $CityLayer
 @onready var camera: MapCamera = $MapCamera
+var sea_layer: Node2D   ## scripts/map/sea_zone_layer.gd
 var _shot_hover := 0  # screenshots only: keep the hover card on this province
 @onready var ui: GameUI = $GameUI
 
@@ -116,6 +117,11 @@ func _ready() -> void:
 	add_child(river_layer)
 	move_child(river_layer, map_view.get_index() + 1)
 	river_layer.setup(map_data)
+	sea_layer = preload("res://scripts/map/sea_zone_layer.gd").new()          # big named seas: faint lines, names on the water, a card on hover
+	sea_layer.name = "SeaZoneLayer"
+	add_child(sea_layer)
+	move_child(sea_layer, river_layer.get_index() + 1)
+	sea_layer.setup(sim, map_view, map_data)
 	camera.setup(Vector2(map_data.width, map_data.height))
 	ui.bind(sim)
 	ui.attach_map(map_data, camera)
@@ -1474,6 +1480,10 @@ func _save_screenshot(path: String) -> void:
 					me.gold = 600.0
 					_refresh_map()
 					ui.refresh()
+			if opts.has("seatip") and sea_layer != null:      # screenshot only: the sea card at x,y on the map
+				var st := String(opts["seatip"]).split(",")
+				if st.size() == 2:
+					sea_layer.pin_tip = Vector2(float(st[0]), float(st[1]))
 			if opts.has("hover"):
 				var hv := String(opts["hover"])
 				_shot_hover = int(hv) if hv.is_valid_int() else (sim.player_nation().capital if sim.player_nation() else 0)

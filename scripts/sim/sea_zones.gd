@@ -10,8 +10,13 @@ var sim = null
 var names := PackedStringArray()
 var names_en := PackedStringArray()
 var open_sea := PackedByteArray()
+var cells := PackedInt32Array()       ## zone -> size in grid cells (how big a name it gets)
 var labels := PackedVector2Array()     ## zone -> label point (map pixels)
-var borders := PackedVector2Array()    ## pairs of points: segments between seas
+var borders := PackedVector2Array()    ## pairs of points: segments between seas (for draw_multiline)
+var _grid := PackedByteArray()         ## zone per grid cell, 255 = land
+var _gw := 0
+var _gh := 0
+var _gc := 8
 var _zone_of := {}                     ## pid -> zone
 var _adj: Array = []                   ## zone -> Array[int]
 var _harbors: Array = []               ## zone -> Array[int] pids
@@ -35,6 +40,7 @@ func load_data() -> void:
 	names_en.resize(n)
 	open_sea.resize(n)
 	labels.resize(n)
+	cells.resize(n)
 	_adj.clear()
 	_harbors.clear()
 	for i in n:
@@ -46,6 +52,7 @@ func load_data() -> void:
 		names_en[i] = String(z.get("name_en", ""))
 		open_sea[i] = 1 if bool(z.get("open", false)) else 0
 		labels[i] = Vector2(float(z["label"][0]), float(z["label"][1]))
+		cells[i] = int(z.get("cells", 0))
 	for pair in d.get("adjacent", []):
 		var a := int(pair[0])
 		var b := int(pair[1])
@@ -63,9 +70,20 @@ func load_data() -> void:
 			_zone_of[int(k)] = z
 			_harbors[z].append(int(k))
 	borders = PackedVector2Array()
-	for s in d.get("borders", []):
-		borders.append(Vector2(float(s[0]), float(s[1])))
-		borders.append(Vector2(float(s[2]), float(s[3])))
+	for line in d.get("borders", []):
+		for i in (line as Array).size() - 1:
+			borders.append(Vector2(float(line[i][0]), float(line[i][1])))
+			borders.append(Vector2(float(line[i + 1][0]), float(line[i + 1][1])))
+	var g: Dictionary = d.get("grid", {})
+	_gw = int(g.get("w", 0))
+	_gh = int(g.get("h", 0))
+	_gc = maxi(int(g.get("cell", 8)), 1)
+	_grid = PackedByteArray()
+	if _gw > 0 and _gh > 0:
+		var raw := Marshalls.base64_to_raw(String(g.get("gzip_b64", "")))
+		_grid = raw.decompress(_gw * _gh, FileAccess.COMPRESSION_GZIP)
+		if _grid.size() != _gw * _gh:
+			_grid = PackedByteArray()
 	river_lanes = d.get("river_lanes", {})
 	river_ports.clear()
 	var rp: Dictionary = d.get("river_ports", {})
@@ -82,6 +100,18 @@ func count() -> int:
 ## The sea a province's harbor lies in, or -1 (inland or no harbor).
 func zone_of(pid: int) -> int:
 	return int(_zone_of.get(pid, -1))
+
+
+## The sea at a map point (water only), or -1. Wraps east-west.
+func zone_at(pos: Vector2) -> int:
+	if _grid.is_empty():
+		return -1
+	var gx := posmod(int(floor(pos.x / _gc)), _gw)
+	var gy := int(floor(pos.y / _gc))
+	if gy < 0 or gy >= _gh:
+		return -1
+	var v := int(_grid[gy * _gw + gx])
+	return -1 if v == 255 else v
 
 
 func zone_name(z: int) -> String:

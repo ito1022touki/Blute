@@ -52,6 +52,12 @@ func _init() -> void:
 	ok(int(names["에게해"]) in sz.zones_adjacent(int(names["지중해 동부"])), "Aegean touches the eastern Mediterranean")
 	ok(not sz.is_open_sea(int(names["에게해"])) and sz.is_open_sea(int(names["대서양 동부"])), "open sea flag")
 
+	# the map can ask which sea lies under the cursor
+	var aeg := int(names["에게해"])
+	ok(sz.zone_at(sz.labels[aeg]) == aeg, "the Aegean's label lies in the Aegean")
+	ok(sz.zone_at(Vector2(4400 + 8192, 1100)) == sz.zone_at(Vector2(4400, 1100)), "zone_at wraps east-west")
+	ok(sz.borders.size() > 1000, "sea borders for the map (%d points)" % sz.borders.size())
+
 	# the Nile: a ship goes up the river
 	var nile: Dictionary = {}
 	for r in Rivers.all():

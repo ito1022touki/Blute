@@ -6,7 +6,7 @@ touch, border segments and a label point for the map, and the river lanes that
 let ships go up the big rivers (Nile, Yangtze, Danube...).
 Needs numpy, scipy and PIL. Run from the repo root: python3 tools/build_sea_zones.py
 """
-import json, math
+import base64, gzip, json, math
 import numpy as np
 from PIL import Image
 from scipy import ndimage
@@ -61,9 +61,9 @@ SEEDS = [
     ("동아프리카 앞바다", "Swahili Coast", 48.0, -3.0, True, 1.0),
     ("서오스트레일리아 앞바다", "West Australian Sea", 108.0, -25.0, True, 1.1),
     ("카스피해", "Caspian Sea", 50.5, 42.0, False, 1.0),
-    ("흑해", "Black Sea", 34.0, 43.0, False, 1.0),
-    ("에게해", "Aegean Sea", 25.0, 38.5, False, 1.0),
-    ("지중해 동부", "Eastern Mediterranean", 31.0, 33.5, False, 1.0),
+    ("흑해", "Black Sea", 34.5, 43.6, False, 1.0),
+    ("에게해", "Aegean Sea", 25.4, 38.2, False, 1.0),
+    ("지중해 동부", "Eastern Mediterranean", 30.0, 34.0, False, 1.0),
     ("이오니아해", "Ionian Sea", 19.0, 37.0, False, 1.0),
     ("아드리아해", "Adriatic Sea", 16.0, 43.0, False, 1.0),
     ("티레니아해", "Tyrrhenian Sea", 12.0, 40.0, False, 1.0),
@@ -157,6 +157,59 @@ for dy, dx in ((0, 1), (1, 0)):
             ey = (y + 1) * C
             segs.append([x * C, ey, (x + 1) * C, ey])
 
+# ---- chain the cell-edge segments into lines and round off the grid's steps
+def chain(segs):
+    nb = {}
+    for x0, y0, x1, y1 in segs:
+        a, b = (x0, y0), (x1, y1)
+        nb.setdefault(a, []).append(b); nb.setdefault(b, []).append(a)
+    used = set(); lines = []
+    def walk(a, b):
+        line = [a, b]; used.add((min(a, b), max(a, b)))
+        while len(nb[b]) == 2:
+            nxt = nb[b][0] if nb[b][1] == line[-2] else nb[b][1]
+            e = (min(b, nxt), max(b, nxt))
+            if e in used:
+                break
+            used.add(e); line.append(nxt); b = nxt
+        return line
+    for a in nb:
+        if len(nb[a]) != 2:
+            for b in nb[a]:
+                if (min(a, b), max(a, b)) not in used:
+                    lines.append(walk(a, b))
+    for a in nb:  # closed loops
+        for b in nb[a]:
+            if (min(a, b), max(a, b)) not in used:
+                lines.append(walk(a, b))
+    return lines
+
+
+def chaikin(pts, n=3):
+    for _ in range(n):
+        if len(pts) < 3:
+            return pts
+        out = [pts[0]]
+        for i in range(len(pts) - 1):
+            (ax, ay), (bx, by) = pts[i], pts[i + 1]
+            out.append((0.75 * ax + 0.25 * bx, 0.75 * ay + 0.25 * by))
+            out.append((0.25 * ax + 0.75 * bx, 0.25 * ay + 0.75 * by))
+        out.append(pts[-1])
+        pts = out
+    # thin out: keep every other point (lines stay smooth at map scale)
+    return pts[::2] + ([pts[-1]] if (len(pts) - 1) % 2 else [])
+
+
+border_lines = []
+for line in chain(segs):
+    sm = chaikin(line)
+    if len(sm) >= 2:
+        border_lines.append([[round(x, 1), round(y, 1)] for x, y in sm])
+
+# zone of every grid cell (255: land), for hovering the water
+grid = np.where(lab >= 0, lab, 255).astype(np.uint8)
+grid_b64 = base64.b64encode(gzip.compress(grid.tobytes(), 9)).decode()
+
 # ---- harbors
 sr = json.load(open("data/map/sea_routes.json"))
 harbor_zone = {}
@@ -186,6 +239,9 @@ for z, s in enumerate(SEEDS):
         score = np.minimum(dist[yy, xx], 6.0) * 4.0 - near * 0.15
         i = int(np.argmax(score))
         lx, ly = (xx[i] + 0.5) * C, (yy[i] + 0.5) * C
+        # the hand-placed seed is the best spot for the name when it lies on open water
+        if dist[sy, sx] >= 2.5:
+            lx, ly = to_px(s[2], s[3])
     else:
         lx, ly = to_px(s[2], s[3])
     zones.append({"id": z, "name": s[0], "name_en": s[1], "open": s[4], "cells": cells,
@@ -243,17 +299,18 @@ for r in rv["rivers"]:
 out = {
     "version": 1, "cell": C,
     "_comment": "Made by tools/build_sea_zones.py. zones: big named seas; harbor_zone: coastal province -> zone; "
-                "adjacent: zone pairs that touch; borders: [x0,y0,x1,y1] map-pixel segments between seas; "
+                "adjacent: zone pairs that touch; borders: smoothed lines between seas (map pixels); grid: zone per cell (255 land), gzip+base64; "
                 "river_lanes/river_ports: where ships go up the big rivers.",
     "zones": zones,
     "adjacent": sorted([list(p) for p in adj]),
     "harbor_zone": {str(k): v for k, v in sorted(harbor_zone.items())},
-    "borders": segs,
+    "borders": border_lines,
+    "grid": {"w": GW, "h": GH, "cell": C, "gzip_b64": grid_b64},
     "river_lanes": river_lanes,
     "river_ports": {str(k): v for k, v in sorted(river_ports.items())},
 }
 json.dump(out, open("data/map/sea_zones.json", "w"), ensure_ascii=False, separators=(",", ":"))
-print("zones", Z, "harbors", len(harbor_zone), "adjacent", len(adj), "border segs", len(segs),
+print("zones", Z, "harbors", len(harbor_zone), "adjacent", len(adj), "border segs", len(segs), "lines", len(border_lines), "pts", sum(len(l) for l in border_lines), "grid kb", len(grid_b64) // 1024,
       "river lanes", len(river_lanes), "ports", len(river_ports))
 for z in zones:
     print(z["id"], z["name"], z["cells"], len(z["harbors"]), z["label"])
