@@ -109,5 +109,21 @@ func _initialize() -> void:
 		main.unit_layer.hover_at((h[0] as Rect2).get_center(), true)
 		check(main.unit_layer._hover_key == -1, "over a panel nothing is lit")
 
+	# #6: the land card and the open ledger do not overlap (also at 125% and 150%)
+	for sc in [1.0, 1.25, 1.5]:
+		root.content_scale_factor = sc
+		await process_frame
+		clear_screen()
+		main._click(sim.player_nation().capital)
+		for page in ["나라", "목표", "정치"]:
+			if main.ui._nation_panel.visible:
+				main.ui.toggle_ledger()
+			main.ui.open_drawer(page)
+			for i in 3:
+				await process_frame
+			var ov: Rect2 = main.ui._nation_panel.get_global_rect().intersection(main.ui._prov_panel.get_global_rect())
+			check(ov.size.x < 1.0 or ov.size.y < 1.0, "ledger '%s' clear of the land card at %d%% (overlap %dpx)" % [page, int(sc * 100), int(ov.size.x)])
+	root.content_scale_factor = 1.0
+
 	print("FAILURES ", fails)
 	quit(1 if fails > 0 else 0)
