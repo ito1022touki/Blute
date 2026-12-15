@@ -721,6 +721,8 @@ func _routes(n: NationRegistry.Nation) -> void:
 			fx["modifier"]["name"] = "%s %d단계" % [fx["modifier"].get("name", ""), times]
 		sim.apply_effects(n, fx)
 		sim.notify("%s 노선 완료: %s" % [n.name, node.get("name", "")], "route", [n.id])
+		if n.id == sim.player:
+			_routes(n)      # the queued (or auto-picked) next step starts now, not a month later
 
 
 func _next_set(n: NationRegistry.Nation) -> void:
