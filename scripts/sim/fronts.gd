@@ -293,6 +293,37 @@ func _cdist(a: int, b: int) -> float:
 
 # ------------------------------------------------------------------ orders (the player's and the computer's)
 
+## For a newcomer: when a war starts and the player has no army, the land
+## units at home become the First Army on the front with the foe, and a notice
+## says what to do next. Players who form armies themselves never see this.
+func _auto_army_for_player() -> void:
+	var nid := sim.player
+	if nid <= 0 or not armies_of(nid).is_empty():
+		return
+	var foe := 0
+	var best := -1.0
+	for o in sim.alive_nations():
+		if o.id == nid or not sim.diplomacy.at_war_with(nid, o.id):
+			continue
+		var info := line_info(nid, o.id)
+		var p := float((info["pairs"] as Array).size()) + (100.0 if not (info["pairs"] as Array).is_empty() else 0.0)
+		if p > best:
+			best = p
+			foe = o.id
+	if foe == 0:
+		return
+	var uids := []
+	for u in m().land_units_of(nid):
+		if not u.has("ar"):
+			uids.append(int(u["id"]))
+	if uids.is_empty():
+		return
+	var a := create(nid, uids)
+	set_front(a, foe)
+	var fn := sim.nation(foe)
+	sim.notify("%s 만들어 %s 쪽 국경에 세웠습니다. '공세 화살표'로 목표를 찍고 '공격 개시'를 누르면 밀고 들어갑니다." % [Simulation.jo(String(a["name"]), "를"), fn.name if fn else "적"], "battle", [nid])
+
+
 func set_front(a: Dictionary, vs: int) -> void:
 	a["vs"] = vs
 	a["fb"] = false
@@ -340,6 +371,8 @@ func set_fallback(a: Dictionary, on: bool) -> void:
 # ------------------------------------------------------------------ the day
 
 func tick_day() -> void:
+	if sim.player_auto_army and sim.day % 7 == 3:
+		_auto_army_for_player()
 	for a in armies.duplicate():
 		var us := units_in(a)
 		if us.is_empty():

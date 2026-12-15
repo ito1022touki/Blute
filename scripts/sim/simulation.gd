@@ -48,6 +48,7 @@ var history: History
 ## Off for tests and old saves: end_turn() still plays the ten-year turn.
 var realtime := false
 var player_auto_build := false   ## the player's cities choose their own buildings (settings)
+var player_auto_army := false    ## simple view: a war gives the player an army on its front by itself
 var day := 0                       ## days since the game began (realtime), 30 to a month, 360 to a year
 var year0 := -200.0
 var day_frac := 0.0                ## the part of the current day already shown (drawing only)

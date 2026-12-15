@@ -787,7 +787,7 @@ func _draw_civ() -> void:
 				near.append(e)
 			else:
 				far.append(e)
-		spots = near + _group(far, zoom, 2.2)   # a province or two apart: one army
+		spots = _stack(near) + _group(far, zoom, 2.2)   # a province or two apart: one army
 	_spread(spots, zoom)
 	spots.sort_custom(func(a, b): return (a[2] as Vector2).y < (b[2] as Vector2).y)
 	_draw_ground(zoom, view, now)
@@ -862,6 +862,36 @@ func _group(spots: Array, zoom: float, reach := 1.0) -> Array:
 			at += spots[m][2]
 		at /= float(members.size())
 		out.append([u, spots[i][1], at, at, members.size()])
+	return out
+
+
+## Three or more of one realm's divisions standing still in one province show
+## as one token with a count, as a war map stacks them; marching and fighting
+## ones stay apart so movement and battles still read.
+func _stack(spots: Array) -> Array:
+	var buckets := {}
+	var out := []
+	for e in spots:
+		var u: Dictionary = e[0]
+		if not (u["path"] as Array).is_empty() or sim.campaign.in_fight(u) or sim.civ.is_naval(u):
+			out.append(e)
+			continue
+		var key := "%d:%d:%d" % [int(u["n"]), int(u["p"]), int(round((e[2] as Vector2).x / 1000.0))]
+		if buckets.has(key):
+			(buckets[key] as Array).append(e)
+		else:
+			buckets[key] = [e]
+	for key in buckets:
+		var b: Array = buckets[key]
+		if b.size() < 3:
+			out.append_array(b)
+			continue
+		b.sort_custom(func(x, y): return float(x[0]["hp"]) > float(y[0]["hp"]))
+		var at := Vector2.ZERO
+		for e in b:
+			at += e[2]
+		at /= float(b.size())
+		out.append([b[0][0], b[0][1], at, at, b.size()])
 	return out
 
 
@@ -1384,7 +1414,7 @@ func _draw_rt() -> void:
 				near.append(e)
 			else:
 				far.append(e)
-		spots = near + _group(far, zoom, 2.2)
+		spots = _stack(near) + _group(far, zoom, 2.2)
 	_spread(spots, zoom)
 	spots.sort_custom(func(a, b): return (a[2] as Vector2).y < (b[2] as Vector2).y)
 	for e in spots:

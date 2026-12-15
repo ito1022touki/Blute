@@ -5144,6 +5144,8 @@ func _sound_panel() -> Control:
 		{1: "꼭 필요한 숫자만 보여 줍니다", 0: "모든 숫자와 세부 항목을 보여 줍니다"},
 		func(v: int):
 			DisplayPrefs.set_int("simple_view", v)
+			if sim != null:
+				sim.player_auto_army = v == 1
 			refresh()))
 	box.add_child(_choice_row("도시 건물", "우리 도시가 해마다 알맞은 건물을 스스로 짓게 할지 정합니다. 직접 지어도 됩니다.",
 		[[1, "자동"], [0, "직접"]], DisplayPrefs.get_int("auto_build", 1, 0, 1),
