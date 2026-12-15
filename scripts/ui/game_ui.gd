@@ -5262,10 +5262,17 @@ func show_peace_offer(offer: Dictionary) -> void:
 	var fid := from.id
 	var terms: String = offer["terms"]
 	_next_art = "procession"
-	dialog("강화 제안", body, [["받아들인다", func():
+	var accept := ["받아들인다", func():
 		sim.pending_peace.erase(offer)
 		if w in sim.wars:
-			sim.diplomacy.make_peace(w, fid, terms)], ["거절한다", func(): sim.pending_peace.erase(offer)]], 3.0, Color("9cb0a8"))
+			sim.diplomacy.make_peace(w, fid, terms)]
+	var refuse := ["거절한다", func(): sim.pending_peace.erase(offer)]
+	# giving land away must never sit on the first slot (key 1, a reflex click)
+	var opts := [accept, refuse]
+	if terms == "demand":
+		accept[0] = "받아들인다 (지역 %d개를 내줌)" % int(offer["provinces"])
+		opts = [refuse, accept]
+	dialog("강화 제안", body, opts, 3.0, Color("9cb0a8"))
 
 
 func show_civil_war(old_id: int, new_id: int) -> void:
@@ -5491,7 +5498,7 @@ func _sound_panel() -> Control:
 			{1: "전투가 시작되면 시계를 멈추고 알려 줍니다", 0: "소리로만 알리고 시간은 계속 흐릅니다"},
 			func(v: int): DisplayPrefs.set_int("pause_battle", v)))
 		box.add_child(_choice_row("전투 결과 카드", "우리 전투가 끝나면 왜 이기고 졌는지 카드로 보여 줍니다. 카드가 떠 있는 동안은 시간이 멈춥니다.",
-			[[2, "모두"], [1, "큰 전투만"], [0, "끄기"]], DisplayPrefs.get_int("battle_card", 1, 0, 2),
+			[[2, "창으로 보기"], [1, "짧은 알림"], [0, "끄기"]], DisplayPrefs.get_int("battle_card", 1, 0, 2),
 			{2: "우리 전투가 끝날 때마다 보여 줍니다", 1: "부대 넷 이상이 싸운 전투만 보여 줍니다", 0: "알림으로만 남기고, 알림을 누르면 볼 수 있습니다"},
 			func(v: int): DisplayPrefs.set_int("battle_card", v)))
 	box.add_child(_choice_row("지도 효과", "지도를 그리는 정도입니다. 화면이 끊기면 낮음으로 바꿔 보세요.",

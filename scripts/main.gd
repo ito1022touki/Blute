@@ -1008,14 +1008,19 @@ func _rt_day() -> void:
 		_rt_new_month()
 
 
-var _rt_card_day := -999
+var _rt_card_ms := -999999
 
 
-## A battle of ours just ended: show the card that says why, at most one a
-## fortnight so a long war does not bury the map in cards.
+## A battle of ours just ended. By default a short notice says who won and
+## time keeps going; the full card (setting "창으로 보기") comes at most once a
+## minute of real time, so a long war does not bury the map in windows.
 func _rt_battle_cards(first_id: int) -> void:
 	var mode := DisplayPrefs.get_int("battle_card", 1, 0, 2)
-	if mode == 0 or sim.player == 0 or sim.day - _rt_card_day < 14 or ui.no_moments:
+	if mode == 0 or sim.player == 0 or ui.no_moments:
+		return
+	var now := Time.get_ticks_msec()
+	var gap := 60000 if mode == 2 else 8000
+	if now - _rt_card_ms < gap:
 		return
 	for i in range(sim.battles.size() - 1, -1, -1):
 		var r: Dictionary = sim.battles[i]
@@ -1027,8 +1032,13 @@ func _rt_battle_cards(first_id: int) -> void:
 			continue
 		if mode == 1 and int(r["a"]["count"]) + int(r["d"]["count"]) < 4:
 			continue
-		_rt_card_day = sim.day
-		ui.show_battle(r)
+		_rt_card_ms = now
+		if mode == 2:
+			ui.show_battle(r)
+		else:
+			var won: String = r["winner"]
+			var mine := int(r[won]["nid"]) == sim.player
+			ui.toast("%s 전투: %s" % [r["place"], "우리가 이겼습니다" if mine else "우리가 졌습니다"])
 		return
 
 
