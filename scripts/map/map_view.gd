@@ -3,7 +3,7 @@ extends Node2D
 ## Draws the world map with one quad and the province shader.
 ## Map modes only rewrite a small lookup texture (one texel per province).
 
-enum Mode { POLITICAL, TERRAIN, PROVINCE, IDEOLOGY, DIPLOMACY, POPULATION, MILITARY }
+enum Mode { POLITICAL, TERRAIN, PROVINCE, IDEOLOGY, DIPLOMACY, POPULATION, MILITARY, PEOPLE }
 
 const LOOKUP_WIDTH := 256
 const SHADER := preload("res://shaders/province_map.gdshader")
@@ -162,7 +162,7 @@ func _draw_body() -> void:
 
 func set_mode(new_mode: Mode) -> void:
 	mode = new_mode
-	_shader_mat.set_shader_parameter("show_nation_borders", mode in [Mode.POLITICAL, Mode.IDEOLOGY, Mode.DIPLOMACY, Mode.MILITARY])
+	_shader_mat.set_shader_parameter("show_nation_borders", mode in [Mode.POLITICAL, Mode.IDEOLOGY, Mode.DIPLOMACY, Mode.MILITARY, Mode.PEOPLE])
 	_shader_mat.set_shader_parameter("map_style", 0 if mode == Mode.POLITICAL else (2 if mode == Mode.TERRAIN else 1))
 	refresh_colors()
 
@@ -279,6 +279,8 @@ func _color_for(id: int) -> Color:
 			return Color("3a3026").lerp(Color("e8c870"), t)
 		Mode.MILITARY:
 			return _military_color(id)
+		Mode.PEOPLE:
+			return _people_color(id)
 		_:
 			var h := hash(id * 7919)
 			return Color.from_hsv(float(h % 360) / 360.0, 0.45, 0.65 + float((h >> 10) % 25) / 100.0)
@@ -327,3 +329,18 @@ func _military_color(id: int) -> Color:
 			return Color("e0862e")          # our land under enemy boots
 		return Color("d23a2a") if front else Color("7c2620")
 	return Color("5a5248")
+
+
+
+## People mode (민족): the colour of the people most of the province belongs to,
+## blended towards the second people where they are mixed; unrecorded land grey.
+func _people_color(id: int) -> Color:
+	if sim == null or sim.ethnicity == null:
+		return UNOWNED_COLOR
+	var r := Ethnicity.ranked(sim.ethnicity.people_at(id))
+	if r.is_empty():
+		return UNOWNED_COLOR
+	var c: Color = sim.ethnicity.color_of(String(r[0][0]))
+	if r.size() > 1 and float(r[0][1]) < 0.8:
+		c = c.lerp(sim.ethnicity.color_of(String(r[1][0])), clampf((1.0 - float(r[0][1])) * 0.7, 0.0, 0.5))
+	return c

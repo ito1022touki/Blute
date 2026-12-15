@@ -5,7 +5,7 @@ extends Node2D
 ## Command line (after `--`):
 ##   --benchmark                      camera fly-through, prints FPS, quits
 ##   --screenshot=out.png             saves one frame and quits, with optional
-##     --screen=menu|pick|game  --scen=ancient|modern  --nation=TAG  --turns=N
+##     --screen=menu|pick|game  --scen=ancient|modern  --nation=TAG  --turns=N  --people=ID (pick)
 ##     --mode=N  --view=x,y,zoom  --zoom=Z  --select=pid  --tab=N  --focus=TAG  --dialog=event|era|battle|wargoal|chronicle  --war=TAG  --hover=pid  --exile=TAG
 
 const PROVINCES_JSON := "res://data/map/provinces.json"
@@ -142,6 +142,17 @@ func _ready() -> void:
 		city_layer.queue_redraw())
 	ui.start_requested.connect(_on_start)
 	ui.nation_chosen.connect(_on_nation_chosen)
+	ui.look_requested.connect(func(pid: int):
+		if pid > 0:
+			camera.position = map_data.get_province(pid)["center"]
+			camera.clamp_view())
+	ui.pick_reset.connect(func():
+		map_view.set_selected(0)
+		map_view.set_player(0)
+		map_view.focus_nation = 0
+		ui.selected_pid = 0
+		ui.pick_nation = 0
+		ui.refresh_pick())
 	ui.load_requested.connect(_quick_load)
 	ui.quickload_requested.connect(_quick_load.bind(true))
 	ui.save_requested.connect(_quick_save)
@@ -179,6 +190,7 @@ func _on_start(path: String) -> void:
 	picking = true
 	in_game = false
 	ui.pick_nation = 0
+	ui.pick_eth = ""
 	ui.selected_pid = 0
 	map_view.set_selected(0)
 	map_view.set_player(0)
@@ -196,6 +208,7 @@ func _on_start(path: String) -> void:
 
 func _on_nation_chosen(nid: int) -> void:
 	sim.player = nid
+	sim.ethnicity.set_player(ui.chosen_people(nid))   # the people (민족) they lead; the tutorial gets its realm's
 	_rt_reset()
 	picking = false
 	in_game = true
@@ -559,7 +572,7 @@ func _quick_load(prefer_quick := false) -> void:
 func _set_mode(mode: int) -> void:
 	map_view.set_mode(mode)
 	ui.set_mode(mode)
-	labels.visible = mode in [MapView.Mode.POLITICAL, MapView.Mode.DIPLOMACY, MapView.Mode.IDEOLOGY, MapView.Mode.MILITARY, MapView.Mode.TERRAIN]
+	labels.visible = mode in [MapView.Mode.POLITICAL, MapView.Mode.DIPLOMACY, MapView.Mode.IDEOLOGY, MapView.Mode.MILITARY, MapView.Mode.TERRAIN, MapView.Mode.PEOPLE]
 
 
 ## Colours and the engraved names both follow who owns what.
@@ -603,7 +616,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if key >= KEY_1 and key <= KEY_9 and (event as InputEventKey).ctrl_pressed and in_game and sim.realtime:
 			_army_hotkey(key - KEY_1)
 			return
-		if key >= KEY_1 and key <= KEY_6:
+		if key >= KEY_1 and key < KEY_1 + GameUI.MODES.size():
 			_set_mode(GameUI.MODES[key - KEY_1][0])
 			return
 		if sim.realtime and in_game:
@@ -1056,6 +1069,8 @@ const RT_UI_GAP_MSEC := 500
 func _rt_day() -> void:
 	var nb := sim.next_battle_id
 	sim.advance_day()
+	if sim.day % Simulation.DAYS_PER_MONTH == 0 and map_view.mode == MapView.Mode.PEOPLE:
+		_rt_map_dirty = true      # peoples shift a little every month
 	if sim.next_battle_id > nb:
 		_rt_battle_cards(nb)
 	# a battle of ours begins: say so once, and stop the clock if the player wants that
@@ -1379,6 +1394,14 @@ func _save_screenshot(path: String) -> void:
 		_on_start("res://data/scenarios/%s.json" % opts.get("scen", "ancient"))
 		var n := sim.nation_by_tag(opts.get("nation", ""))
 		if screen == "pick":
+			if opts.has("people"):
+				ui.pick_eth = String(opts["people"])
+				ui._pick_make_pins()
+				ui.refresh_pick()
+				var pl := sim.ethnicity.playable(ui.pick_eth)
+				if not pl.is_empty():
+					camera.position = map_data.get_province(sim.nation(int(pl[0])).capital)["center"]
+					camera.clamp_view()
 			if n != null:
 				_click(n.capital)
 		else:

@@ -1,0 +1,1170 @@
+{
+ "era": "ancient",
+ "rel_names": {
+  "core": "주 국가",
+  "dynasty": "지배 왕조 연관",
+  "kin": "문화적 연관",
+  "regime": "정권 교체"
+ },
+ "ethnicities": [
+  {
+   "id": "yemaek",
+   "name": "예맥",
+   "name_en": "Yemaek",
+   "background": "만주 남부와 한반도 북부에 살던 사람들입니다. 고조선과 부여를 세웠고, 뒤에 고구려가 이 흐름에서 나옵니다.",
+   "homeland": "요동, 만주 남부, 한반도 북부",
+   "traits": [
+    "청동기와 철기를 함께 쓰는 성읍 국가",
+    "말을 타는 전사층",
+    "하늘 제사와 시조 신화"
+   ],
+   "difficulty": 2,
+   "nations": [
+    {
+     "tag": "GJS",
+     "rel": "core",
+     "note": "예맥 사람들의 오랜 왕국"
+    },
+    {
+     "tag": "BUY",
+     "rel": "core",
+     "note": "쑹화강 유역의 예맥 왕국"
+    },
+    {
+     "tag": "JIN",
+     "rel": "kin",
+     "note": "남쪽의 한(韓) 사람들, 문화가 가깝습니다"
+    }
+   ],
+   "later": [
+    {
+     "name": "고구려",
+     "year": -37,
+     "from": "GJS",
+     "rel": "dynasty",
+     "note": "고조선의 땅에서 일어나는 예맥의 새 왕조"
+    }
+   ],
+   "culture": [
+    "east_asia"
+   ]
+  },
+  {
+   "id": "han_people",
+   "name": "한(韓) 사람들",
+   "name_en": "Samhan peoples",
+   "background": "한반도 남부의 마한·진한·변한 사람들입니다. 진국의 이름으로 묶여 있으며, 뒤에 백제·신라·가야가 이 땅에서 자랍니다.",
+   "homeland": "한반도 중부와 남부",
+   "traits": [
+    "벼농사와 철 생산",
+    "작은 나라들의 연맹",
+    "바다 건너 왜와의 교역"
+   ],
+   "difficulty": 3,
+   "nations": [
+    {
+     "tag": "JIN",
+     "rel": "core",
+     "note": "삼한의 여러 나라를 묶은 이름"
+    },
+    {
+     "tag": "GJS",
+     "rel": "kin",
+     "note": "북쪽의 예맥 사람들"
+    },
+    {
+     "tag": "BUY",
+     "rel": "kin",
+     "note": "북쪽의 예맥 사람들"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "east_asia"
+   ]
+  },
+  {
+   "id": "wa",
+   "name": "왜인",
+   "name_en": "Wa",
+   "background": "일본 열도의 야요이 사람들입니다. 벼농사와 쇠붙이가 바다를 건너와 작은 나라들이 생겨나는 때입니다.",
+   "homeland": "규슈, 혼슈 서부",
+   "traits": [
+    "섬나라라 바다를 건너야 커집니다",
+    "벼농사 공동체",
+    "한반도와의 교류"
+   ],
+   "difficulty": 3,
+   "nations": [
+    {
+     "tag": "WAA",
+     "rel": "core",
+     "note": "일본 열도의 여러 작은 나라"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "east_asia"
+   ]
+  },
+  {
+   "id": "huaxia",
+   "name": "화하(한족)",
+   "name_en": "Huaxia",
+   "background": "황하와 장강 사이에 사는 사람들입니다. 진의 통일을 이은 한나라가 천하를 다스립니다.",
+   "homeland": "황하와 장강 유역",
+   "traits": [
+    "문자와 관료제",
+    "거대한 인구와 농업",
+    "유교 질서와 천명"
+   ],
+   "difficulty": 1,
+   "nations": [
+    {
+     "tag": "HAN",
+     "rel": "core",
+     "note": "한 왕조"
+    }
+   ],
+   "later": [
+    {
+     "name": "위",
+     "year": 190,
+     "from": "HAN",
+     "rel": "dynasty",
+     "note": "한 왕조가 무너진 뒤 화북을 잇는 나라"
+    }
+   ],
+   "culture": [
+    "east_asia"
+   ]
+  },
+  {
+   "id": "baiyue",
+   "name": "백월",
+   "name_en": "Baiyue",
+   "background": "장강 남쪽 바닷가와 홍강 유역의 여러 월(越) 사람들입니다. 남월, 민월, 어우락이 이들의 나라입니다.",
+   "homeland": "중국 남부 해안, 베트남 북부",
+   "traits": [
+    "논농사와 배",
+    "청동 북 문화",
+    "화하와 맞서고 섞이는 변경"
+   ],
+   "difficulty": 2,
+   "nations": [
+    {
+     "tag": "NYU",
+     "rel": "core",
+     "note": "광둥의 월 왕국"
+    },
+    {
+     "tag": "MYU",
+     "rel": "core",
+     "note": "푸젠의 월 왕국"
+    },
+    {
+     "tag": "AUL",
+     "rel": "core",
+     "note": "홍강 유역의 락월 왕국"
+    },
+    {
+     "tag": "DIA",
+     "rel": "kin",
+     "note": "서남쪽 산지의 이웃"
+    },
+    {
+     "tag": "YEL",
+     "rel": "kin",
+     "note": "서남쪽 산지의 이웃"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "east_asia"
+   ]
+  },
+  {
+   "id": "southwest_yi",
+   "name": "서남이",
+   "name_en": "Southwestern Yi",
+   "background": "윈난과 구이저우 산지의 사람들입니다. 전과 야랑이 이 땅의 왕국입니다.",
+   "homeland": "윈난, 구이저우 고원",
+   "traits": [
+    "험한 산지와 호수",
+    "청동기 장인",
+    "한나라와 백월 사이의 완충지"
+   ],
+   "difficulty": 3,
+   "nations": [
+    {
+     "tag": "DIA",
+     "rel": "core",
+     "note": "윈난 호숫가의 왕국"
+    },
+    {
+     "tag": "YEL",
+     "rel": "core",
+     "note": "구이저우의 왕국"
+    },
+    {
+     "tag": "NYU",
+     "rel": "kin",
+     "note": "동쪽의 월 사람들"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "east_asia"
+   ]
+  },
+  {
+   "id": "xiongnu",
+   "name": "흉노",
+   "name_en": "Xiongnu",
+   "background": "몽골 초원의 유목 연맹입니다. 묵특 선우 아래 초원을 하나로 묶어 한나라를 위협합니다.",
+   "homeland": "몽골 고원",
+   "traits": [
+    "말과 활의 기병",
+    "유목 연맹과 선우",
+    "남쪽 농경국과의 교역과 약탈"
+   ],
+   "difficulty": 2,
+   "nations": [
+    {
+     "tag": "XIO",
+     "rel": "core",
+     "note": "초원의 유목 제국"
+    },
+    {
+     "tag": "WUS",
+     "rel": "kin",
+     "note": "서쪽 초원의 이웃 유목민"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "steppe"
+   ]
+  },
+  {
+   "id": "saka",
+   "name": "사카·스키타이",
+   "name_en": "Saka and Scythians",
+   "background": "흑해 북쪽에서 톈산까지 퍼진 이란계 유목민입니다. 스키타이, 사르마티아, 월지, 강거가 이 흐름에 있습니다.",
+   "homeland": "흑해 북부 초원, 중앙아시아",
+   "traits": [
+    "넓은 초원을 오가는 기병",
+    "황금 장식과 무덤",
+    "정착국과 섞여 새 나라를 세움"
+   ],
+   "difficulty": 2,
+   "nations": [
+    {
+     "tag": "SCY",
+     "rel": "core",
+     "note": "흑해 북쪽의 스키타이"
+    },
+    {
+     "tag": "SRM",
+     "rel": "core",
+     "note": "돈강 너머의 사르마티아"
+    },
+    {
+     "tag": "YUE",
+     "rel": "core",
+     "note": "서쪽으로 옮겨 간 월지"
+    },
+    {
+     "tag": "KAN",
+     "rel": "core",
+     "note": "시르다리야의 강거"
+    },
+    {
+     "tag": "WUS",
+     "rel": "core",
+     "note": "톈산 북쪽의 오손"
+    },
+    {
+     "tag": "DAY",
+     "rel": "kin",
+     "note": "페르가나 분지의 정착민"
+    }
+   ],
+   "later": [
+    {
+     "name": "쿠샨",
+     "year": 30,
+     "from": "YUE",
+     "rel": "dynasty",
+     "note": "월지가 박트리아에 세우는 제국"
+    }
+   ],
+   "culture": [
+    "steppe"
+   ]
+  },
+  {
+   "id": "iranian",
+   "name": "이란인",
+   "name_en": "Iranians",
+   "background": "이란 고원의 페르시아·파르티아 사람들입니다. 아케메네스의 옛 땅을 그리스 왕조에게서 되찾으려 합니다.",
+   "homeland": "이란 고원, 메소포타미아 동부",
+   "traits": [
+    "기마 궁수와 귀족 기사",
+    "조로아스터교 전통",
+    "동서 교역로의 길목"
+   ],
+   "difficulty": 2,
+   "nations": [
+    {
+     "tag": "PAR",
+     "rel": "core",
+     "note": "아르사케스 왕조의 파르티아"
+    },
+    {
+     "tag": "BAC",
+     "rel": "kin",
+     "note": "그리스인이 다스리는 박트리아의 이란계 주민"
+    },
+    {
+     "tag": "DAY",
+     "rel": "kin",
+     "note": "페르가나의 이란계 정착민"
+    },
+    {
+     "tag": "PON",
+     "rel": "dynasty",
+     "note": "페르시아계 왕가가 다스리는 폰토스"
+    },
+    {
+     "tag": "CAP",
+     "rel": "dynasty",
+     "note": "페르시아계 왕가가 다스리는 카파도키아"
+    },
+    {
+     "tag": "ARM",
+     "rel": "kin",
+     "note": "이란 문화를 많이 받은 이웃"
+    }
+   ],
+   "later": [
+    {
+     "name": "사산 제국",
+     "year": 224,
+     "from": "PAR",
+     "rel": "dynasty",
+     "note": "파르티아를 잇는 새 페르시아 왕조"
+    }
+   ],
+   "culture": [
+    "middle_east"
+   ]
+  },
+  {
+   "id": "caucasian",
+   "name": "아르메니아·캅카스",
+   "name_en": "Armenians and Caucasians",
+   "background": "아르메니아 고원과 캅카스 산지의 사람들입니다. 큰 제국들 사이에서 왕국을 지켜 갑니다.",
+   "homeland": "아르메니아 고원, 캅카스",
+   "traits": [
+    "산지 요새",
+    "제국 사이의 외교",
+    "오래된 왕가"
+   ],
+   "difficulty": 2,
+   "nations": [
+    {
+     "tag": "ARM",
+     "rel": "core",
+     "note": "아르메니아 왕국"
+    },
+    {
+     "tag": "IBE",
+     "rel": "core",
+     "note": "캅카스의 이베리아 왕국"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "middle_east"
+   ]
+  },
+  {
+   "id": "hellene",
+   "name": "헬레네스(그리스인)",
+   "name_en": "Hellenes",
+   "background": "그리스 본토와 에게해의 사람들입니다. 알렉산드로스 뒤로 이집트에서 박트리아까지 그리스인 왕조가 다스립니다.",
+   "homeland": "그리스, 에게해, 아나톨리아 서부",
+   "traits": [
+    "폴리스와 동맹",
+    "철학과 극장",
+    "지중해 교역과 식민 도시"
+   ],
+   "difficulty": 2,
+   "nations": [
+    {
+     "tag": "MAC",
+     "rel": "core",
+     "note": "안티고노스 왕조의 마케도니아"
+    },
+    {
+     "tag": "AET",
+     "rel": "core",
+     "note": "아이톨리아 동맹"
+    },
+    {
+     "tag": "ACH",
+     "rel": "core",
+     "note": "아카이아 동맹"
+    },
+    {
+     "tag": "RHO",
+     "rel": "core",
+     "note": "바다의 도시 로도스"
+    },
+    {
+     "tag": "PRG",
+     "rel": "core",
+     "note": "아탈로스 왕조의 페르가몬"
+    },
+    {
+     "tag": "PTO",
+     "rel": "dynasty",
+     "note": "그리스인 왕조가 다스리는 이집트"
+    },
+    {
+     "tag": "SEL",
+     "rel": "dynasty",
+     "note": "그리스인 왕조가 다스리는 셀레우코스 제국"
+    },
+    {
+     "tag": "BAC",
+     "rel": "dynasty",
+     "note": "그리스인 왕조가 다스리는 박트리아"
+    },
+    {
+     "tag": "BIT",
+     "rel": "kin",
+     "note": "그리스 문화를 받아들인 비티니아"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "mediterranean"
+   ]
+  },
+  {
+   "id": "latin",
+   "name": "라틴인(로마)",
+   "name_en": "Latins",
+   "background": "이탈리아 중부의 라틴 사람들입니다. 로마 공화정이 이탈리아를 묶고 지중해로 나아갑니다.",
+   "homeland": "이탈리아 반도",
+   "traits": [
+    "시민군 군단",
+    "법과 공화정",
+    "정복지에 도시와 길을 놓음"
+   ],
+   "difficulty": 1,
+   "nations": [
+    {
+     "tag": "ROM",
+     "rel": "core",
+     "note": "로마 공화정"
+    }
+   ],
+   "later": [
+    {
+     "name": "로마 제국",
+     "year": -27,
+     "from": "ROM",
+     "rel": "regime",
+     "note": "공화정이 제정으로 바뀐 로마"
+    }
+   ],
+   "culture": [
+    "mediterranean"
+   ]
+  },
+  {
+   "id": "phoenician",
+   "name": "페니키아인(카르타고)",
+   "name_en": "Phoenicians",
+   "background": "레바논 해안에서 지중해 서쪽까지 도시를 세운 상인들입니다. 카르타고가 그 중심입니다.",
+   "homeland": "북아프리카 해안, 이베리아 남부, 시칠리아 서부",
+   "traits": [
+    "바다와 상선",
+    "용병 군대",
+    "교역 식민 도시"
+   ],
+   "difficulty": 3,
+   "nations": [
+    {
+     "tag": "CAR",
+     "rel": "core",
+     "note": "카르타고"
+    },
+    {
+     "tag": "NUM",
+     "rel": "kin",
+     "note": "카르타고와 섞여 사는 이웃"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "mediterranean"
+   ]
+  },
+  {
+   "id": "berber",
+   "name": "베르베르인",
+   "name_en": "Berbers",
+   "background": "북아프리카 내륙과 사하라의 사람들입니다. 누미디아의 기병은 지중해에서 이름이 높습니다.",
+   "homeland": "마그레브, 사하라 북부",
+   "traits": [
+    "가벼운 기병",
+    "부족 왕국",
+    "사하라를 건너는 교역"
+   ],
+   "difficulty": 2,
+   "nations": [
+    {
+     "tag": "NUM",
+     "rel": "core",
+     "note": "누미디아"
+    },
+    {
+     "tag": "MAR",
+     "rel": "core",
+     "note": "마우레타니아"
+    },
+    {
+     "tag": "GAR",
+     "rel": "core",
+     "note": "사하라의 가라만테스"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "african"
+   ]
+  },
+  {
+   "id": "nile",
+   "name": "나일 사람들",
+   "name_en": "Nile peoples",
+   "background": "나일강을 따라 사는 이집트인과 누비아인입니다. 이집트는 그리스 왕조 아래, 쿠시는 메로에의 왕들 아래 있습니다.",
+   "homeland": "나일강 하류와 상류",
+   "traits": [
+    "나일 범람 농업",
+    "신전과 사제",
+    "오래된 왕권"
+   ],
+   "difficulty": 2,
+   "nations": [
+    {
+     "tag": "PTO",
+     "rel": "core",
+     "note": "이집트 사람들이 사는 땅의 왕국"
+    },
+    {
+     "tag": "KUS",
+     "rel": "core",
+     "note": "메로에의 쿠시 왕국"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "african",
+    "mediterranean"
+   ]
+  },
+  {
+   "id": "arab",
+   "name": "아랍·남아라비아인",
+   "name_en": "Arabs",
+   "background": "아라비아의 사람들입니다. 나바테아는 대상로를, 사바와 하드라마우트는 유향 길을 쥐고 있습니다.",
+   "homeland": "아라비아 반도",
+   "traits": [
+    "대상 교역",
+    "유향과 향료",
+    "사막 도시와 오아시스"
+   ],
+   "difficulty": 2,
+   "nations": [
+    {
+     "tag": "NAB",
+     "rel": "core",
+     "note": "페트라의 나바테아"
+    },
+    {
+     "tag": "SAB",
+     "rel": "core",
+     "note": "예멘의 사바"
+    },
+    {
+     "tag": "HAD",
+     "rel": "core",
+     "note": "유향의 땅 하드라마우트"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "middle_east"
+   ]
+  },
+  {
+   "id": "celt",
+   "name": "켈트인",
+   "name_en": "Celts",
+   "background": "알프스 북쪽에서 이베리아와 브리타니아까지 퍼진 사람들입니다. 많은 부족이 따로 서 있습니다.",
+   "homeland": "갈리아, 브리타니아, 이베리아 내륙, 알프스, 아나톨리아 일부",
+   "traits": [
+    "부족 연합",
+    "철제 무기와 전차",
+    "드루이드 전통"
+   ],
+   "difficulty": 2,
+   "nations": [
+    {
+     "tag": "ARV",
+     "rel": "core",
+     "note": "갈리아의 아르베르니"
+    },
+    {
+     "tag": "AED",
+     "rel": "core",
+     "note": "갈리아의 아이두이"
+    },
+    {
+     "tag": "BLG",
+     "rel": "core",
+     "note": "북갈리아의 벨가이"
+    },
+    {
+     "tag": "HLV",
+     "rel": "core",
+     "note": "알프스의 헬베티이"
+    },
+    {
+     "tag": "INS",
+     "rel": "core",
+     "note": "북이탈리아의 인수브레스"
+    },
+    {
+     "tag": "BOI",
+     "rel": "core",
+     "note": "보헤미아의 보이"
+    },
+    {
+     "tag": "CLT",
+     "rel": "core",
+     "note": "이베리아 내륙의 켈티베리아"
+    },
+    {
+     "tag": "BRI",
+     "rel": "core",
+     "note": "브리타니아의 부족들"
+    },
+    {
+     "tag": "GAL",
+     "rel": "core",
+     "note": "아나톨리아로 건너간 갈라티아"
+    },
+    {
+     "tag": "LUS",
+     "rel": "kin",
+     "note": "이베리아 서쪽의 이웃"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "european_tribal"
+   ]
+  },
+  {
+   "id": "german",
+   "name": "게르만인",
+   "name_en": "Germans",
+   "background": "라인강과 엘베강 너머 북쪽 숲의 사람들입니다. 수에비와 킴브리가 남쪽으로 움직이기 시작합니다.",
+   "homeland": "게르마니아, 유틀란트",
+   "traits": [
+    "부족 민회",
+    "숲과 늪의 전투",
+    "남쪽으로의 이동"
+   ],
+   "difficulty": 3,
+   "nations": [
+    {
+     "tag": "SUE",
+     "rel": "core",
+     "note": "수에비"
+    },
+    {
+     "tag": "CIM",
+     "rel": "core",
+     "note": "유틀란트의 킴브리"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "european_tribal"
+   ]
+  },
+  {
+   "id": "thraco_illyrian",
+   "name": "트라키아·일리리아인",
+   "name_en": "Thracians and Illyrians",
+   "background": "발칸의 사람들입니다. 트라키아와 다키아는 산과 금광을, 일리리아는 아드리아해를 쥐고 있습니다.",
+   "homeland": "발칸 반도, 도나우강 유역",
+   "traits": [
+    "산지 전사와 장검",
+    "금과 은 광산",
+    "해적과 바다"
+   ],
+   "difficulty": 2,
+   "nations": [
+    {
+     "tag": "THR",
+     "rel": "core",
+     "note": "오드리사이 트라키아"
+    },
+    {
+     "tag": "DAC",
+     "rel": "core",
+     "note": "다키아"
+    },
+    {
+     "tag": "ILL",
+     "rel": "core",
+     "note": "일리리아"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "european_tribal"
+   ]
+  },
+  {
+   "id": "iberian_lusitanian",
+   "name": "루시타니아인",
+   "name_en": "Lusitanians",
+   "background": "이베리아 서쪽 끝의 사람들입니다. 산과 숲에서 로마와 카르타고를 모두 괴롭힙니다.",
+   "homeland": "이베리아 서부",
+   "traits": [
+    "게릴라 전술",
+    "목축",
+    "부족 지도자"
+   ],
+   "difficulty": 3,
+   "nations": [
+    {
+     "tag": "LUS",
+     "rel": "core",
+     "note": "루시타니아"
+    },
+    {
+     "tag": "CLT",
+     "rel": "kin",
+     "note": "이베리아 내륙의 이웃"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "european_tribal"
+   ]
+  },
+  {
+   "id": "indo_aryan",
+   "name": "인도아리아인",
+   "name_en": "Indo-Aryans",
+   "background": "갠지스 평원과 데칸의 사람들입니다. 마우리아 제국이 아대륙 대부분을 다스립니다.",
+   "homeland": "갠지스 평원, 데칸, 스리랑카",
+   "traits": [
+    "불교와 바라문 전통",
+    "코끼리 부대",
+    "거대한 농업 인구"
+   ],
+   "difficulty": 1,
+   "nations": [
+    {
+     "tag": "MRY",
+     "rel": "core",
+     "note": "마우리아 제국"
+    },
+    {
+     "tag": "KAL",
+     "rel": "core",
+     "note": "칼링가"
+    },
+    {
+     "tag": "SAT",
+     "rel": "core",
+     "note": "데칸의 사타바하나"
+    },
+    {
+     "tag": "ANU",
+     "rel": "core",
+     "note": "스리랑카의 아누라다푸라"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "south_asia"
+   ]
+  },
+  {
+   "id": "dravidian",
+   "name": "드라비다인(타밀)",
+   "name_en": "Dravidians",
+   "background": "인도 남쪽 끝의 타밀 사람들입니다. 촐라, 판디아, 체라 세 왕국이 서로 다툽니다.",
+   "homeland": "인도 남부",
+   "traits": [
+    "바다 무역",
+    "타밀 시가 전통",
+    "세 왕국의 경쟁"
+   ],
+   "difficulty": 2,
+   "nations": [
+    {
+     "tag": "CHO",
+     "rel": "core",
+     "note": "촐라"
+    },
+    {
+     "tag": "PAN",
+     "rel": "core",
+     "note": "판디아"
+    },
+    {
+     "tag": "CHE",
+     "rel": "core",
+     "note": "체라"
+    },
+    {
+     "tag": "SAT",
+     "rel": "kin",
+     "note": "북쪽 데칸의 이웃"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "south_asia"
+   ]
+  },
+  {
+   "id": "maya",
+   "name": "마야인",
+   "name_en": "Maya",
+   "background": "유카탄과 과테말라 저지대의 사람들입니다. 도시 국가들이 피라미드와 문자를 일굽니다.",
+   "homeland": "유카탄, 과테말라",
+   "traits": [
+    "도시 국가",
+    "천문과 달력",
+    "옥수수 농업"
+   ],
+   "difficulty": 3,
+   "nations": [
+    {
+     "tag": "MAY",
+     "rel": "core",
+     "note": "마야 도시들"
+    },
+    {
+     "tag": "ZAP",
+     "rel": "kin",
+     "note": "서쪽 오아하카의 이웃"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "american"
+   ]
+  },
+  {
+   "id": "zapotec",
+   "name": "사포텍인",
+   "name_en": "Zapotec",
+   "background": "오아하카 계곡의 사람들입니다. 몬테 알반이 이 계곡을 다스립니다.",
+   "homeland": "오아하카 계곡",
+   "traits": [
+    "산 위의 도시",
+    "문자와 달력",
+    "계단 밭"
+   ],
+   "difficulty": 3,
+   "nations": [
+    {
+     "tag": "ZAP",
+     "rel": "core",
+     "note": "몬테 알반의 사포텍"
+    },
+    {
+     "tag": "MAY",
+     "rel": "kin",
+     "note": "동쪽의 마야"
+    }
+   ],
+   "later": [],
+   "culture": [
+    "american"
+   ]
+  },
+  {
+   "id": "andean",
+   "name": "안데스 사람들",
+   "name_en": "Andean peoples",
+   "background": "페루 해안과 안데스 산지의 사람들입니다. 파라카스의 직물은 오래도록 이름이 남습니다.",
+   "homeland": "페루 해안",
+   "traits": [
+    "사막 해안의 관개",
+    "직물",
+    "산과 바다를 잇는 교환"
+   ],
+   "difficulty": 3,
+   "nations": [
+    {
+     "tag": "PRC",
+     "rel": "core",
+     "note": "파라카스"
+    }
+   ],
+   "later": [
+    {
+     "name": "나스카",
+     "year": 100,
+     "from": "PRC",
+     "rel": "dynasty",
+     "note": "파라카스를 잇는 해안 문화"
+    }
+   ],
+   "culture": [
+    "american"
+   ]
+  }
+ ],
+ "nation_people": {
+  "GJS": {
+   "yemaek": 1.0
+  },
+  "BUY": {
+   "yemaek": 1.0
+  },
+  "JIN": {
+   "han_people": 1.0
+  },
+  "WAA": {
+   "wa": 1.0
+  },
+  "HAN": {
+   "huaxia": 1.0
+  },
+  "NYU": {
+   "baiyue": 1.0
+  },
+  "MYU": {
+   "baiyue": 1.0
+  },
+  "AUL": {
+   "baiyue": 1.0
+  },
+  "DIA": {
+   "southwest_yi": 1.0
+  },
+  "YEL": {
+   "southwest_yi": 1.0
+  },
+  "XIO": {
+   "xiongnu": 1.0
+  },
+  "SCY": {
+   "saka": 1.0
+  },
+  "SRM": {
+   "saka": 1.0
+  },
+  "YUE": {
+   "saka": 1.0
+  },
+  "KAN": {
+   "saka": 1.0
+  },
+  "WUS": {
+   "saka": 1.0
+  },
+  "PAR": {
+   "iranian": 1.0
+  },
+  "ARM": {
+   "caucasian": 1.0
+  },
+  "IBE": {
+   "caucasian": 1.0
+  },
+  "MAC": {
+   "hellene": 1.0
+  },
+  "AET": {
+   "hellene": 1.0
+  },
+  "ACH": {
+   "hellene": 1.0
+  },
+  "RHO": {
+   "hellene": 1.0
+  },
+  "PRG": {
+   "hellene": 1.0
+  },
+  "ROM": {
+   "latin": 0.7,
+   "hellene": 0.2,
+   "celt": 0.1
+  },
+  "CAR": {
+   "phoenician": 0.6,
+   "berber": 0.4
+  },
+  "NUM": {
+   "berber": 1.0
+  },
+  "MAR": {
+   "berber": 1.0
+  },
+  "GAR": {
+   "berber": 1.0
+  },
+  "PTO": {
+   "nile": 0.85,
+   "hellene": 0.15
+  },
+  "KUS": {
+   "nile": 1.0
+  },
+  "NAB": {
+   "arab": 1.0
+  },
+  "SAB": {
+   "arab": 1.0
+  },
+  "HAD": {
+   "arab": 1.0
+  },
+  "ARV": {
+   "celt": 1.0
+  },
+  "AED": {
+   "celt": 1.0
+  },
+  "BLG": {
+   "celt": 1.0
+  },
+  "HLV": {
+   "celt": 1.0
+  },
+  "INS": {
+   "celt": 1.0
+  },
+  "BOI": {
+   "celt": 1.0
+  },
+  "CLT": {
+   "celt": 1.0
+  },
+  "BRI": {
+   "celt": 1.0
+  },
+  "GAL": {
+   "celt": 0.6,
+   "hellene": 0.4
+  },
+  "SUE": {
+   "german": 1.0
+  },
+  "CIM": {
+   "german": 1.0
+  },
+  "THR": {
+   "thraco_illyrian": 1.0
+  },
+  "DAC": {
+   "thraco_illyrian": 1.0
+  },
+  "ILL": {
+   "thraco_illyrian": 1.0
+  },
+  "LUS": {
+   "iberian_lusitanian": 1.0
+  },
+  "MRY": {
+   "indo_aryan": 1.0
+  },
+  "KAL": {
+   "indo_aryan": 1.0
+  },
+  "SAT": {
+   "indo_aryan": 1.0
+  },
+  "ANU": {
+   "indo_aryan": 1.0
+  },
+  "CHO": {
+   "dravidian": 1.0
+  },
+  "PAN": {
+   "dravidian": 1.0
+  },
+  "CHE": {
+   "dravidian": 1.0
+  },
+  "MAY": {
+   "maya": 1.0
+  },
+  "ZAP": {
+   "zapotec": 1.0
+  },
+  "PRC": {
+   "andean": 1.0
+  },
+  "SEL": {
+   "iranian": 0.45,
+   "hellene": 0.2,
+   "arab": 0.15,
+   "caucasian": 0.05,
+   "phoenician": 0.15
+  },
+  "BAC": {
+   "iranian": 0.75,
+   "hellene": 0.2,
+   "saka": 0.05
+  },
+  "PON": {
+   "hellene": 0.5,
+   "iranian": 0.3,
+   "caucasian": 0.2
+  },
+  "CAP": {
+   "iranian": 0.4,
+   "hellene": 0.4,
+   "caucasian": 0.2
+  },
+  "BIT": {
+   "hellene": 0.6,
+   "thraco_illyrian": 0.4
+  },
+  "DAY": {
+   "iranian": 0.7,
+   "saka": 0.3
+  }
+ },
+ "culture_names": {
+  "east_asia": "동아시아 문화",
+  "steppe": "초원 문화",
+  "middle_east": "서아시아 문화",
+  "mediterranean": "지중해 문화",
+  "european_tribal": "유럽 부족 문화",
+  "african": "아프리카 문화",
+  "south_asia": "남아시아 문화",
+  "american": "아메리카 문화",
+  "generic": "알 수 없는 문화"
+ }
+}

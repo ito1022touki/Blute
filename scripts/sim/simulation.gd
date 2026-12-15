@@ -18,7 +18,7 @@ signal units_changed()
 ## Real time: a month has passed (the HUD refreshes on it).
 signal month_passed()
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2   ## 2: peoples (민족) layer; a version 1 save is migrated on load
 const PROVINCES_JSON := "res://data/map/provinces.json"
 const PROVINCE_IDS := "res://data/map/province_ids.png"
 const SEA_LINKS := "res://data/map/sea_links.json"
@@ -41,6 +41,7 @@ var legacy: Legacy
 var campaign: Campaign
 var fronts: Fronts
 var history: History
+var ethnicity: Ethnicity
 
 ## Real time with pause (the game): days pass, armies march and fight day by day,
 ## the economy runs monthly and the slow world (politics, diplomacy, rulers) in
@@ -122,6 +123,7 @@ func _init() -> void:
 	campaign = Campaign.new(self)
 	fronts = Fronts.new(self)
 	history = History.new(self)
+	ethnicity = Ethnicity.new(self)
 
 
 ## Load rules and map once. Pass an already loaded MapData to share it with the view.
@@ -282,6 +284,10 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 	rulers.init_all()
 	rebuild_wonders()
 	legacy.reset()
+	ethnicity.reset()
+	for n in nations.nations.values():
+		ethnicity.of_nation(n.id)
+	ethnicity.init_distribution()
 	map_changed.emit()
 	units_changed.emit()
 	return OK
@@ -316,6 +322,7 @@ func end_turn() -> void:
 	year += float(rules.eras[era]["years_per_turn"])
 	legacy.process_turn()
 	history.monthly()
+	ethnicity.decade()
 	_record_stats()
 	turn_finished.emit(turn)
 
@@ -407,6 +414,9 @@ func _month() -> void:
 	_p = Prof.t()
 	history.monthly()
 	Prof.add("sim: m history", _p)
+	_p = Prof.t()
+	ethnicity.monthly(mi)
+	Prof.add("sim: m peoples", _p)
 	if mi % MONTHS_PER_TURN == 0:
 		_decade()
 	_stat_cache.clear()
@@ -879,6 +889,7 @@ func to_dict() -> Dictionary:
 		"generals": generals, "generals_recent": officers._recent, "next_general_id": next_general_id, "battles": battles,
 		"next_battle_id": next_battle_id, "tributes": tributes, "legacy": legacy.to_dict(), "civ": civ.to_dict(),
 		"realtime": realtime, "day": day, "year0": year0, "campaign": campaign.to_dict(), "fronts": fronts.to_dict(), "history": history.to_dict(),
+		"ethnicity": ethnicity.to_dict(),
 		"settle_queue": economy.settle_queue,
 	}
 
@@ -998,6 +1009,10 @@ func load_from(path: String) -> Error:
 	campaign.load_dict(d.get("campaign", {}))
 	fronts.load_dict(d.get("fronts", {}))
 	economy.settle_queue = (d.get("settle_queue", []) as Array).map(func(e): return [int(e[0]), int(e[1])])
+	if d.has("ethnicity"):
+		ethnicity.load_dict(d["ethnicity"])
+	else:
+		ethnicity.migrate_v1()
 	history.register_events()
 	history.load_dict(d.get("history", {"on": false}))
 	military._reach_day = -1

@@ -6,6 +6,8 @@ extends CanvasLayer
 
 signal start_requested(scenario: String)
 signal nation_chosen(nation_id: int)        ## 0 = watch
+signal look_requested(pid: int)              ## move the camera there without picking anything
+signal pick_reset                            ## start page: drop the nation being looked at, back to the people
 signal load_requested
 signal quickload_requested
 signal end_turn_requested
@@ -24,6 +26,7 @@ const MODES := [
 	[MapView.Mode.POLITICAL, "정치", "1"], [MapView.Mode.IDEOLOGY, "이념", "2"],
 	[MapView.Mode.DIPLOMACY, "외교", "3"], [MapView.Mode.POPULATION, "인구", "4"],
 	[MapView.Mode.TERRAIN, "지형", "5"], [MapView.Mode.MILITARY, "군사", "6"],
+	[MapView.Mode.PEOPLE, "민족", "7"],
 ]
 
 var sim: Simulation
@@ -72,6 +75,7 @@ func selected_unit_ids() -> Array:
 	return picked_units.keys()
 var focus_nation := 0          ## nation shown in the nation panel / diplomacy target
 var pick_nation := 0
+var pick_eth := ""        ## the people (민족) chosen on the start page; "" = none yet
 var autoplay := false
 var auto_fast := false        ## autoplay at the quick pace
 var _tab_index := 0
@@ -163,6 +167,11 @@ func hover_province(pid: int, delta: float, at_screen := Vector2(-1, -1)) -> voi
 		var terrain: Dictionary = sim.map.terrain_of(pid)
 		var river_note := (", %s 유역" % Rivers.river_name(pid)) if Rivers.on_river(pid) else ""
 		v.add_child(UiTheme.label("%s, %s%s" % [owner.name if owner else "주인 없는 땅", terrain.get("name", ""), river_note], "Caption"))
+		var people_txt := sim.ethnicity.place_line(pid)
+		if people_txt != "":
+			var pl := UiTheme.label("민족: " + people_txt, "Caption")
+			pl.set_meta("ui_name", "장소의 민족")
+			v.add_child(pl)
 		if ctrl != null and owner != null and ctrl.id != owner.id:
 			var oc := UiTheme.label("%s 점령 중" % ctrl.name, "Caption")
 			oc.add_theme_color_override("font_color", UiTheme.BAD)
@@ -766,10 +775,11 @@ func show_pick() -> void:
 	_pick.add_child(head)
 	var hv := _vbox(2)
 	head.add_child(hv)
-	var t := UiTheme.label("이끌 나라를 고르세요", "Heading")
+	var t := UiTheme.label("민족을 고르고, 그 민족의 나라를 고르세요", "Heading")
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.set_meta("ui_name", "고르기 제목")
 	hv.add_child(t)
-	var c := UiTheme.label("지도에서 나라를 누르면 오른쪽에 그 나라의 형편이 나옵니다. 휠로 확대, 끌어서 이동합니다.", "Caption", true)
+	var c := UiTheme.label("오른쪽에서 민족을 고르면 그 민족의 나라들이 지도에 나옵니다.", "Caption", true)
 	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hv.add_child(c)
 
@@ -789,7 +799,25 @@ func show_pick() -> void:
 		for st in _pick_pins.get_meta("stems", []):
 			_pick_pins.draw_line(st[0], st[1], Color(UiTheme.GILT, 0.85), 2.0, true)
 			_pick_pins.draw_circle(st[1], 4.0, UiTheme.GILT))
-	for st in PICK_STARTS:
+	_pick_make_pins()
+	refresh_pick()
+
+
+## Plates for the suggested starts, or, once a people is chosen, for its nations.
+func _pick_make_pins() -> void:
+	if _pick_pins == null or not is_instance_valid(_pick_pins):
+		return
+	for ch in _pick_pins.get_children():
+		_pick_pins.remove_child(ch)
+		ch.queue_free()
+	var starts: Array = PICK_STARTS
+	if pick_eth != "" and sim.ethnicity.has_data():
+		starts = []
+		for nid in sim.ethnicity.playable(pick_eth):
+			var en := sim.nation(int(nid))
+			var rel := _eth_rel_of(pick_eth, en)
+			starts.append([en.tag, sim.ethnicity.rel_name(rel)])
+	for st in starts:
 		var sn := sim.nation_by_tag(String(st[0]))
 		if sn == null or not sn.is_alive() or sn.capital <= 0:
 			continue
@@ -809,7 +837,6 @@ func show_pick() -> void:
 		var cap := sn.capital
 		pin.pressed.connect(func(): province_requested.emit(cap))
 		_pick_pins.add_child(pin)
-	refresh_pick()
 
 
 ## Plates over the capitals of the suggested starts while choosing, so Egypt and
@@ -874,7 +901,12 @@ func refresh_pick() -> void:
 		return
 	_clear(_pick_card)
 	var n := sim.nation(pick_nation)
-	if n == null:
+	if n == null and sim.ethnicity.has_data():
+		if pick_eth == "":
+			_people_list(_pick_card)
+		else:
+			_people_card(_pick_card, pick_eth)
+	elif n == null:
 		_pick_card.add_child(UiTheme.label("처음이라면 이 나라들로", "Lead", true))
 		for st in PICK_STARTS:
 			var sn := sim.nation_by_tag(String(st[0]))
@@ -904,6 +936,7 @@ func refresh_pick() -> void:
 		_pick_card.add_child(UiTheme.label("아니면 지도에서 아무 나라나 누르세요. 큰 나라는 버티기 쉽지만 내전 위험이 크고, 작은 나라는 이웃의 눈치를 보며 자랍니다.", "Caption", true))
 	else:
 		_nation_summary(_pick_card, n)
+		_pick_people_line(_pick_card, n)
 		_difficulty_row(_pick_card)
 		var start := _btn("%s 시작" % Simulation.jo(n.name, "로"), "", func(): nation_chosen.emit(n.id), "PrimaryButton")
 		start.custom_minimum_size = Vector2(0, 44)
@@ -911,10 +944,16 @@ func refresh_pick() -> void:
 		# the other suggested starts stay one press away (Gojoseon is off screen
 		# while the camera sits on the Mediterranean)
 		var others := _hbox(6)
-		var cap_l := UiTheme.label("다른 추천", "Caption")
+		var cap_l := UiTheme.label("같은 민족" if pick_eth != "" else "다른 추천", "Caption")
 		cap_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		others.add_child(cap_l)
-		for st in PICK_STARTS:
+		var other_starts: Array = PICK_STARTS
+		if pick_eth != "":
+			other_starts = []
+			for oid in sim.ethnicity.playable(pick_eth):
+				var on := sim.nation(int(oid))
+				other_starts.append([on.tag, sim.ethnicity.rel_name(_eth_rel_of(pick_eth, on))])
+		for st in other_starts:
 			var sn := sim.nation_by_tag(String(st[0]))
 			if sn == null or not sn.is_alive() or sn.id == n.id:
 				continue
@@ -928,11 +967,207 @@ func refresh_pick() -> void:
 			others.add_child(ob)
 		_pick_card.add_child(others)
 	_pick_card.add_child(HSeparator.new())
+	if n != null and sim.ethnicity.has_data():
+		var back := _btn("%s 소개로" % sim.ethnicity.eth_name(pick_eth) if pick_eth != "" else "민족 고르기로", "", func():
+			pick_reset.emit())
+		back.set_meta("ui_name", "민족으로 돌아가기")
+		_pick_card.add_child(back)
+	elif pick_eth != "":
+		_pick_card.add_child(_btn("다른 민족 고르기", "", func():
+			pick_eth = ""
+			_pick_make_pins()
+			refresh_pick()))
 	_pick_card.add_child(_btn("나라 없이 지켜보기", "", func(): nation_chosen.emit(0)))
 	_pick_card.add_child(_btn("처음 화면으로", "", func(): menu_requested.emit()))
 	var card := _pick_card.get_parent() as Control
 	card.set_deferred("size", Vector2(366, 0))
 
+
+# ------------------------------------------------------------------ peoples (민족) on the start page
+
+const PEOPLE_REGIONS := [["east_asia", "동아시아"], ["steppe", "초원"], ["middle_east", "서아시아와 아라비아"],
+	["mediterranean", "지중해"], ["european_tribal", "유럽"], ["african", "아프리카"],
+	["south_asia", "남아시아"], ["american", "아메리카"]]
+const PEOPLE_DIFF := [["", Color.WHITE], ["쉬움", UiTheme.GOOD], ["보통", UiTheme.GILT], ["어려움", UiTheme.BAD]]
+
+
+## How a nation is tied to a people ("core", "dynasty", "kin", "regime"; "split" for one born in play).
+func _eth_rel_of(eth_id: String, n: NationRegistry.Nation) -> String:
+	if n == null:
+		return ""
+	for r in sim.ethnicity.peoples_of_tag(n.tag):
+		if String(r["id"]) == eth_id:
+			return String(r["rel"])
+	return "split" if sim.ethnicity.of_nation(n.id) == eth_id else ""
+
+
+## The people the player starts as when they take this nation: the one they chose
+## if the nation belongs to it, else the nation's own.
+func chosen_people(nid: int) -> String:
+	if nid <= 0:
+		return ""
+	var n := sim.nation(nid)
+	if pick_eth != "" and _eth_rel_of(pick_eth, n) != "":
+		return pick_eth
+	return sim.ethnicity.of_nation(nid)
+
+
+func _people_list(parent: VBoxContainer) -> void:
+	parent.add_child(UiTheme.label("먼저 민족을 고르세요", "Lead", true))
+	var cap := UiTheme.label("한 민족의 긴 역사를 이끕니다. 나라가 무너져도 같은 민족의 나라로 이어 갈 수 있게 될 것입니다.", "Caption", true)
+	parent.add_child(cap)
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var vh := get_viewport().get_visible_rect().size.y if get_viewport() != null else 900.0
+	sc.custom_minimum_size = Vector2(0, clampf(vh - 480.0, 200.0, 560.0))
+	sc.set_meta("ui_name", "민족 목록")
+	parent.add_child(sc)
+	var box := _vbox(4)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(box)
+	var shown := {}
+	for reg in PEOPLE_REGIONS:
+		var items: Array = []
+		for x in sim.ethnicity.list:
+			var cul: Array = x.get("culture", [])
+			if not cul.is_empty() and String(cul[0]) == String(reg[0]) and not shown.has(x["id"]):
+				items.append(x)
+		if items.is_empty():
+			continue
+		var h := UiTheme.label(String(reg[1]), "Caption")
+		h.add_theme_color_override("font_color", UiTheme.GILT)
+		box.add_child(h)
+		for x in items:
+			shown[x["id"]] = true
+			box.add_child(_people_button(x))
+
+
+func _people_button(x: Dictionary) -> Button:
+	var id := String(x["id"])
+	var alive := sim.ethnicity.playable(id).size()
+	var b := _btn("%s\n%s" % [String(x["name"]), String(x["homeland"])], "" if alive > 0 else "이 민족의 나라가 지금 지도에 없습니다", func():
+		pick_eth = id
+		_pick_make_pins()
+		refresh_pick()
+		var first := sim.ethnicity.playable(id)
+		if not first.is_empty():
+			look_requested.emit(sim.nation(int(first[0])).capital))
+	b.custom_minimum_size = Vector2(0, 48)
+	b.add_theme_font_size_override("font_size", 14)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.clip_text = true
+	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	b.tooltip_text = String(x.get("background", ""))
+	b.set_meta("people", id)
+	var first_n := sim.ethnicity.playable(id)
+	if not first_n.is_empty():
+		var fn := sim.nation(int(first_n[0]))
+		b.icon = UiIcons.arms(fn.tag, fn.color, 26)
+		b.expand_icon = false
+	var d := clampi(int(x.get("difficulty", 2)), 1, 3)
+	var tag_lbl := Label.new()
+	tag_lbl.text = String(PEOPLE_DIFF[d][0])
+	tag_lbl.add_theme_color_override("font_color", PEOPLE_DIFF[d][1])
+	tag_lbl.add_theme_font_size_override("font_size", 13)
+	tag_lbl.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	tag_lbl.offset_left = -70
+	tag_lbl.offset_right = -10
+	tag_lbl.offset_top = 5
+	tag_lbl.offset_bottom = 24
+	tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tag_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(tag_lbl)
+	return b
+
+
+func _people_card(parent: VBoxContainer, id: String) -> void:
+	var x := sim.ethnicity.get_eth(id)
+	var title := UiTheme.label(String(x.get("name", "")), "Heading")
+	title.set_meta("ui_name", "민족 이름")
+	parent.add_child(title)
+	var d := clampi(int(x.get("difficulty", 2)), 1, 3)
+	var sub := UiTheme.label("%s  난이도 %s" % [String(x.get("name_en", "")), String(PEOPLE_DIFF[d][0])], "Caption")
+	parent.add_child(sub)
+	# the rest scrolls, so a people with ten nations still fits a 720-high window
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var vh := get_viewport().get_visible_rect().size.y if get_viewport() != null else 900.0
+	sc.custom_minimum_size = Vector2(0, clampf(vh - 470.0, 200.0, 620.0))
+	sc.set_meta("ui_name", "민족 소개")
+	parent.add_child(sc)
+	parent = _vbox(6)
+	parent.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(parent)
+	parent.add_child(UiTheme.label(String(x.get("background", "")), "", true))
+	var home := UiTheme.label("사는 곳: %s" % String(x.get("homeland", "")), "Caption", true)
+	parent.add_child(home)
+	var tr: Array = []
+	for t in x.get("traits", []):
+		tr.append("• " + String(t))
+	if not tr.is_empty():
+		parent.add_child(UiTheme.label("\n".join(tr), "Caption", true))
+	parent.add_child(HSeparator.new())
+	parent.add_child(UiTheme.label("이 민족의 나라", "Lead"))
+	var list := sim.ethnicity.playable(id)
+	if list.is_empty():
+		parent.add_child(UiTheme.label("지금 지도에 이 민족의 나라가 없습니다.", "Caption", true))
+	for nid in list:
+		var n := sim.nation(int(nid))
+		var rel := _eth_rel_of(id, n)
+		var note := ""
+		for r in x.get("nations", []):
+			if String(r["tag"]) == n.tag:
+				note = String(r.get("note", ""))
+		var rel_txt := "갈라져 나온 나라" if rel == "split" else sim.ethnicity.rel_name(rel)
+		var cap := n.capital
+		var nb := _btn("%s\n%s%s" % [n.name, rel_txt, (": " + note) if note != "" else ""], "", func(): province_requested.emit(cap))
+		nb.custom_minimum_size = Vector2(0, 48)
+		nb.add_theme_font_size_override("font_size", 14)
+		nb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		nb.clip_text = true
+		nb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		nb.tooltip_text = note
+		nb.icon = UiIcons.arms(n.tag, n.color, 26)
+		nb.expand_icon = false
+		nb.set_meta("nation", n.id)
+		parent.add_child(nb)
+	var later: Array = x.get("later", [])
+	if not later.is_empty():
+		var lt: Array = []
+		for l in later:
+			var y := int(l.get("year", 0))
+			lt.append("%s (%s %d년 무렵): %s" % [String(l["name"]), "기원전" if y < 0 else "", absi(y), String(l.get("note", ""))])
+		var ll := UiTheme.label("뒤에 나올 나라\n" + "\n".join(lt).replace("( ", "("), "Caption", true)
+		parent.add_child(ll)
+
+
+## On a nation's card while choosing: which people it belongs to, and what starting here means.
+func _pick_people_line(parent: VBoxContainer, n: NationRegistry.Nation) -> void:
+	if not sim.ethnicity.has_data():
+		return
+	var own := sim.ethnicity.of_nation(n.id)
+	var txt := ""
+	if pick_eth != "" and _eth_rel_of(pick_eth, n) != "":
+		var rel := _eth_rel_of(pick_eth, n)
+		txt = "민족: %s (%s)" % [sim.ethnicity.eth_name(pick_eth), "갈라져 나온 나라" if rel == "split" else sim.ethnicity.rel_name(rel)]
+	elif pick_eth != "":
+		txt = "이 나라는 %s 민족과 이어져 있지 않습니다. 시작하면 %s 민족으로 이끕니다." % [sim.ethnicity.eth_name(pick_eth), sim.ethnicity.eth_name(own)]
+	else:
+		txt = "민족: %s" % sim.ethnicity.eth_name(own)
+	var l := UiTheme.label(txt, "Caption", true)
+	l.set_meta("ui_name", "나라의 민족")
+	parent.add_child(l)
+
+
+
+## "예맥 80%, 화하 20%": shares biggest first, at most `most`, tiny ones left out.
+func _share_text(ranked: Array, name_of: Callable, most: int) -> String:
+	var parts: Array = []
+	for x in ranked.slice(0, most):
+		if float(x[1]) < 0.02:
+			continue
+		parts.append("%s %d%%" % [name_of.call(String(x[0])), roundi(float(x[1]) * 100.0)])
+	return ", ".join(parts)
 
 ## The game's difficulty, remembered between games.
 var game_difficulty := -1
@@ -1415,12 +1650,13 @@ func show_hud() -> void:
 	_b_modes = mg
 	_mode_btns.clear()
 	var icons := {MapView.Mode.POLITICAL: "nation", MapView.Mode.IDEOLOGY: "politics", MapView.Mode.DIPLOMACY: "diplomacy",
-		MapView.Mode.POPULATION: "population", MapView.Mode.TERRAIN: "farm", MapView.Mode.PROVINCE: "city", MapView.Mode.MILITARY: "war"}
+		MapView.Mode.POPULATION: "population", MapView.Mode.TERRAIN: "farm", MapView.Mode.PROVINCE: "city", MapView.Mode.MILITARY: "war",
+		MapView.Mode.PEOPLE: "amphora"}
 	for m in MODES:
 		var b := Button.new()
 		b.icon = UiIcons.tex(icons.get(m[0], "nation"), 22, Color("9fd36a"))
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.custom_minimum_size = Vector2(38, 38)
+		b.custom_minimum_size = Vector2(38, 38) if MODES.size() <= 6 else Vector2(36, 34)   # four rows fit the bottom bar
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.tooltip_text = "%s 지도 (숫자 %s)" % [m[1], m[2]]
@@ -2456,6 +2692,14 @@ func _fill_province() -> void:
 	hv.add_child(UiTheme.label(place, "Heading", true))
 	hv.add_child(UiTheme.label("%s, %s%s%s" % [owner.name if owner else "주인 없는 땅", terrain.get("name", ""), ", 바닷가" if p.get("coastal", false) else "",
 		(", 오늘날 " + today) if today != place and today != "" else ""], "Caption", true))
+	var pr := Ethnicity.ranked(sim.ethnicity.people_at(pid))
+	if not pr.is_empty():
+		var cr := Ethnicity.ranked(sim.ethnicity.culture_at(pid))
+		var pl := UiTheme.label("사는 사람: %s\n문화: %s" % [_share_text(pr, func(k): return sim.ethnicity.eth_name(k), 3),
+			_share_text(cr, func(k): return sim.ethnicity.culture_name(k), 2)], "Caption", true)
+		pl.set_meta("ui_name", "지역 민족 분포")
+		pl.tooltip_text = "민족은 사람들의 뿌리, 문화는 살아가는 방식입니다. 다스리는 나라의 문화는 수십 년, 민족은 수백 년에 걸쳐 스며듭니다."
+		hv.add_child(pl)
 	if ctrl != null and owner != null and ctrl.id != owner.id:
 		var occ := _chip("war", "%s 점령 중" % ctrl.name, "적이 이 땅을 차지하고 있습니다. 세금과 생산이 끊기고 식량이 줄어듭니다.", UiTheme.BAD)
 		_prov_box.add_child(occ)
@@ -3885,6 +4129,13 @@ func _tab_overview(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 	h.add_theme_color_override("font_color", n.color.lerp(UiTheme.IVORY, 0.45))
 	v.add_child(h)
 	v.add_child(UiTheme.label("%s, 지역 %d개, 인구 %s" % [sim.rules.ideology_name(n.gov), n.province_count, UiText.pop(sim.total_pop(n.id))], "Caption", true))
+	var comp := sim.ethnicity.composition(n.id)
+	if not comp.is_empty():
+		var ct := UiTheme.label("민족: %s.  사는 사람: %s" % [sim.ethnicity.eth_name(sim.ethnicity.of_nation(n.id)),
+			_share_text(comp, func(k): return sim.ethnicity.eth_name(k), 3)], "Caption", true)
+		ct.set_meta("ui_name", "나라 구성")
+		ct.tooltip_text = "나라 안에 사는 사람들이 어느 민족인지, 인구로 따진 비율입니다. 오래 다스리면 조금씩 나라의 민족을 닮아 갑니다."
+		v.add_child(ct)
 	if n.exiled:
 		v.add_child(UiTheme.label("나라를 잃고 망명 중입니다. 옛 땅의 주인이 흔들릴 때 다시 일어설 수 있습니다. 노선 탭의 망명 정부 노선이 그 가능성을 높입니다.", "", true))
 	# Instruments: stability and the three crises as gauges, side by side.
@@ -5889,7 +6140,8 @@ func _mode_bar(parent: Control) -> void:
 	holder.add_child(bar)
 	_mode_btns.clear()
 	var icons := {MapView.Mode.POLITICAL: "nation", MapView.Mode.IDEOLOGY: "politics", MapView.Mode.DIPLOMACY: "diplomacy",
-		MapView.Mode.POPULATION: "population", MapView.Mode.TERRAIN: "farm", MapView.Mode.PROVINCE: "city", MapView.Mode.MILITARY: "war"}
+		MapView.Mode.POPULATION: "population", MapView.Mode.TERRAIN: "farm", MapView.Mode.PROVINCE: "city", MapView.Mode.MILITARY: "war",
+		MapView.Mode.PEOPLE: "amphora"}
 	for m in MODES:
 		var b := UiTheme.icon_button(icons.get(m[0], "nation"), m[1], 18, "GhostButton")
 		b.toggle_mode = true
