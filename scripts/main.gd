@@ -865,7 +865,33 @@ var _rt_fights := {}            ## fights the player was told about
 var _rt_cities := {}            ## the player's cities as last seen
 
 
+## First use of a picture costs a lot (the SVG reader starts, a texture
+## loads from disk): pay it once here, while the game is being set up,
+## not in the middle of a war at full speed.
+static var _warm := false
+
+
+func _warm_caches() -> void:
+	if _warm:
+		return
+	_warm = true
+	var _p := Prof.t()
+	for k in UiIcons.SVG.keys():
+		for px in [16, 22, 26]:
+			UiIcons.tex(String(k), px, UiTheme.IVORY)
+	for sev in GameUI.SEV_COL.size():
+		for k in ["gold", "war", "army", "capital", "food", "stability", "revolt", "siege", "laurel"]:
+			UiIcons.tex(k, 22, GameUI.SEV_COL[sev].lightened(0.15))
+	for d in sim.rules.units:
+		var uid := String(d.get("id", ""))
+		if uid != "":
+			UnitArt.tex(uid)
+			UnitArt.silhouette(uid)
+	Prof.add("warm caches", _p)
+
+
 func _rt_reset() -> void:
+	_warm_caches()
 	_rt_acc = 0.0
 	_rt_month = sim.month_index()
 	_rt_fights.clear()

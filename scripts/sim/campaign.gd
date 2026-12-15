@@ -662,9 +662,20 @@ func retreat(v: Dictionary) -> void:
 # ------------------------------------------------------------------ the week
 
 func tick_week() -> void:
+	tick_week_part(-1)
+	_sieges()
+	_training()
+
+
+## One day's share of the week's upkeep: the divisions whose day this is
+## (part = day of the week), or all of them (part = -1). Each division still
+## eats, heals and suffers once a week, but not all on the same day.
+func tick_week_part(part: int) -> void:
 	var winter := (sim.day / 30) % 12 in WINTER_MONTHS
 	for u in sim.units:
 		if float(u["hp"]) <= 5.0:
+			continue
+		if part >= 0 and int(u["id"]) % 7 != part:
 			continue
 		var nid := int(u["n"])
 		var pid := int(u["p"])
@@ -709,8 +720,6 @@ func tick_week() -> void:
 			n.manpower -= men
 			u["hp"] = float(u["hp"]) + heal
 	m()._remove_dead()
-	_sieges()
-	_training()
 
 
 func _sieges() -> void:

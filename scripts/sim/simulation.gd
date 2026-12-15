@@ -314,10 +314,12 @@ func advance_day() -> void:
 	Prof.add("sim: fronts day", _p)
 	day += 1
 	year = year0 + float(day) / DAYS_PER_YEAR
+	_p = Prof.t()
+	campaign.tick_week_part(day % 7)       # each division's week falls on its own day
 	if day % 7 == 0:
-		_p = Prof.t()
-		campaign.tick_week()
-		Prof.add("sim: campaign week", _p)
+		campaign._sieges()
+		campaign._training()
+	Prof.add("sim: campaign week", _p)
 	_p = Prof.t()
 	_plan_armies()
 	Prof.add("sim: plan armies", _p)
