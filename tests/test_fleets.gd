@@ -112,6 +112,16 @@ func _init() -> void:
 	ok(not (a["path"] as Array).is_empty() and int(a["path"][-1]) == spot, "the patrol sails at the enemy ship in its sea")
 	var ctl: Dictionary = sim.sea_zones.control(zone) if zone >= 0 else {}
 	ok(float(ctl.get(me.id, 0.0)) > 0.0, "our patrol holds part of the sea (%.2f)" % float(ctl.get(me.id, 0.0)))
+	if zone >= 0:
+		var share0 := float(ctl.get(me.id, 0.0))
+		for u in [a, b]:
+			u["fm"] = "attack"
+		sim.sea_zones._ctl_day = -99
+		var share1 := float(sim.sea_zones.control(zone).get(me.id, 0.0))
+		for u in [a, b]:
+			u["fm"] = "patrol"
+		sim.sea_zones._ctl_day = -99
+		ok(share0 > share1, "on patrol the fleet holds more of the sea (%.2f vs %.2f off patrol)" % [share0, share1])
 	# a hand order ends the mission
 	sim.military.order_move(int(a["id"]), far)
 	Fleets.tick_day(sim)

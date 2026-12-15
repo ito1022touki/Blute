@@ -166,6 +166,8 @@ func _rebuild(day: int) -> void:
 		var def: Dictionary = sim.military.unit_def(u)
 		var s := float(def.get("attack", 1.0)) + float(def.get("defense", 0.0))
 		s = maxf(s, 1.0) * maxf(float(u.get("hp", 100.0)), 1.0) / 100.0
+		if String(u.get("fm", "")) == "patrol":
+			s *= 1.5     # a fleet on patrol holds its sea harder (fleets.gd)
 		var nid := int(u["n"])
 		power[z][nid] = float(power[z].get(nid, 0.0)) + s
 	for z in names.size():
