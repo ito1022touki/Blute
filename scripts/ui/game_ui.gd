@@ -61,6 +61,7 @@ var _toast: Label
 var done_cards: DoneCards              ## finished-work cards (progress_chip / done_cards)
 
 var selected_pid := 0
+var settle_picker: SettlePicker    ## several provinces to settle at once (settle_picker.gd)
 var army_bar: ArmyBar
 ## the units picked on the map (unit id -> true), set by the main scene
 var picked_units := {}
@@ -576,6 +577,12 @@ func thinking(on: bool) -> void:
 		_place(_thinking, Control.PRESET_CENTER_TOP, -170, TOP_H + 112, 170, TOP_H + 146)
 		_hud.add_child(_thinking)
 	_thinking.visible = true
+
+
+func settle_pick() -> SettlePicker:
+	if settle_picker == null:
+		settle_picker = SettlePicker.new(self)
+	return settle_picker
 
 
 func toast(text: String) -> void:
@@ -1773,6 +1780,8 @@ func refresh() -> void:
 	_refresh_attention()
 	_refresh_alerts()
 	Prof.add("  ui: alerts", _pt)
+	if settle_picker != null:
+		settle_picker.refresh()
 	_pt = Prof.t()
 	_refresh_wars()
 	_refresh_notices()
@@ -2522,6 +2531,14 @@ func _fill_province() -> void:
 				refresh())
 		var sf := HFlowContainer.new()
 		sf.add_child(st)
+		if SettlePicker.ON and me != null:
+			var spk := settle_pick()
+			var mk := UiTheme.tile("settle", "고른 것\n빼기" if spk.is_marked(pid) else "여러 곳\n고르기")
+			mk.tooltip_text = "개척할 땅을 여러 곳 골라 한 번에 시작합니다. 지도에서 Shift+클릭으로도 고릅니다."
+			mk.pressed.connect(func():
+				spk.toggle(pid)
+				refresh())
+			sf.add_child(mk)
 		_prov_box.add_child(sf)
 
 

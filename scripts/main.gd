@@ -670,6 +670,11 @@ func _click(pid: int) -> void:
 		return
 	if not in_game:
 		return
+	# Shift+click on unclaimed land marks it for settling several at once (settle_picker.gd)
+	if pid > 0 and owner == 0 and SettlePicker.ON and Input.is_key_pressed(KEY_SHIFT) and sim.era == "ancient" \
+			and sim.player_nation() != null and ui.settle_pick().toggle(pid):
+		ui.refresh()
+		return
 	var me := sim.player_nation()
 	# Clicking one's own army selects it; clicking elsewhere keeps the selection
 	# so the next right click can send it there.
@@ -1430,6 +1435,11 @@ func _save_screenshot(path: String) -> void:
 							best = up
 					spid = best
 				_click(spid)
+			if opts.has("settlemulti") and sim.player_nation() != null:
+				var smp := ui.settle_pick().shot_demo()      # screenshot only: several lands picked to settle
+				if smp > 0:
+					_center_on(smp, true)
+					_click(smp)
 			if opts.has("dragdemo"):
 				_shot_drag(String(opts["dragdemo"]))
 			_shot_hover = -1

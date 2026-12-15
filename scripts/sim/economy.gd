@@ -15,6 +15,7 @@ const START_TECHS := {
 }
 
 var sim: Simulation
+var settle_queue: Array = []     ## [nation id, pid] waiting to be settled, in order (SettleQueue)
 
 
 func _init(s: Simulation) -> void:
@@ -602,6 +603,7 @@ func _construction() -> void:
 			sim.notify("%s에 %s 완공" % [sim.place_name(pid), sim.rules.buildings[item]["name"]], "build", [by])
 	if settled:
 		sim.map_changed.emit()      # once for all the land settled this month, not once each
+	SettleQueue.pump(sim)
 
 
 func _finish_wonder(pid: int, item: int, by: int) -> void:

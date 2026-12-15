@@ -867,6 +867,7 @@ func to_dict() -> Dictionary:
 		"generals": generals, "generals_recent": officers._recent, "next_general_id": next_general_id, "battles": battles,
 		"next_battle_id": next_battle_id, "tributes": tributes, "legacy": legacy.to_dict(), "civ": civ.to_dict(),
 		"realtime": realtime, "day": day, "year0": year0, "campaign": campaign.to_dict(), "fronts": fronts.to_dict(), "history": history.to_dict(),
+		"settle_queue": economy.settle_queue,
 	}
 
 
@@ -984,6 +985,7 @@ func load_from(path: String) -> Error:
 	year0 = float(d.get("year0", year))
 	campaign.load_dict(d.get("campaign", {}))
 	fronts.load_dict(d.get("fronts", {}))
+	economy.settle_queue = (d.get("settle_queue", []) as Array).map(func(e): return [int(e[0]), int(e[1])])
 	history.register_events()
 	history.load_dict(d.get("history", {"on": false}))
 	military._reach_day = -1
