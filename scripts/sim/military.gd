@@ -504,7 +504,7 @@ func step_targets(nid: int, pid: int, naval := false) -> Array:
 		# ships hug the coast and cross the sea lanes, never go inland
 		var sea: Array = []
 		for q in sim.neighbors_of(pid):
-			if sim.map.get_province(q).get("coastal", false):
+			if sim.map.get_province(q).get("coastal", false) and (not sim.sea_routes.loaded or sim.sea_routes.has_route(pid, q)):
 				sea.append(q)
 		sea.append_array(sim.sea_links.get(pid, []))
 		return sea

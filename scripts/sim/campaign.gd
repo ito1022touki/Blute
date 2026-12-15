@@ -121,6 +121,8 @@ func days_to_end(u: Dictionary) -> float:
 ## Where a unit stands on the map now, between provinces while it marches.
 ## frac is the part of the current day already gone (for smooth drawing).
 func visual_pos(u: Dictionary, frac := 0.0) -> Vector2:
+	if sim.sea_routes.loaded and m().is_naval(u):
+		return _ship_pos(u, frac)
 	var p := int(u["p"])
 	var here: Vector2 = sim.map.get_province(p)["center"]
 	var rv = u.get("rv")
@@ -140,6 +142,36 @@ func visual_pos(u: Dictionary, frac := 0.0) -> Vector2:
 		return _wrap_lerp(here, there, 0.2)
 	var t2 := clampf((float(u.get("leg", 0.0)) + frac) / maxf(float(u.get("legn", 1.0)), 0.1), 0.0, 1.0)
 	return _wrap_lerp(here, there, t2)
+
+
+## A ship's place: at its harbor, or along the water lane while it sails
+## (drawing only; the timing is the same as on land).
+func _ship_pos(u: Dictionary, frac: float) -> Vector2:
+	var p := int(u["p"])
+	var here: Vector2 = sim.sea_routes.harbor(p, sim.map.get_province(p)["center"])
+	var rv = u.get("rv")
+	if rv is Array and (rv as Array).size() == 3:
+		var t := clampf((float(rv[2]) + frac) / maxf(float(rv[1]), 0.1), 0.0, 1.0)
+		return _lane_point(int(rv[0]), p, _ease(t), here)
+	var path: Array = u.get("path", [])
+	if path.is_empty():
+		return here
+	var to := int(path[0])
+	if int(u.get("legto", -1)) != to:
+		return here
+	if in_fight(u):
+		return _lane_point(p, to, 0.2, here)
+	var t2 := clampf((float(u.get("leg", 0.0)) + frac) / maxf(float(u.get("legn", 1.0)), 0.1), 0.0, 1.0)
+	return _lane_point(p, to, t2, here)
+
+
+## Point on the lane a->b, shifted by a whole map width if needed so it sits next to a's harbor.
+func _lane_point(a: int, b: int, t: float, fallback: Vector2) -> Vector2:
+	if not sim.sea_routes.has_route(a, b):
+		return fallback
+	var start: Vector2 = sim.sea_routes.harbor(a, fallback)
+	var pt := sim.sea_routes.point_on(a, b, t, fallback)
+	return pt + (start - sim.sea_routes.lane_start(a, b, start))
 
 
 func _ease(t: float) -> float:

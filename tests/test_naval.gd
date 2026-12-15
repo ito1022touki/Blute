@@ -1,0 +1,110 @@
+extends SceneTree
+## Ships keep to the water: every naval step is a sea lane with a water route,
+## no lane point lies on land, and a ship is drawn on the water at its harbor
+## and while it sails.
+var fails := 0
+
+func ok(c: bool, what: String) -> void:
+	if not c:
+		fails += 1
+		print("FAIL: ", what)
+	else:
+		print("ok: ", what)
+
+
+func wet(map: MapData, p: Vector2, slack := 0) -> bool:
+	for dy in range(-slack, slack + 1):
+		for dx in range(-slack, slack + 1):
+			if map.province_at(p + Vector2(dx, dy)) == 0:
+				return true
+	return false
+
+
+func _init() -> void:
+	var sim := Simulation.new()
+	sim.setup()
+	var sr = sim.sea_routes
+	ok(sr.loaded, "sea routes loaded")
+	ok(sr.routes.size() > 1000, "many sea lanes (%d)" % sr.routes.size())
+	# every lane point on water, every harbor on water
+	var bad := 0
+	for k in sr.routes:
+		for p in sr.routes[k]:
+			if not wet(sim.map, p):
+				bad += 1
+	ok(bad == 0, "no lane point on land (%d bad)" % bad)
+	var badh := 0
+	for pid in sr.harbors:
+		if not wet(sim.map, sr.harbors[pid]):
+			badh += 1
+	ok(badh == 0 and sr.harbors.size() > 1000, "every harbor on water (%d bad of %d)" % [badh, sr.harbors.size()])
+	# every naval step is a routed pair, and so is every sea crossing
+	var unrouted := 0
+	var steps := 0
+	for pid in range(1, sim.map.max_id + 1):
+		if not sim.map.get_province(pid).get("coastal", false):
+			continue
+		for q in sim.military.step_targets(1, pid, true):
+			steps += 1
+			if not sr.has_route(pid, int(q)):
+				unrouted += 1
+	for a in sim.sea_links:
+		for b in sim.sea_links[a]:
+			if not sr.has_route(int(a), int(b)):
+				unrouted += 1
+	ok(steps > 1000 and unrouted == 0, "every naval step has a water route (%d steps, %d not)" % [steps, unrouted])
+
+	# a real ship in a game, sailing
+	sim.new_game("res://data/scenarios/ancient.json", "ROM", 7)
+	var me := sim.nation_by_tag("ROM")
+	var t := -1
+	for i in sim.rules.units.size():
+		if bool(sim.rules.units[i].get("naval", false)):
+			t = i
+			break
+	var port := 0
+	for p in sim.provinces_of(me.id):
+		if sim.map.get_province(p).get("coastal", false) and sim.military.step_targets(me.id, p, true).size() > 0:
+			port = p
+			break
+	ok(t >= 0 and port > 0, "a ship type and a port")
+	var u := sim.military._new_unit(me.id, t, port)
+	u["p"] = port
+	var here := sim.campaign.visual_pos(u, 0.0)
+	ok(wet(sim.map, here), "a ship in port is drawn on water")
+	var drawn_bad := 0
+	var drawn := 0
+	for q in sim.military.step_targets(me.id, port, true):
+		u["path"] = [int(q)]
+		u["legto"] = int(q)
+		u["legn"] = 4.0
+		for i in 9:
+			u["leg"] = float(i) * 0.5
+			var at := sim.campaign.visual_pos(u, 0.0)
+			drawn += 1
+			if not wet(sim.map, at, 1):
+				drawn_bad += 1
+				print("  land at ", at, " ", port, "->", q)
+	ok(drawn > 0 and drawn_bad == 0, "a sailing ship is drawn on water (%d of %d on land)" % [drawn_bad, drawn])
+	# a path ordered across the sea uses only lanes
+	u["path"] = []
+	u.erase("legto")
+	var far := 0
+	for p in range(1, sim.map.max_id + 1):
+		var pv: Dictionary = sim.map.get_province(p)
+		if pv.get("coastal", false) and sr.harbors.has(p) and p != port and sim.military.passable(me.id, p):
+			if (pv["center"] as Vector2).distance_to(sim.map.get_province(port)["center"]) > 150.0:
+				var path := sim.military.find_path(me.id, port, p, 2500, true)
+				if path.size() >= 3:
+					far = p
+					var prev := port
+					var lanes := true
+					for s in path:
+						if not sr.has_route(prev, int(s)):
+							lanes = false
+						prev = int(s)
+					ok(lanes, "a %d-step voyage keeps to the sea lanes" % path.size())
+					break
+	ok(far > 0, "found a voyage")
+	print("FAILURES: %d" % fails)
+	quit()

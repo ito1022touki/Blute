@@ -396,8 +396,11 @@ func _note_moves() -> void:
 		if chain.size() < 2 or chain.size() > 14 or int(chain[0]) != q or int(chain[-1]) != p:
 			chain = [q, p]
 		var pts := []
-		for pid in chain:
-			pts.append(map_data.get_province(int(pid))["center"])
+		if sim.civ.is_naval(u) and sim.sea_routes.loaded:
+			pts = _ship_lane(chain)
+		else:
+			for pid in chain:
+				pts.append(map_data.get_province(int(pid))["center"])
 		var far := false
 		for i in range(1, pts.size()):
 			if (pts[i - 1] as Vector2).distance_to(pts[i]) > SLIDE_MAX:
@@ -463,6 +466,23 @@ func _walk_end(id) -> float:
 
 ## Where a walking unit stands now. A march starts gently and settles at the
 ## end; the provinces in between are passed at an even pace.
+## Points a ship sails through along a chain of provinces: harbor to harbor by the water lanes.
+func _ship_lane(chain: Array) -> Array:
+	var pts := [sim.sea_routes.harbor(int(chain[0]), map_data.get_province(int(chain[0]))["center"])]
+	for i in range(1, chain.size()):
+		var a := int(chain[i - 1])
+		var b := int(chain[i])
+		var lane: PackedVector2Array = sim.sea_routes.route(a, b)
+		var hb: Vector2 = sim.sea_routes.harbor(b, map_data.get_province(b)["center"])
+		if lane.size() >= 2:
+			var shift: Vector2 = (pts[-1] as Vector2) - lane[0]   # keep the chain continuous across the map edge
+			for j in range(1, lane.size()):
+				pts.append(lane[j] + shift)
+		else:
+			pts.append(hb)
+	return pts
+
+
 func _slide_pos(id, now: float) -> Vector2:
 	var legs: Array = _slide[id]
 	if slide_freeze >= 0.0:
@@ -816,9 +836,12 @@ func _draw_civ() -> void:
 			continue
 		var c4: Vector2 = map_data.get_province(int(u["p"]))["center"]
 		var uid := int(u["id"])
+		var ship := sim.civ.is_naval(u)
+		if ship and sim.sea_routes.loaded:
+			c4 = sim.sea_routes.harbor(int(u["p"]), c4)   # ships ride at their harbor, on the water
 		if _slide.has(uid):
 			c4 = _slide_pos(uid, now)
-		if sim.civ.is_naval(u):
+		if ship and not sim.sea_routes.loaded:
 			c4 += Vector2(0, 9.0 / zoom)
 		c4 += _a_off.get(uid, Vector2.ZERO) as Vector2
 		c4.y += _bob(uid, now) / zoom
@@ -921,6 +944,8 @@ func _group(spots: Array, zoom: float, reach := 1.0) -> Array:
 						var uj: Dictionary = spots[j][0]
 						if int(uj["n"]) != int(u["n"]) or _apart(uj):
 							continue
+						if sim.civ.is_naval(uj) != sim.civ.is_naval(u):
+							continue   # a fleet and an army never merge into one mark (it would sit on the shore)
 						if (spots[j][2] as Vector2).distance_to(ci) <= r:
 							taken[j] = true
 							members.append(j)
@@ -1515,7 +1540,7 @@ func _draw_rt() -> void:
 		if absf(at0.x - last.x) > 0.05 and absf(at0.x - last.x) < w * 0.5:
 			_face[uid] = -1.0 if at0.x > last.x else 1.0
 		_rt_seen[uid] = at0
-		if sim.civ.is_naval(u):
+		if sim.civ.is_naval(u) and not sim.sea_routes.loaded:
 			at0 += Vector2(0, 9.0 / zoom)
 		if fx > 0 and not (u["path"] as Array).is_empty() and not sim.campaign.in_fight(u):
 			at0.y -= absf(sin(now * 9.0 + float(uid))) * 1.6 / zoom   # marching step
