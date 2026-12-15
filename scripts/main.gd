@@ -587,7 +587,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			if mb.pressed:
 				_right_press = mb.position
 			elif mb.position.distance_to(_right_press) < 6.0:
-				_order_move(map_view.province_at_world(get_global_mouse_position()))
+				var rp := map_view.province_at_world(get_global_mouse_position())
+				if sim.realtime:     # warships: a click on open water or a ship there goes to the nearest harbor
+					rp = preload("res://scripts/sim/fleets.gd").sea_click(sim, map_view.to_local(get_global_mouse_position()), rp, unit_layer.selected_ids)
+				_order_move(rp)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var key := (event as InputEventKey).keycode
 		if ui.has_dialog():

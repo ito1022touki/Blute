@@ -135,6 +135,10 @@ func _init() -> void:
 		sim.units.erase(army)
 		sim.units.erase(land)
 		sim.military.mark_dirty()
+	# a right-click on open water (or on a ship lying there) sends a picked warship to that harbor
+	var hpt: Vector2 = sim.sea_routes.harbors.get(spot, Vector2.ZERO)
+	ok(Fleets.sea_click(sim, hpt, 0, {int(a["id"]): true}) == spot, "a right-click on the water by %s goes there" % sim.place_name(spot))
+	ok(Fleets.sea_click(sim, hpt, 0, {}) == 0, "with no warship picked a water click is no order")
 	# warships meet: they fight
 	var raider := sim.military._new_unit(foe.id, t, spot)
 	sim.military.mark_dirty()

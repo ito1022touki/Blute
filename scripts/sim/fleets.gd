@@ -479,3 +479,35 @@ static func boat_demo(sim, n) -> Array:
 	var s: Dictionary = sim.military._new_unit(n.id, ship, port)
 	sim.military.mark_dirty()
 	return [int(a["id"]), int(s["id"]), port]
+
+
+## A right-click for picked warships (Civ style): on open water or on a ship
+## lying there, the nearest harbor point is the target. Returns pid unchanged
+## when no warship is picked or the click is on a coast already.
+static func sea_click(sim, at: Vector2, pid: int, picked) -> int:
+	var naval := false
+	for uid in picked:
+		var u: Dictionary = sim.military.find_unit(int(uid))
+		if not u.is_empty() and sim.military.is_naval(u):
+			naval = true
+			break
+	if not naval or not sim.sea_routes.loaded:
+		return pid
+	if pid > 0 and sim.sea_routes.harbors.has(pid):
+		var hp: Vector2 = sim.sea_routes.harbors[pid]
+		if hp.distance_to(at) < 60.0:
+			return pid
+	if pid > 0 and sim.map.get_province(pid).get("coastal", false) and not sim.map.get_province(pid).get("sea", false):
+		return pid
+	var w := float(sim.map.width)
+	var best := pid
+	var bd := 160.0
+	for h in sim.sea_routes.harbors:
+		var p: Vector2 = sim.sea_routes.harbors[h]
+		var dx := absf(p.x - at.x)
+		dx = minf(dx, w - dx)
+		var d := Vector2(dx, p.y - at.y).length()
+		if d < bd:
+			bd = d
+			best = int(h)
+	return best
