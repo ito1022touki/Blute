@@ -71,6 +71,16 @@ static func effects(eff: Dictionary, sim: Simulation) -> String:
 	for k in eff:
 		var v = eff[k]
 		match k:
+			"transform":
+				var t := sim.history._def(String(v))
+				if not t.is_empty():
+					var st: Dictionary = t["bonus"].get("stats", {})
+					var bits := []
+					for sk in st:
+						bits.append("%s +%d%%" % [{"tax": "세금", "manpower": "인력", "combat": "전투력", "production": "생산"}.get(sk, sk), int(round(float(st[sk]) * 100.0))])
+					lines.append_array(bits)
+			"keep_course":
+				lines.append("안정 −8, 30년간 세금 −8%")
 			"gold":
 				lines.append("금 %s" % signed(float(v)))
 			"stability":

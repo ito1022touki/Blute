@@ -2492,6 +2492,9 @@ func _live_battle(f: Dictionary, me: NationRegistry.Nation) -> void:
 		var winner := an if odds > 0.5 else dn
 		lead = "%s 우세" % (winner.name if winner else "?")
 	var mine_ahead := (odds > 0.5 and ours_a) or (odds < 0.5 and ours_d)
+	if DisplayPrefs.simple():
+		_live_battle_simple(f, an, dn, ours_a, ours_d, odds, me)
+		return
 	var lead_l := UiTheme.label("%s (공격 측 %d%%)" % [lead, int(round(odds * 100.0))], "", true)
 	if ours_a or ours_d:
 		lead_l.add_theme_color_override("font_color", UiTheme.GOOD if mine_ahead else (UiTheme.BAD if absf(odds - 0.5) >= 0.06 else UiTheme.IVORY))
@@ -2537,6 +2540,100 @@ func _live_battle(f: Dictionary, me: NationRegistry.Nation) -> void:
 	if ours_a:
 		var hb := UiTheme.icon_button("hold", "공격 멈추고 물러나기", 18, "GhostButton")
 		hb.tooltip_text = "이 전투에서 우리 부대를 빼서 왔던 곳에 세웁니다. 조직력을 잃지 않고 빠집니다."
+		hb.pressed.connect(func():
+			for u in sim.campaign.attackers_of(f):
+				if int(u["n"]) == me.id:
+					sim.campaign.halt(u)
+			refresh())
+		_prov_box.add_child(hb)
+
+
+## The battle for a newcomer: one tug-of-war bar (who is pushing whom), one
+## word for how it will likely end, the three biggest reasons, and one thing
+## the player can do about it. The full numbers stay in the detailed view.
+func _live_battle_simple(f: Dictionary, an: NationRegistry.Nation, dn: NationRegistry.Nation,
+		ours_a: bool, ours_d: bool, odds: float, me: NationRegistry.Nation) -> void:
+	var involved := ours_a or ours_d
+	# combine strength and order into one "fighting power" per side
+	var pa := float(f.get("a_str", 1.0)) * (0.35 + 0.65 * float(f.get("a_org", 1.0)))
+	var pd := float(f.get("d_str", 1.0)) * (0.35 + 0.65 * float(f.get("d_org", 1.0)))
+	var share := clampf(0.5 * odds + 0.5 * (pa / maxf(pa + pd, 0.001)), 0.04, 0.96)
+	var ca: Color = UiTheme.GOOD if ours_a else (UiTheme.BAD if involved else (an.color if an else UiTheme.IVORY))
+	var cd: Color = UiTheme.GOOD if ours_d else (UiTheme.BAD if involved else (dn.color if dn else UiTheme.IVORY))
+	var names := _hbox(6)
+	var la := UiTheme.label("공격: %s" % (an.name if an else "?"), "Caption", true)
+	la.add_theme_color_override("font_color", ca)
+	la.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var ld := UiTheme.label("방어: %s" % (dn.name if dn else "?"), "Caption", true)
+	ld.add_theme_color_override("font_color", cd)
+	ld.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ld.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	names.add_child(la)
+	names.add_child(ld)
+	_prov_box.add_child(names)
+	var tug := HBoxContainer.new()
+	tug.add_theme_constant_override("separation", 2)
+	tug.custom_minimum_size = Vector2(0, 16)
+	tug.tooltip_text = "왼쪽이 공격 측, 오른쪽이 방어 측입니다.\n자기 색이 더 넓은 쪽이 밀어붙이는 중입니다."
+	for part in [[share, ca], [1.0 - share, cd]]:
+		var r := ColorRect.new()
+		r.color = (part[1] as Color).darkened(0.15)
+		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.size_flags_stretch_ratio = float(part[0])
+		r.mouse_filter = Control.MOUSE_FILTER_PASS
+		tug.add_child(r)
+	_prov_box.add_child(tug)
+	var word := ""
+	var col := UiTheme.IVORY
+	if absf(share - 0.5) < 0.07:
+		word = "팽팽합니다. 누가 먼저 지치느냐의 싸움입니다"
+	else:
+		var att_wins := share > 0.5
+		var winner := an if att_wins else dn
+		var sure := absf(share - 0.5) > 0.2
+		if involved:
+			var we_win := (att_wins and ours_a) or (not att_wins and ours_d)
+			word = ("▲ 이기고 있습니다" if not sure else "▲ 곧 이깁니다") if we_win else ("▼ 밀리고 있습니다" if not sure else "▼ 질 것 같습니다")
+			col = UiTheme.GOOD if we_win else UiTheme.BAD
+		else:
+			word = "%s 쪽이 %s" % [winner.name if winner else "?", "크게 이기는 중" if sure else "조금 앞섭니다"]
+	var wl := UiTheme.label(word, "", true)
+	wl.add_theme_color_override("font_color", col)
+	_prov_box.add_child(wl)
+	# the three biggest reasons, in plain words
+	var lines := []
+	for side in [["mods_a", ours_a, ours_d, an], ["mods_d", ours_d, ours_a, dn]]:
+		for md in f.get(side[0], []):
+			var v := float(md[1])
+			if absf(v) < 5.0:
+				continue
+			lines.append([absf(v), String(md[0]), v > 0.0, side[1], side[2], side[3]])
+	lines.sort_custom(func(x, y): return float(x[0]) > float(y[0]))
+	for i in mini(3, lines.size()):
+		var ln: Array = lines[i]
+		var helps_side: bool = ln[2]
+		var helps_us: bool = (helps_side and ln[3]) or (not helps_side and ln[4])
+		var hurts_us: bool = (helps_side and ln[4]) or (not helps_side and ln[3])
+		var sn: NationRegistry.Nation = ln[5]
+		var mark := "▲" if helps_us else ("▼" if hurts_us else "·")
+		var l := UiTheme.label("%s %s %s %s" % [mark, sn.name if sn else "?", ln[1], "도움" if helps_side else "불리"], "Caption", true)
+		l.add_theme_color_override("font_color", UiTheme.GOOD if helps_us else (UiTheme.BAD if hurts_us else UiTheme.IVORY_DIM))
+		_prov_box.add_child(l)
+	if involved:
+		var we_lose := (share < 0.43 and ours_a) or (share > 0.57 and ours_d)
+		var tip := ""
+		if we_lose and ours_a:
+			tip = "물러나면 병력을 지킬 수 있습니다. 옆 땅에서도 함께 치면 유리해집니다."
+		elif we_lose:
+			tip = "옆 땅의 부대를 이곳으로 보내 버티세요. 무너지면 한 칸 물러납니다."
+		elif ours_a:
+			tip = "이대로 두면 됩니다. 적이 무너지면 이 땅으로 들어갑니다."
+		else:
+			tip = "이대로 버티면 됩니다."
+		_prov_box.add_child(UiTheme.label(tip, "Caption", true))
+	if ours_a:
+		var hb := UiTheme.icon_button("hold", "물러나기", 18, "GhostButton")
+		hb.tooltip_text = "이 전투에서 우리 부대를 빼서 왔던 곳에 세웁니다."
 		hb.pressed.connect(func():
 			for u in sim.campaign.attackers_of(f):
 				if int(u["n"]) == me.id:
@@ -5055,6 +5152,10 @@ func _sound_panel() -> Control:
 			DisplayPrefs.set_int("auto_build", v)
 			if sim != null:
 				sim.player_auto_build = v == 1))
+	box.add_child(_choice_row("역사 흐름", "켜면 나라들이 실제 역사에서 싸운 상대와 그 무렵에 싸우려 하고, 큰 나라는 역사의 그 해에 이름과 왕조가 바뀝니다. 국경을 억지로 옮기지는 않습니다.",
+		[[1, "역사대로"], [0, "자유롭게"]], 1 if sim.history.on else 0,
+		{1: "로마는 마케도니아와 카르타고를, 한은 흉노를 노립니다. 당신의 나라도 역사의 갈림길을 만납니다", 0: "나라들이 힘과 이웃만 보고 움직입니다"},
+		func(v: int): sim.history.on = v == 1))
 	box.add_child(_choice_row("큰 순간", "전쟁 선포, 수도 함락, 나라의 멸망, 불가사의 완성 같은 드문 일을 몇 초 동안 화면 가득 보여 줍니다. 클릭하면 바로 넘어갑니다.",
 		DisplayPrefs.MOMENTS, DisplayPrefs.get_int("moments", 1, 0, 1),
 		{1: "드문 큰일이 생기면 화면 가득 보여 줍니다", 0: "알림과 소식으로만 알려 줍니다"},

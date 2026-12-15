@@ -1514,26 +1514,32 @@ func _draw_fronts(zoom: float, view: Rect2, shifts: Array, now: float, fx: int) 
 			var thr := {}
 			for p in info["line"]:
 				thr[p] = fr.threat_at(nid, vs, int(p))
-			for pr in info["pairs"]:
-				var p := int(pr[0])
-				var c1: Vector2 = map_data.get_province(p)["center"]
-				var c2: Vector2 = sim.campaign._wrap_lerp(c1, map_data.get_province(int(pr[1]))["center"], 1.0)
-				var d := c2 - c1
-				if d.length() < 0.5:
-					continue
-				var mid := c1 + d * 0.5
-				var perp := Vector2(-d.y, d.x).normalized() * clampf(d.length() * 0.42, 4.0, 60.0)
-				var t := float(thr.get(p, 0.0))
-				var h := float(held.get(p, 0.0))
-				var col := FRONT_OK if h >= t * 0.95 and h > 0.0 else (FRONT_THIN if h >= t * 0.55 and h > 0.0 else FRONT_BAD)
-				if t <= 0.01 and h > 0.0:
-					col = FRONT_OK
+			# one continuous line along the border: the midpoints of neighbouring
+			# (ours, theirs) pairs are joined, so the front reads as a line, not sticks
+			var pairs: Array = info["pairs"]
+			var ckey := "%d:%d:%d" % [int(a["id"]), vs, sim.day]
+			var cached: Array = _front_cache.get(ckey, [])
+			if cached.is_empty():
+				cached = _front_segments(pairs, thr, held)
+				if _front_cache.size() > 32:
+					_front_cache.clear()
+				_front_cache[ckey] = cached
+			for pass_i in 2:
+				for sg in cached[0]:
+					for dx in shifts:
+						var o := Vector2(dx, 0)
+						var m1: Vector2 = sg[0] + o
+						if not view.grow(120).has_point(m1):
+							continue
+						if pass_i == 0:
+							draw_line(m1, sg[1] + o, Color(0.05, 0.03, 0.02, 0.85), w + 2.6 / zoom, true)
+						else:
+							draw_line(m1, sg[1] + o, sg[2], w, true)
+			for dt in cached[1]:
 				for dx in shifts:
-					var m2 := mid + Vector2(dx, 0)
-					if not view.grow(80).has_point(m2):
-						continue
-					draw_line(m2 - perp, m2 + perp, Color(0.05, 0.03, 0.02, 0.85), w + 2.6 / zoom, true)
-					draw_line(m2 - perp, m2 + perp, col, w, true)
+					var m: Vector2 = dt[0] + Vector2(dx, 0)
+					if view.grow(80).has_point(m):
+						draw_circle(m, w * 0.5, dt[1])
 			if bool(a["fb"]):
 				for p in fr.fallback_line(nid, vs):
 					var c: Vector2 = map_data.get_province(int(p))["center"]
@@ -1547,6 +1553,62 @@ func _draw_fronts(zoom: float, view: Rect2, shifts: Array, now: float, fx: int) 
 
 
 var _route_cache := {}
+
+
+var _front_cache := {}
+
+
+## One continuous line along the border: the midpoints of neighbouring
+## (ours, theirs) pairs are joined, so the front reads as a line, not sticks.
+## Returns [segments [from, to, colour], dots [at, colour]]; kept for a day.
+func _front_segments(pairs: Array, thr: Dictionary, held: Dictionary) -> Array:
+	var mids := []
+	var cols := []
+	for pr in pairs:
+		var p := int(pr[0])
+		var c1: Vector2 = map_data.get_province(p)["center"]
+		var c2: Vector2 = sim.campaign._wrap_lerp(c1, map_data.get_province(int(pr[1]))["center"], 1.0)
+		mids.append(c1 + (c2 - c1) * 0.5)
+		var t := float(thr.get(p, 0.0))
+		var h := float(held.get(p, 0.0))
+		var col := FRONT_OK if h >= t * 0.95 and h > 0.0 else (FRONT_THIN if h >= t * 0.55 and h > 0.0 else FRONT_BAD)
+		if t <= 0.01 and h > 0.0:
+			col = FRONT_OK
+		cols.append(col)
+	var linked := {}
+	var segs := []
+	for i in pairs.size():
+		for j in range(i + 1, pairs.size()):
+			var a0 := int(pairs[i][0])
+			var a1 := int(pairs[i][1])
+			var b0 := int(pairs[j][0])
+			var b1 := int(pairs[j][1])
+			var join := (a0 == b0 and a1 in sim.neighbors_of(b1)) or (a1 == b1 and a0 in sim.neighbors_of(b0))
+			if not join:
+				continue
+			var m1: Vector2 = mids[i]
+			var m2: Vector2 = sim.campaign._wrap_lerp(m1, mids[j], 1.0)
+			if m1.distance_to(m2) > 160.0:
+				continue
+			linked[i] = true
+			linked[j] = true
+			var worse: Color = cols[i] if _front_rank(cols[i]) < _front_rank(cols[j]) else cols[j]
+			segs.append([m1, m2, worse])
+	var dots := []
+	for i in pairs.size():
+		if linked.has(i):
+			dots.append([mids[i], cols[i]])
+			continue
+		var c1: Vector2 = map_data.get_province(int(pairs[i][0]))["center"]
+		var d: Vector2 = (mids[i] - c1) * 2.0
+		var perp := Vector2(-d.y, d.x).normalized() * clampf(d.length() * 0.35, 4.0, 40.0)
+		segs.append([mids[i] - perp, mids[i] + perp, cols[i]])
+	return [segs, dots]
+
+
+## Red is worse than gold, gold worse than green: a joined stretch shows the worse end.
+func _front_rank(c: Color) -> int:
+	return 0 if c == FRONT_BAD else (1 if c == FRONT_THIN else 2)
 
 
 ## The arrow follows the land the offensive will cross, smoothed into a sweep.

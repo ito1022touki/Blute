@@ -40,6 +40,7 @@ var rulers: Rulers
 var legacy: Legacy
 var campaign: Campaign
 var fronts: Fronts
+var history: History
 
 ## Real time with pause (the game): days pass, armies march and fight day by day,
 ## the economy runs monthly and the slow world (politics, diplomacy, rulers) in
@@ -114,6 +115,7 @@ func _init() -> void:
 	legacy = Legacy.new(self)
 	campaign = Campaign.new(self)
 	fronts = Fronts.new(self)
+	history = History.new(self)
 
 
 ## Load rules and map once. Pass an already loaded MapData to share it with the view.
@@ -160,6 +162,8 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 	civ.reset()
 	campaign.reset()
 	fronts.reset()
+	history.reset()
+	history.register_events()
 	recruit_queue.clear()
 	wars.clear()
 	if diplomacy != null:
@@ -280,6 +284,7 @@ func end_turn() -> void:
 	turn += 1
 	year += float(rules.eras[era]["years_per_turn"])
 	legacy.process_turn()
+	history.monthly()
 	_record_stats()
 	turn_finished.emit(turn)
 
@@ -341,6 +346,7 @@ func _month() -> void:
 			politics.nation_review(n)
 	if mi % 12 == 0:
 		economy.process_year()
+	history.monthly()
 	if mi % MONTHS_PER_TURN == 0:
 		_decade()
 	_stat_cache.clear()
@@ -639,6 +645,10 @@ func apply_effects(n: NationRegistry.Nation, eff: Dictionary) -> void:
 					n.techs[v] = true
 			"ruler_trait":
 				rulers.add_trait(n, String(v))
+			"transform":
+				history.transform(n, String(v))
+			"keep_course":
+				history.keep_course(n, String(v))
 			"build":
 				var idx: int = rules.building_index.get(v, -1)
 				if idx >= 0 and n.capital > 0:
@@ -803,7 +813,7 @@ func to_dict() -> Dictionary:
 		"alliances": alliances, "log": log_lines, "pending_events": pending_events, "events_seen": events_seen,
 		"generals": generals, "generals_recent": officers._recent, "next_general_id": next_general_id, "battles": battles,
 		"next_battle_id": next_battle_id, "tributes": tributes, "legacy": legacy.to_dict(), "civ": civ.to_dict(),
-		"realtime": realtime, "day": day, "year0": year0, "campaign": campaign.to_dict(), "fronts": fronts.to_dict(),
+		"realtime": realtime, "day": day, "year0": year0, "campaign": campaign.to_dict(), "fronts": fronts.to_dict(), "history": history.to_dict(),
 	}
 
 
@@ -921,6 +931,8 @@ func load_from(path: String) -> Error:
 	year0 = float(d.get("year0", year))
 	campaign.load_dict(d.get("campaign", {}))
 	fronts.load_dict(d.get("fronts", {}))
+	history.register_events()
+	history.load_dict(d.get("history", {"on": false}))
 	civ.load_dict(d.get("civ", {}))
 	if d.has("legacy"):
 		legacy.load_dict(d["legacy"])

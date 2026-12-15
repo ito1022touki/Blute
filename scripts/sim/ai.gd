@@ -297,6 +297,8 @@ func _war(n: NationRegistry.Nation, scale := 1.0) -> void:
 	if amb.has("homeland"):
 		for pid in sim.legacy.missing_cores(n):
 			lost[sim.nations.owner_of[pid]] = true
+	if sim.history.on and not sim.history.active_goals(n).is_empty():
+		chance *= 1.8   # history had a war for this realm about now
 	if sim.rng.randf() > chance:
 		return
 	var mine := strength_with_allies(n.id)
@@ -316,7 +318,9 @@ func _war(n: NationRegistry.Nation, scale := 1.0) -> void:
 		var ratio := mine / maxf(theirs, 0.1)
 		var rel := sim.diplomacy.relation(n.id, o)
 		var score := ratio
-		var wanted: bool = o == rival or lost.has(o)
+		var hw := sim.history.war_weight(n, o)
+		score *= hw
+		var wanted: bool = o == rival or lost.has(o) or hw > 1.5
 		if n.claims.has(o) or wanted:
 			score *= 1.6
 		if wanted:
@@ -327,7 +331,7 @@ func _war(n: NationRegistry.Nation, scale := 1.0) -> void:
 			score *= 1.3
 		if busy == 1 and not wanted:
 			score *= 0.6
-		var need := 1.15 if wanted else 1.5
+		var need := (0.95 if hw > 1.5 else 1.15) if wanted else 1.5
 		if o == sim.player and calm > 10 and sim.civ != null and sim.civ.on():
 			# a long peace makes the player's land the tempting one
 			need = maxf(1.1, need - float(calm - 10) * 0.02)

@@ -117,6 +117,8 @@ static func auto_build() -> bool:
 
 
 static func moments() -> bool:
+	if OS.get_cmdline_user_args().has("--nomoment=1"):
+		return false   # screenshots of a long run
 	return get_int("moments", 1, 0, 1) == 1
 
 

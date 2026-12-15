@@ -45,6 +45,7 @@ func _init(s: Simulation) -> void:
 
 func reset() -> void:
 	armies.clear()
+	custom.clear()
 	_next = 1
 	_line_cache.clear()
 
@@ -773,12 +774,13 @@ func _ai_target(n: NationRegistry.Nation, vs: int) -> int:
 # ------------------------------------------------------------------ save
 
 func to_dict() -> Dictionary:
-	return {"armies": armies, "next": _next}
+	return {"armies": armies, "next": _next, "custom": custom}
 
 
 func load_dict(d: Dictionary) -> void:
 	reset()
 	armies = d.get("armies", [])
+	custom = d.get("custom", [])
 	for a in armies:
 		for k in ["id", "n", "gen", "vs", "arrow", "dec"]:
 			a[k] = int(a.get(k, 0))
@@ -802,6 +804,70 @@ const TEMPLATES := [
 	["공성 군단", "성벽 있는 도시를 빨리 떨어뜨립니다", {"spear": 3, "missile": 2, "siege": 2}],
 	["정예 군단", "비싸지만 가장 강합니다. 중보병과 중기병", {"heavy_inf": 4, "heavy_cav": 2, "missile": 2}],
 ]
+
+
+## Classes a player can put in a design, in the order the designer lists them.
+const DESIGN_CLASSES := ["spear", "levy", "missile", "heavy_inf", "light_cav", "heavy_cav", "horse_archer", "chariot", "elephant", "siege"]
+const DESIGN_MAX := 14     ## divisions in one design
+
+var custom := []           ## the player's own designs: [name, note, {class: count}]
+
+
+## Ready-made designs first, then the player's own.
+func templates() -> Array:
+	return TEMPLATES + custom
+
+
+## Save a design of the player's own; a design of the same name is replaced.
+## Returns its index in templates().
+func save_design(name: String, want: Dictionary) -> int:
+	var clean := {}
+	var total := 0
+	for cls in want:
+		var c := clampi(int(want[cls]), 0, DESIGN_MAX)
+		if c > 0 and cls in DESIGN_CLASSES:
+			clean[cls] = c
+			total += c
+	if total == 0:
+		return -1
+	name = name.strip_edges().left(16)
+	if name == "":
+		name = "나의 편제 %d" % (custom.size() + 1)
+	for i in custom.size():
+		if String(custom[i][0]) == name:
+			custom[i] = [name, "직접 짠 편제", clean]
+			return TEMPLATES.size() + i
+	custom.append([name, "직접 짠 편제", clean])
+	return TEMPLATES.size() + custom.size() - 1
+
+
+func delete_design(ti: int) -> void:
+	var i := ti - TEMPLATES.size()
+	if i >= 0 and i < custom.size():
+		custom.remove_at(i)
+
+
+## A design in plain numbers for the designer: attack, defence, speed, upkeep.
+func design_stats(n: NationRegistry.Nation, want: Dictionary) -> Dictionary:
+	var att := 0.0
+	var dfn := 0.0
+	var spd := 99.0
+	var cost := 0.0
+	var count := 0
+	for cls in want:
+		var c := int(want[cls])
+		if c <= 0:
+			continue
+		var t := type_for(n, cls)
+		if t < 0:
+			continue
+		var d: Dictionary = sim.rules.units[t]
+		att += float(d.get("attack", 1)) * c
+		dfn += float(d.get("defense", 1)) * c
+		spd = minf(spd, float(d.get("moves", 1)))
+		cost += float(d.get("upkeep", 1.0)) * c
+		count += c
+	return {"attack": att, "defense": dfn, "speed": 0.0 if count == 0 else spd, "cost": cost, "count": count}
 
 
 ## The best unit this nation can raise of a class (or a plain spearman).
@@ -833,7 +899,7 @@ func template_gap(a: Dictionary, ti: int) -> Array:
 			var cls2 := String(sim.rules.units[int(r["t"])].get("class", ""))
 			have[cls2] = int(have.get(cls2, 0)) + 1
 	var out := []
-	var want: Dictionary = TEMPLATES[ti][2]
+	var want: Dictionary = templates()[ti][2]
 	for cls in want:
 		var t := type_for(n, cls)
 		if t < 0:
@@ -850,7 +916,7 @@ func template_gap(a: Dictionary, ti: int) -> Array:
 ## the capital and join the army when ready. Returns [queued, still missing, why].
 func fill_template(a: Dictionary, ti: int) -> Array:
 	var n := sim.nation(int(a["n"]))
-	a["tmpl"] = String(TEMPLATES[ti][0])
+	a["tmpl"] = String(templates()[ti][0])
 	var queued := 0
 	var missing := 0
 	var why := ""

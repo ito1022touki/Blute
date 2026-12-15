@@ -1164,6 +1164,11 @@ func _save_screenshot(path: String) -> void:
 				if ui._moment_view != null and is_instance_valid(ui._moment_view):
 					ui._moment_view.free()
 				ui._moment_view = null
+				if opts.get("designer", "") == "1":
+					ui.army_bar._designer(ui.army_bar.sel)
+				if opts.has("hist"):
+					sim.politics.fire_event(n, sim.politics.event_by_id(String(opts["hist"])))
+					ui.show_next_event()
 				sim.day_frac = float(opts.get("frac", "0.5"))
 				if opts.get("focus", "") == "battle" and not sim.campaign.fights.is_empty():
 					var bf: Dictionary = sim.campaign.fights[0]
@@ -1714,12 +1719,12 @@ func _army_command(kind: String, aid: int) -> void:
 				var ti := int(kind.get_slice(":", 1))
 				var r := sim.fronts.fill_template(a, ti)
 				if int(r[0]) > 0:
-					ui.toast("%s: %s 훈련 %d개를 시작했습니다%s" % [a["name"], Fronts.TEMPLATES[ti][0], int(r[0]),
+					ui.toast("%s: %s 훈련 %d개를 시작했습니다%s" % [a["name"], sim.fronts.templates()[ti][0], int(r[0]),
 						("" if int(r[1]) == 0 else " (%d개는 아직 못 함: %s)" % [int(r[1]), r[2]])])
 				elif int(r[1]) > 0:
 					ui.toast("훈련할 수 없습니다: %s" % r[2])
 				else:
-					ui.toast("이미 %s 편성을 다 갖췄습니다" % Fronts.TEMPLATES[ti][0])
+					ui.toast("이미 %s 편성을 다 갖췄습니다" % sim.fronts.templates()[ti][0])
 	ui.army_bar._sig = ""
 	ui.army_bar.refresh()
 	unit_layer.queue_redraw()

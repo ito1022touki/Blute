@@ -200,14 +200,126 @@ func _build_orders(a: Dictionary) -> void:
 func _template_menu(anchor: Control, aid: int) -> void:
 	var pm := PopupMenu.new()
 	var a := sim.fronts.army(aid)
-	for i in Fronts.TEMPLATES.size():
-		var t: Array = Fronts.TEMPLATES[i]
+	var all := sim.fronts.templates()
+	for i in all.size():
+		var t: Array = all[i]
+		if i == Fronts.TEMPLATES.size():
+			pm.add_separator("내가 짠 편제")
 		var gap := sim.fronts.template_gap(a, i)
 		var need := 0
 		for g in gap:
 			need += int(g[1])
 		pm.add_item("%s  (모자람 %d)" % [t[0], need], i)
-		pm.set_item_tooltip(i, String(t[1]))
-	pm.id_pressed.connect(func(id: int): ui.army_command.emit("tmpl:%d" % id, aid))
+		pm.set_item_tooltip(pm.get_item_index(i), String(t[1]))
+	pm.add_separator()
+	pm.add_item("편제 직접 짜기…", 999)
+	pm.set_item_tooltip(pm.get_item_index(999), "어떤 부대를 몇 개 넣을지 직접 정해 나만의 편제를 만듭니다.")
+	pm.id_pressed.connect(func(id: int):
+		if id == 999:
+			_designer(aid)
+		else:
+			ui.army_command.emit("tmpl:%d" % id, aid))
 	add_child(pm)
 	pm.popup(Rect2i(Vector2i(anchor.get_screen_position()) - Vector2i(0, 190), Vector2i(260, 10)))
+
+
+## The division designer: how many of each kind of unit, with what the design
+## is good at in four plain numbers. Saving adds it to the makeup menu; with an
+## army picked it can also fill that army at once.
+func _designer(aid: int) -> void:
+	var me := sim.player_nation()
+	if me == null:
+		return
+	var dlg := AcceptDialog.new()
+	dlg.title = "편제 짜기"
+	dlg.theme = ui.root.theme
+	dlg.wrap_controls = false
+	dlg.size = Vector2i(520, 440)
+	dlg.add_theme_stylebox_override("panel", UiFrames.panel(true))
+	dlg.ok_button_text = "저장하고 이 군에 채우기" if aid > 0 else "저장"
+	dlg.add_cancel_button("닫기")
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	box.custom_minimum_size = Vector2(430, 0)
+	var name_row := HBoxContainer.new()
+	name_row.add_child(UiTheme.label("이름", "Caption"))
+	var name_edit := LineEdit.new()
+	name_edit.placeholder_text = "나의 편제 %d" % (sim.fronts.custom.size() + 1)
+	name_edit.max_length = 16
+	name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_row.add_child(name_edit)
+	box.add_child(name_row)
+	var want := {}
+	var a := sim.fronts.army(aid)
+	if not a.is_empty():
+		for u in sim.fronts.units_in(a):
+			var cls := String(sim.military.unit_def(u).get("class", ""))
+			if cls in Fronts.DESIGN_CLASSES:
+				want[cls] = int(want.get(cls, 0)) + 1
+	if want.is_empty():
+		want = {"spear": 4, "missile": 2}
+	var stats_l := UiTheme.label("", "Caption", true)
+	var total_l := UiTheme.label("", "", true)
+	var refresh_stats := func():
+		var st := sim.fronts.design_stats(me, want)
+		total_l.text = "사단 %d / %d" % [int(st["count"]), Fronts.DESIGN_MAX]
+		total_l.add_theme_color_override("font_color", UiTheme.BAD if int(st["count"]) > Fronts.DESIGN_MAX or int(st["count"]) == 0 else UiTheme.IVORY)
+		stats_l.text = "공격 %d   방어 %d   속도 %d   유지비 %.1f" % [int(st["attack"]), int(st["defense"]), int(st["speed"]), float(st["cost"])]
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	for cls in Fronts.DESIGN_CLASSES:
+		var t := sim.fronts.type_for(me, cls)
+		if t < 0 or String(sim.rules.units[t].get("class", "")) != cls:
+			continue   # this realm cannot raise it yet
+		var d: Dictionary = sim.rules.units[t]
+		var pic := TextureRect.new()
+		pic.texture = UnitArt.tex(String(d["id"]))
+		pic.custom_minimum_size = Vector2(34, 34)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.tooltip_text = String(d.get("desc", ""))
+		grid.add_child(pic)
+		var nm := UiTheme.label("%s  공%d 방%d" % [d["name"], int(d.get("attack", 1)), int(d.get("defense", 1))], "Caption")
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(nm)
+		var cnt := UiTheme.label(str(int(want.get(cls, 0))), "")
+		cnt.custom_minimum_size = Vector2(28, 0)
+		cnt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var btns := HBoxContainer.new()
+		for step in [-1, 1]:
+			var b := Button.new()
+			b.text = "−" if step < 0 else "+"
+			b.custom_minimum_size = Vector2(30, 26)
+			b.pressed.connect(func():
+				want[cls] = clampi(int(want.get(cls, 0)) + step, 0, Fronts.DESIGN_MAX)
+				cnt.text = str(int(want[cls]))
+				refresh_stats.call())
+			btns.add_child(b)
+			if step < 0:
+				btns.add_child(cnt)
+		grid.add_child(btns)
+		grid.add_child(Control.new())
+	box.add_child(grid)
+	box.add_child(total_l)
+	box.add_child(stats_l)
+	box.add_child(UiTheme.label("창병은 버티고, 궁병은 멀리서 깎고, 기병은 빠르게 돌파합니다. 많을수록 강하지만 유지비가 듭니다.", "Caption", true))
+	refresh_stats.call()
+	dlg.add_child(box)
+	dlg.confirmed.connect(func():
+		var st := sim.fronts.design_stats(me, want)
+		if int(st["count"]) > Fronts.DESIGN_MAX:
+			ui.toast("사단은 %d개까지 넣을 수 있습니다" % Fronts.DESIGN_MAX)
+			return
+		var ti := sim.fronts.save_design(name_edit.text, want)
+		if ti < 0:
+			ui.toast("부대를 하나 이상 넣으세요")
+			return
+		ui.toast("편제 '%s'를 저장했습니다" % sim.fronts.templates()[ti][0])
+		if aid > 0:
+			ui.army_command.emit("tmpl:%d" % ti, aid)
+		dlg.queue_free())
+	dlg.canceled.connect(func(): dlg.queue_free())
+	add_child(dlg)
+	dlg.popup_centered(Vector2i(520, 440))
+	dlg.size = Vector2i(520, 440)
