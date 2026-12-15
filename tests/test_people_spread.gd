@@ -153,6 +153,23 @@ func _initialize() -> void:
 			if iraq == 1:
 				check(fe.people_at(pid).size() >= 2, "a Seleucid province keeps some of the realm's mix")
 	check(iraq > 0 and iraq_arab == iraq, "Seleucid Mesopotamia is not Iranian (%d of %d)" % [iraq_arab, iraq])
+	var ana := 0
+	var ana_hel := 0
+	for pid in fresh.provinces_of(sel.id):
+		if String(fresh.map.get_province(pid)["country"]) == "TUR":
+			ana += 1
+			if Ethnicity.majority(fe.people_at(pid)) == "hellene":
+				ana_hel += 1
+	check(ana > 0 and ana_hel * 4 >= ana * 3, "Seleucid Anatolia is mostly Greek, not Iranian (%d of %d)" % [ana_hel, ana])
+	var pto := fresh.nation_by_tag("PTO")
+	var cyr := 0
+	var cyr_hel := 0
+	for pid in fresh.provinces_of(pto.id):
+		if String(fresh.map.get_province(pid)["country"]) == "CYN":
+			cyr += 1
+			if Ethnicity.majority(fe.people_at(pid)) == "hellene":
+				cyr_hel += 1
+	check(cyr > 0 and cyr_hel == cyr, "Ptolemaic Cyrene is Greek (%d of %d)" % [cyr_hel, cyr])
 	var gj := fresh.nation_by_tag("GJS")
 	check(fe.people_at(gj.capital).size() == 1, "a realm of one people is left as it was")
 

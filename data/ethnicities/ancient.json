@@ -471,14 +471,14 @@
    "countries": [
     "GRC",
     "CYP",
-    "ALB"
+    "ALB",
+    "CYN"
    ],
    "coast_countries": [
     "TUR",
     "ITA",
     "EGY",
     "LBY",
-    "CYN",
     "FRA",
     "SYR"
    ]
@@ -1211,11 +1211,10 @@
    "andean": 1.0
   },
   "SEL": {
-   "iranian": 0.4,
-   "arab": 0.25,
-   "hellene": 0.15,
-   "phoenician": 0.1,
-   "caucasian": 0.1
+   "iranian": 0.32,
+   "arab": 0.35,
+   "hellene": 0.25,
+   "phoenician": 0.08
   },
   "BAC": {
    "iranian": 0.75,
