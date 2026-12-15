@@ -4303,6 +4303,17 @@ func _on_notified(_text: String, _kind: String) -> void:
 			_note_sound(l)
 			if AlertRules.big_pause(l, sim.player) and not _muted.has("big:" + String(l.get("tag", ""))):
 				_big_queue.append(l)
+	# a busy day brings many lines: the three-line log is rebuilt once, at the end of the frame
+	if not _log_queued:
+		_log_queued = true
+		_flush_log.call_deferred()
+
+
+var _log_queued := false
+
+
+func _flush_log() -> void:
+	_log_queued = false
 	_rebuild_log()
 
 
