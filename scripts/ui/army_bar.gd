@@ -223,8 +223,12 @@ func _card(a: Dictionary, idx: int) -> Control:
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(nm)
-	var cnt := UiTheme.label("사단 %d" % us.size(), "Caption")
+	var cnt := UiTheme.label("사단 %d" % us.size() if not us.is_empty() else "빈 군", "Caption")
 	cnt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if us.is_empty():
+		# kept only while worn-out divisions or recruits are on the way; empty ones go by themselves
+		cnt.add_theme_color_override("font_color", UiTheme.BAD)
+		b.tooltip_text += "\n지금은 사단이 없습니다 (훈련 중인 병사나 지친 사단이 돌아오면 다시 찹니다)"
 	top.add_child(cnt)
 	var bar := ProgressBar.new()
 	bar.show_percentage = false

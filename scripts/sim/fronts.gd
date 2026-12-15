@@ -109,6 +109,8 @@ func create(nid: int, uids: Array, name := "") -> Dictionary:
 		if not u.is_empty() and int(u["n"]) == nid and not m().is_naval(u):
 			_join(u, a)
 	_pick_general(a)
+	if nid == sim.player and not uids.is_empty():
+		prune_empty(nid, a)
 	return a
 
 
@@ -125,6 +127,30 @@ func add_units(a: Dictionary, uids: Array) -> void:
 		if not u.is_empty() and int(u["n"]) == int(a["n"]) and not m().is_naval(u):
 			_join(u, a)
 	_pick_general(a)
+	if int(a["n"]) == sim.player:
+		prune_empty(int(a["n"]), a)
+
+
+## True while any division still belongs to the army (a worn-out one counts:
+## it comes back), or soldiers in training are meant to join it.
+func has_members(a: Dictionary) -> bool:
+	var aid := int(a["id"])
+	for u in sim.units:
+		if int(u.get("ar", 0)) == aid:
+			return true
+	for r in sim.recruit_queue:
+		if int(r.get("ar", 0)) == aid:
+			return true
+	return false
+
+
+## The nation's armies left with nobody (every division moved to another army
+## or died) are dissolved, with their front and arrow. One still waiting for
+## its recruits is kept, and so is `keep` (the army just given the men).
+func prune_empty(nid: int, keep := {}) -> void:
+	for a in armies.duplicate():
+		if int(a["n"]) == nid and int(a["id"]) != int(keep.get("id", -1)) and not has_members(a):
+			armies.erase(a)
 
 
 func leave(u: Dictionary) -> void:
@@ -518,7 +544,9 @@ func tick_day() -> void:
 	for a in armies.duplicate():
 		var us := units_in(a)
 		if us.is_empty():
-			if int(a["n"]) != sim.player:
+			# the computer's empty armies go at once; the player's when nobody is left
+			# in them at all (worn-out divisions and recruits on the way keep one)
+			if int(a["n"]) != sim.player or not has_members(a):
 				armies.erase(a)
 			continue
 		if int(a["vs"]) != 0 and not sim.diplomacy.at_war_with(int(a["n"]), int(a["vs"])):
