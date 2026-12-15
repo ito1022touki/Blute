@@ -85,7 +85,7 @@ static func prepare(s: Simulation) -> void:
 	if not s.fronts.armies_of(me.id).is_empty():
 		return          # already set up (a screenshot run chooses the nation twice)
 	var types := s.military.best_unit_types(me)
-	var spots := [1833, 1830, 1832, 1836, 1834]
+	var spots := [1833, 1837, 1832, 1836, 1834]
 	var ids := []
 	for u in s.military.units_of(me.id):
 		ids.append(int(u["id"]))
@@ -100,6 +100,14 @@ static func prepare(s: Simulation) -> void:
 	if foe != null:
 		for u in s.military.units_of(foe.id):
 			u["hp"] = 35.0
+		# and one fresh unit holding the border town, and a fourth province, so the
+		# war takes more than one battle and the surrender bar is seen to fill
+		# (more defenders stall the offensive at ~77%: they fall back to the last town)
+		var ftypes := s.military.best_unit_types(foe)
+		var fspots := [1835]
+		var fmix := s.military._starting_mix(ftypes, fspots.size())
+		for i in fmix.size():
+			s.military._new_unit(foe.id, int(fmix[i]), fspots[i])
 		foe.gold = 0.0
 		foe.manpower = 0.0
 	s.military.mark_dirty()
@@ -130,13 +138,10 @@ func _build() -> void:
 	_card = PanelContainer.new()
 	_card.add_theme_stylebox_override("panel", UiFrames.scroll())
 	_card.custom_minimum_size = Vector2(400, 0)
-	# top middle, under the top bar: clear of the army cards and the action bar below
-	_card.anchor_left = 0.5
-	_card.anchor_right = 0.5
-	_card.offset_left = -200
-	_card.offset_right = 200
-	_card.offset_top = 96
-	_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	# placed by _place_card: top middle under the top bar, or another free side
+	# when what the step asks for would sit under it
+	_card.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_card.position = Vector2(600, 96)
 	_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_card)
 	var v := VBoxContainer.new()
@@ -183,6 +188,7 @@ func begin(i: int) -> void:
 	step = i
 	var me := sim.player_nation()
 	var cam: Camera2D = ui._camera if ui != null else null
+	_show_land()
 	_start = {"cam": cam.position if cam != null else Vector2.ZERO, "zoom": cam.zoom.x if cam != null else 1.0,
 		"pos": _positions(), "settle": _settle_count(), "ships": _ship_count(),
 		"research": me.research_tech if me != null else ""}
@@ -192,7 +198,114 @@ func begin(i: int) -> void:
 	_title.text = STEPS[i][0]
 	_body.text = STEPS[i][1]
 	_dots.queue_redraw()
+	_card_at = -1
+	_place_card()
 	queue_redraw()
+
+
+# ------------------------------------------------------------------ where things sit
+
+const MAP_STEPS := ["war", "front", "arrow", "clear", "won", "island"]
+var _card_at := -1         ## which of the card's places is in use
+
+## The land the step is about (마한, or 제주 and the port it is reached from).
+func _land() -> Array:
+	var check := String(STEPS[step][3])
+	if not check in MAP_STEPS:
+		return []
+	if check == "island":
+		return [int(info(sim).get("island", 1840)), int(info(sim).get("port", 1836))]
+	var f := _foe()
+	if f == null or not f.is_alive():
+		return []
+	return Array(sim.provinces_of(f.id))
+
+
+## That land's box on the screen, in this control's coordinates.
+func _land_rect() -> Rect2:
+	var pids := _land()
+	if pids.is_empty() or ui == null or not ui.is_inside_tree():
+		return Rect2()
+	var ct: Transform2D = ui.get_viewport().get_canvas_transform()
+	var r := Rect2()
+	var got := false
+	for pid in pids:
+		var sp: Vector2 = ct * Vector2(ui._map_data.get_province(int(pid))["center"])
+		r = Rect2(sp, Vector2.ZERO) if not got else r.expand(sp)
+		got = true
+	return r.grow(48.0)
+
+
+## Map steps: bring the land into the open middle-right of the screen (away from
+## the card at the top, the menu on the left and the army cards at the bottom),
+## close enough to click.
+func _show_land() -> void:
+	var pids := _land()
+	if pids.is_empty() or ui == null or ui._camera == null:
+		return
+	var cam: Camera2D = ui._camera
+	if not ui.is_inside_tree():
+		return
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for pid in pids:
+		var c: Vector2 = ui._map_data.get_province(int(pid))["center"]
+		lo = lo.min(c)
+		hi = hi.max(c)
+	var vp: Vector2 = ui.get_viewport().get_visible_rect().size
+	var span := (hi - lo).max(Vector2(40, 40))
+	var z := minf(vp.x * 0.28 / span.x, vp.y * 0.30 / span.y)
+	if cam.has_method("min_zoom"):
+		z = clampf(z, cam.min_zoom(), 3.0)
+	cam.zoom = Vector2.ONE * z
+	var want := Vector2(vp.x * 0.68, vp.y * 0.5)
+	cam.position = (lo + hi) * 0.5 - (want - vp * 0.5) / z
+	if cam.has_method("clamp_view"):
+		cam.clamp_view()
+
+
+## What the card must not cover: the ringed control and the step's land.
+func _keep_clear() -> Array:
+	var out := []
+	var t := _target()
+	if _shown(t):
+		out.append(_ring_rect(t).grow(14.0))
+	var lr := _land_rect()
+	if lr.size != Vector2.ZERO:
+		out.append(lr)
+	if String(STEPS[step][3]) in MAP_STEPS and ui != null and ui.army_bar != null and is_instance_valid(ui.army_bar) and ui.army_bar.visible:
+		out.append(ui.army_bar.get_global_rect().grow(6.0))
+	return out
+
+
+## The card goes to the first of its places that covers none of that:
+## top middle, top right, top left (past the menu), right middle.
+func _place_card() -> void:
+	if _card == null or not is_instance_valid(_card) or ui == null or not ui.is_inside_tree():
+		return
+	var vp: Vector2 = ui.get_viewport().get_visible_rect().size
+	var cs := _card.get_combined_minimum_size()
+	var left := 264.0
+	var spots := [Vector2((vp.x - cs.x) * 0.5, 96.0), Vector2(vp.x - cs.x - 70.0, 110.0),
+		Vector2(left, 96.0), Vector2(vp.x - cs.x - 70.0, vp.y * 0.36)]
+	var avoid := _keep_clear()
+	var pick := 0
+	var least := INF
+	for k in spots.size():
+		var r := Rect2(spots[k], cs)
+		var over := 0.0
+		for a in avoid:
+			if (a as Rect2).intersects(r):
+				over += (a as Rect2).intersection(r).get_area()
+		if over < least - 1.0:
+			least = over
+			pick = k
+		if over <= 0.0:
+			break
+	if pick != _card_at:
+		_card_at = pick
+		_card.position = spots[pick]
+		_card.size = cs
 
 
 func _advance() -> void:
@@ -370,6 +483,7 @@ func _process(delta: float) -> void:
 	if _poll < 0.25:
 		return
 	_poll = 0.0
+	_place_card()
 	if String(STEPS[step][3]) == "won":
 		var f := _foe()
 		if f != null and f.is_alive():
@@ -378,13 +492,10 @@ func _process(delta: float) -> void:
 		_advance()
 
 
-func _draw() -> void:
-	var t := _target()
-	if not _shown(t):
-		return
+## A row of chips or buttons: what is in it, not the empty width around it.
+func _ring_rect(t: Control) -> Rect2:
 	var r := t.get_global_rect()
 	if t is Container and t.get_child_count() > 0:
-		# a row of chips or buttons: ring what is in it, not the empty width around it
 		var got := false
 		for c in t.get_children():
 			if c is Control and (c as Control).visible:
@@ -392,6 +503,40 @@ func _draw() -> void:
 				r = cr if not got else r.merge(cr)
 				got = true
 	r.position -= get_global_rect().position
+	return r
+
+
+## The sea step: a pulsing pin and the name over 제주, which has no town to show it.
+func _draw_isle_pin() -> void:
+	if String(STEPS[step][3]) != "island" or ui == null:
+		return
+	var isle := int(info(sim).get("island", 1840))
+	var sp: Vector2 = ui.get_viewport().get_canvas_transform() * Vector2(ui._map_data.get_province(isle)["center"])
+	sp -= get_global_rect().position
+	var pulse := 0.5 + 0.5 * sin(_ring_t * 4.0)
+	var gold := Color(1.0, 0.8, 0.3)
+	draw_arc(sp, 14.0 + pulse * 10.0, 0.0, TAU, 32, Color(gold, 0.9 - 0.6 * pulse), 3.0, true)
+	draw_circle(sp, 5.0, Color(0, 0, 0, 0.6))
+	draw_circle(sp, 3.5, gold)
+	var head := sp + Vector2(0, -30.0 - pulse * 4.0)
+	draw_line(sp + Vector2(0, -6), head, Color(0, 0, 0, 0.6), 4.0)
+	draw_line(sp + Vector2(0, -6), head, gold, 2.0)
+	draw_circle(head, 8.0, Color(0, 0, 0, 0.6))
+	draw_circle(head, 6.5, SEAL)
+	var f := get_theme_default_font()
+	var fs := 18
+	var txt := "제주"
+	var at := head + Vector2(12.0, 6.0)
+	draw_string_outline(f, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0, 0, 0, 0.8))
+	draw_string(f, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, gold)
+
+
+func _draw() -> void:
+	_draw_isle_pin()
+	var t := _target()
+	if not _shown(t):
+		return
+	var r := _ring_rect(t)
 	var pulse := 0.5 + 0.5 * sin(_ring_t * 4.0)
 	var rr := r.grow(5.0 + pulse * 4.0)
 	var gold := Color(1.0, 0.8, 0.3)

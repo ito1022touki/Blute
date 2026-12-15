@@ -14,6 +14,18 @@ func check(ok: bool, what: String) -> void:
 		failures += 1
 
 
+## The step card covers neither what the step rings nor the land it is about.
+func _card_clear(t: Tutorial) -> bool:
+	t._card_at = -1
+	t._place_card()
+	var cr: Rect2 = t._card.get_global_rect()
+	for r in t._keep_clear():
+		if (r as Rect2).intersects(cr):
+			print("  card %s covers %s" % [cr, r])
+			return false
+	return true
+
+
 func _tick(t: Tutorial) -> void:
 	t._poll = 1.0
 	t._process(0.0)
@@ -65,6 +77,7 @@ func _initialize() -> void:
 	check(t.step == 3, "picking the army finishes step 3")
 	await process_frame
 	check(t._target() == ui.army_bar._roster, "step 4 rings the division chips")
+	check(_card_clear(t), "step 4: the card keeps off the division chips")
 	# 4 one division
 	main._army_command("pick:%d" % int(units[1]["id"]), int(a["id"]))
 	_tick(t)
@@ -102,6 +115,10 @@ func _initialize() -> void:
 	check(sim.diplomacy.declare_war(me.id, foe.id), "declare war on 마한")
 	_tick(t)
 	check(t.step == 9, "declaring war finishes step 9")
+	await process_frame
+	var vr: Rect2 = t.get_viewport_rect()
+	check(vr.encloses(t._land_rect()), "step 10: 마한's land is brought on screen (%s in %s)" % [t._land_rect(), vr])
+	check(_card_clear(t), "step 10: the card keeps off the order row and 마한's land")
 	# with no army picked the order row is empty: the army cards get the ring, not a flat bar
 	var keep_sel: int = ui.army_bar.sel
 	ui.army_bar.sel = 0
@@ -132,10 +149,10 @@ func _initialize() -> void:
 	while days < 400 and t.step == 12:
 		main._rt_day()
 		days += 1
-		if days % 10 == 0:
-			_tick(t)
+		_tick(t)
 	print("마한 gave up after %d days (progress %.0f, alive %s)" % [days, sim.diplomacy.surrender_progress(foe.id), str(foe.is_alive())])
 	check(t.step == 13, "the war is won within 400 days (%d)" % days)
+	check(days >= 7, "the war is not over after one battle (%d days)" % days)
 	# 14 a ship in the harbour
 	var ship := -1
 	for i in sim.rules.units.size():
@@ -147,6 +164,10 @@ func _initialize() -> void:
 	check(t.step == 14, "building a ship finishes step 14")
 	# 15 across the sea to 제주
 	var isle := int(Tutorial.info(sim)["island"])
+	await process_frame
+	var isle_at: Vector2 = t.get_viewport().get_canvas_transform() * Vector2(main.map_data.get_province(isle)["center"])
+	check(t.get_viewport_rect().has_point(isle_at), "step 15: 제주 is on screen (%s)" % isle_at)
+	check(_card_clear(t), "step 15: the card keeps off 제주 and the port")
 	var crossed := false
 	for lu in sim.military.units_of(me.id):
 		if not sim.military.is_naval(lu) and sim.military.order_move(int(lu["id"]), isle):
