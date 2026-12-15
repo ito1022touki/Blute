@@ -6,7 +6,7 @@ extends Node2D
 ##   --benchmark                      camera fly-through, prints FPS, quits
 ##   --screenshot=out.png             saves one frame and quits, with optional
 ##     --screen=menu|pick|game  --scen=ancient|modern  --nation=TAG  --turns=N  --people=ID (pick)
-##     --mode=N  --view=x,y,zoom  --zoom=Z  --select=pid  --tab=N  --focus=TAG  --dialog=event|era|battle|wargoal|chronicle  --war=TAG  --hover=pid  --exile=TAG
+##     --mode=N  --view=x,y,zoom  --zoom=Z  --select=pid  --tab=N  --focus=TAG  --dialog=event|era|battle|wargoal|chronicle|nation (with --focus)  --war=TAG  --hover=pid  --exile=TAG
 
 const PROVINCES_JSON := "res://data/map/provinces.json"
 const PROVINCE_IDS := "res://data/map/province_ids.png"
@@ -32,6 +32,8 @@ var picking := false
 var scenario_path := ""
 var _auto_timer := 0.0
 var _right_press := Vector2.ZERO
+var _pick_seen_ms := -100000     ## last time something of ours was picked (see _nation_card_ok)
+const NATION_CARD_GRACE_MS := 400
 var _busy := false
 
 # benchmark state
@@ -634,6 +636,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_right_press = mb.position
 			elif mb.position.distance_to(_right_press) < 6.0:
 				var rp := map_view.province_at_world(get_global_mouse_position())
+				if _nation_card_ok(rp):
+					NationCard.open(ui, sim.nations.owner_of[rp])
+					return
 				if sim.realtime:     # warships: a click on open water or a ship there goes to the nearest harbor
 					rp = preload("res://scripts/sim/fleets.gd").sea_click(sim, map_view.to_local(get_global_mouse_position()), rp, unit_layer.selected_ids)
 				_order_move(rp)
@@ -783,6 +788,22 @@ func _select_units_at(pid: int) -> void:
 	unit_layer.queue_redraw()
 
 
+## Something of ours is picked (units, ships or an army): a right-click is an order.
+func _has_pick() -> bool:
+	return not unit_layer.selected_ids.is_empty() or (ui.army_bar != null and int(ui.army_bar.sel) > 0)
+
+
+## A right-click on land with nothing picked opens the nation card (나라 정보), as in
+## HoI and Civ. Not within a moment of a pick being let go, so a right-click
+## meant as an order right after a stray deselect does not pop a scroll.
+func _nation_card_ok(pid: int) -> bool:
+	if not in_game or picking or pid <= 0 or _army_pick != "" or ui.has_dialog():
+		return false
+	if _has_pick() or Time.get_ticks_msec() - _pick_seen_ms < NATION_CARD_GRACE_MS:
+		return false
+	return sim.nations.owner_of[pid] > 0
+
+
 func _order_move(pid: int) -> void:
 	if not in_game or pid == 0 or unit_layer.selected_ids.is_empty():
 		return
@@ -905,6 +926,8 @@ func _menu_view() -> void:
 
 func _process(delta: float) -> void:
 	var _pt := Prof.t()
+	if _has_pick():
+		_pick_seen_ms = Time.get_ticks_msec()
 	_process_drag()
 	_process_body(delta)
 	Prof.add("main process", _pt)
@@ -1785,6 +1808,8 @@ func _save_screenshot(path: String) -> void:
 						break
 			elif opts.get("dialog", "") == "chronicle":
 				ui._show_chronicle()
+			elif opts.get("dialog", "") == "nation" and sim.nation_by_tag(String(opts.get("focus", ""))) != null:
+				NationCard.open(ui, sim.nation_by_tag(String(opts["focus"])).id)
 			elif opts.get("dialog", "") in ["people_chronicle", "epilogue"]:
 				# screenshot only: a people's story so far, written the way play writes it
 				var me3 := sim.player_nation()
