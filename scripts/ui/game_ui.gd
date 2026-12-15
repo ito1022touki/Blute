@@ -4701,21 +4701,29 @@ func _refresh_wars() -> void:
 		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(name)
-		var bar := WarBar.new()
-		bar.value = score
+		# surrender progress (HOI): theirs green on top, ours red below, 80% marked
+		var sp_them := sim.diplomacy.surrender_progress(foe.id)
+		var sp_us := sim.diplomacy.surrender_progress(me.id)
+		var bar := SurrenderBar.new()
+		bar.set_values(sp_them, sp_us)
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.add_child(bar)
-		var num := UiTheme.label("%s%d" % ["▲ +" if score > 0.5 else ("▼ " if score < -0.5 else ""), int(round(score))], "Caption")
-		num.add_theme_color_override("font_color", UiTheme.GOOD if score > 0.5 else (UiTheme.BAD if score < -0.5 else UiTheme.IVORY_DIM))
-		num.add_theme_font_override("font", UiTheme.bold)
-		num.add_theme_font_size_override("font_size", 16)
-		num.custom_minimum_size = Vector2(46, 0)
-		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		num.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(num)
+		var nums := _vbox(0)
+		nums.alignment = BoxContainer.ALIGNMENT_CENTER
+		nums.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		nums.custom_minimum_size = Vector2(54, 0)
+		for pair in [["적 %d%%" % int(sp_them), UiTheme.GOOD], ["우리 %d%%" % int(sp_us), UiTheme.BAD]]:
+			var num := UiTheme.label(String(pair[0]), "Caption")
+			num.add_theme_color_override("font_color", pair[1])
+			num.add_theme_font_override("font", UiTheme.bold)
+			num.add_theme_font_size_override("font_size", 12)
+			num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			num.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			nums.add_child(num)
+		row.add_child(nums)
 		var lead := "우리가 앞섭니다" if score > 0.5 else ("저쪽이 앞섭니다" if score < -0.5 else "팽팽합니다")
-		b.tooltip_text = "전쟁 점수 %+d: %s\n점령한 땅과 이긴 전투만큼 기웁니다 (−100 ~ +100).\n목표: %s, %s\n전쟁 피로 %d\n\n눌러서 외교에서 강화를 청합니다." % [
-			int(round(score)), lead, String(goal.get("name", "?")), String(goal.get("desc", "")), int(me.war_exhaustion)]
+		b.tooltip_text = "항복 점수: %s %d%% (초록) / 우리 %d%% (빨강)\n80%%에 닿으면 그 나라는 무조건 항복합니다.\n점령당한 땅의 가치로 오릅니다: 도시가 클수록, 본토일수록 크고 수도는 아주 큽니다.\n싸움에서 진 만큼도 조금 오릅니다 (최대 15%%).\n항복하면 군대는 해산되고 적이 점령한 땅을 내줍니다.\n\n전쟁 점수 %+d: %s\n목표: %s, %s\n전쟁 피로 %d\n\n눌러서 외교에서 강화를 청합니다." % [
+			foe.name, int(sp_them), int(sp_us), int(round(score)), lead, String(goal.get("name", "?")), String(goal.get("desc", "")), int(me.war_exhaustion)]
 		b.pressed.connect(func(): open_drawer("외교"))
 		_war_strip.add_child(b)
 
