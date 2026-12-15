@@ -285,5 +285,16 @@ func _initialize() -> void:
 			press(empty, true)
 			press(empty, false)
 			check(main.unit_layer.selected_ids.is_empty(), "a click on empty land lets the pick go")
+	# 12. the army's list: a division clicked there is commanded alone
+	main._army_command("select", int(a3["id"]))
+	main.ui.army_bar.sel = int(a3["id"])
+	main.ui.army_bar._sig = ""
+	main.ui.army_bar.refresh()
+	check(main.ui.army_bar._roster.get_child_count() >= 2, "the army's divisions are listed (%d)" % main.ui.army_bar._roster.get_child_count())
+	var one := int(sim.fronts.units_in(a3)[0]["id"])
+	main._army_command("pick:%d" % one, int(a3["id"]))
+	check(main.unit_layer.selected_ids.size() == 1 and main.unit_layer.selected_ids.has(one), "a division picked from the list is the only one picked")
+	main._army_command("pick+:%d" % int(sim.fronts.units_in(a3)[1]["id"]), int(a3["id"]))
+	check(main.unit_layer.selected_ids.size() == 2, "Shift on the list adds one")
 	print("FAILURES %d" % fails)
 	quit(1 if fails > 0 else 0)

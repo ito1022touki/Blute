@@ -2366,6 +2366,20 @@ func _army_command(kind: String, aid: int) -> void:
 			sim.fronts.disband_army(a)
 			ui.army_bar.sel = 0
 		_:
+			if kind.begins_with("pick:") or kind.begins_with("pick+:"):
+				# one division from the army's list: it alone, or added to / taken from the pick
+				var puid := int(kind.get_slice(":", 1))
+				if kind.begins_with("pick+:"):
+					if unit_layer.selected_ids.has(puid):
+						unit_layer.selected_ids.erase(puid)
+					else:
+						unit_layer.selected_ids[puid] = true
+				else:
+					unit_layer.selected_ids.clear()
+					unit_layer.selected_ids[puid] = true
+				var pu := sim.military.find_unit(puid)
+				if not pu.is_empty() and unit_layer.selected_ids.size() == 1:
+					ui.toast("%s 하나만 골랐습니다. 오른쪽 클릭으로 보냅니다" % String(sim.military.unit_def(pu).get("name", "사단")))
 			if kind.begins_with("tmpl:") and not a.is_empty():
 				var ti := int(kind.get_slice(":", 1))
 				var r := sim.fronts.fill_template(a, ti)

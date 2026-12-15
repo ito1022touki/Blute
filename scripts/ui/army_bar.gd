@@ -10,6 +10,7 @@ var ui: GameUI
 var sel := 0                 ## the picked army
 var _cards: HFlowContainer
 var _orders: HBoxContainer
+var _roster: HFlowContainer
 var _sig := ""
 
 
@@ -19,6 +20,13 @@ func setup(s: Simulation, g: GameUI) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	alignment = BoxContainer.ALIGNMENT_END
 	add_theme_constant_override("separation", 4)
+	# the picked army's divisions, one chip each: a click picks that one alone
+	_roster = HFlowContainer.new()
+	_roster.alignment = FlowContainer.ALIGNMENT_CENTER
+	_roster.add_theme_constant_override("h_separation", 3)
+	_roster.add_theme_constant_override("v_separation", 3)
+	_roster.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_roster)
 	_orders = HBoxContainer.new()
 	_orders.alignment = BoxContainer.ALIGNMENT_CENTER
 	_orders.add_theme_constant_override("separation", 4)
@@ -52,7 +60,9 @@ func refresh() -> void:
 		return
 	var mine := sim.fronts.armies_of(sim.player)
 	var picked := ui.selected_unit_ids()
-	var sig := "%d|%d|%d" % [sel, picked.size(), sim.day]
+	var ps := picked.duplicate()
+	ps.sort()
+	var sig := "%d|%d|%d" % [sel, hash(ps), sim.day]
 	for a in mine:
 		sig += "|%d:%d:%s:%s:%d:%d" % [int(a["id"]), int(a["vs"]), str(a["go"]), str(a["fb"]), int(a["plan"]), sim.fronts.units_in(a).size()]
 	if sig == _sig:
@@ -66,6 +76,9 @@ func refresh() -> void:
 		c.queue_free()
 	for c in _orders.get_children():
 		_orders.remove_child(c)
+		c.queue_free()
+	for c in _roster.get_children():
+		_roster.remove_child(c)
 		c.queue_free()
 	var i := 0
 	for a in mine:
@@ -93,6 +106,75 @@ func refresh() -> void:
 		_cards.add_child(hint)
 	if sel > 0:
 		_build_orders(sim.fronts.army(sel))
+	_build_roster(picked)
+
+
+## The divisions of the picked army (or of the pick, with no army): type
+## picture, strength and order bars. Click one to command it alone; Shift
+## adds or takes it away.
+const ROSTER_MAX := 30
+
+func _build_roster(picked: Array) -> void:
+	var list := []
+	if sel > 0:
+		list = sim.fronts.units_in(sim.fronts.army(sel))
+	elif picked.size() > 1:
+		for uid in picked:
+			var u := sim.military.find_unit(int(uid))
+			if not u.is_empty():
+				list.append(u)
+	_roster.visible = list.size() > 1
+	if list.size() < 2:
+		return
+	list = list.duplicate()
+	list.sort_custom(func(a, b): return int(a["t"]) < int(b["t"]) if int(a["t"]) != int(b["t"]) else int(a["id"]) < int(b["id"]))
+	for k in mini(list.size(), ROSTER_MAX):
+		_roster.add_child(_chip(list[k], picked.has(int(list[k]["id"]))))
+	if list.size() > ROSTER_MAX:
+		var more := UiTheme.label("+%d" % (list.size() - ROSTER_MAX), "Caption")
+		more.add_theme_color_override("font_color", UiTheme.IVORY)
+		_roster.add_child(more)
+
+
+func _chip(u: Dictionary, on: bool) -> Control:
+	var d: Dictionary = sim.military.unit_def(u)
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(40, 50)
+	ui._plate_button(b, 3.0, true)
+	if not on:
+		b.modulate = Color(0.55, 0.55, 0.55)   # not in the pick: dimmed, so the one picked stands out
+	var org := sim.campaign.org_ratio(u)
+	b.tooltip_text = "%s\n병력 %d%%, 질서 %d%%\n누르면 이 사단만 고릅니다 (Shift: 더하기/빼기)" % [d.get("name", "사단"), int(float(u["hp"])), int(org * 100.0)]
+	var tex := UnitArt.tex(String(d["id"]))
+	if tex != null:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.position = Vector2(4, 3)
+		tr.size = Vector2(32, 32)
+		b.add_child(tr)
+	for row in 2:
+		var v := float(u["hp"]) / 100.0 if row == 0 else org
+		var bg := ColorRect.new()
+		bg.color = Color(0.05, 0.04, 0.03, 0.9)
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bg.position = Vector2(5, 38 + row * 5)
+		bg.size = Vector2(30, 4)
+		b.add_child(bg)
+		var fg := ColorRect.new()
+		fg.color = (UiTheme.GOOD if v >= 0.6 else (UiTheme.GILT if v >= 0.35 else UiTheme.BAD)) if row == 0 else Color("9fc6d8")
+		fg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fg.position = bg.position
+		fg.size = Vector2(30.0 * clampf(v, 0.0, 1.0), 4)
+		b.add_child(fg)
+	var uid := int(u["id"])
+	b.pressed.connect(func():
+		var add := Input.is_key_pressed(KEY_SHIFT)
+		ui.army_command.emit(("pick+:%d" if add else "pick:%d") % uid, sel))
+	return b
 
 
 func _card(a: Dictionary, idx: int) -> Control:
