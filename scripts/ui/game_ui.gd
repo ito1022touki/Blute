@@ -4113,6 +4113,11 @@ func show_epilogue(reason: String) -> void:
 		lines.append_array(sim.legacy.epilogue(me.id, reason))
 		lines.append("")
 		lines.append("명성 %s, 세계 %d위" % [UiText.num(sim.legacy.score(me.id)), sim.legacy.rank_of(me.id)])
+		var hist := sim.ethnicity.history_summary(7)
+		if not hist.is_empty():
+			lines.append("")
+			lines.append("%s의 역사" % sim.ethnicity.eth_name(sim.ethnicity.player_people()))
+			lines.append_array(hist)
 	var top := []
 	for i in mini(5, r.size()):
 		var o := sim.nation(int(r[i][0]))
@@ -5476,7 +5481,62 @@ func _show_chronicle() -> void:
 		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(tl)
 		col.add_child(row)
-	dialog("연대기", "", [["닫기", func(): pass]], -1.0, UiTheme.GILT, sc)
+	var opts := [["닫기", func(): pass]]
+	if not sim.ethnicity.chronicle.is_empty():
+		opts.push_front(["%s의 연대기" % sim.ethnicity.eth_name(sim.ethnicity.player_people()), func(): show_people_chronicle(),
+			"나라가 바뀌고 무너져도 민족의 이야기를 처음부터 모아 둔 기록"])
+	dialog("연대기", "", opts, -1.0, UiTheme.GILT, sc)
+
+
+## The people's own chronicle: every nation of the people, the fallen ones too,
+## newest first, a year written once above its entries, the kind of each entry
+## on a small dark plate.
+func show_people_chronicle() -> void:
+	var eth := sim.ethnicity
+	var pname := eth.eth_name(eth.player_people())
+	var items: Array = eth.chronicle.duplicate()
+	items.reverse()
+	if items.is_empty():
+		dialog("%s의 연대기" % pname, "아직 기록된 일이 없습니다.", [["닫기", func(): pass]])
+		return
+	var ink := Color("2b1d10")
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(560, clampf((get_viewport().get_visible_rect().size.y if get_viewport() != null else 900.0) - 330.0, 220.0, 420.0))
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.set_meta("ui_name", "민족의 연대기")
+	var col := _vbox(3)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(col)
+	var last_year := 999999
+	for c in items.slice(0, 400):
+		var y := int(c["y"])
+		if y != last_year:
+			last_year = y
+			var yl := UiTheme.label(Ethnicity.year_label(y), "Lead")
+			yl.add_theme_color_override("font_color", Color("7a2418"))
+			col.add_child(yl)
+		var row := _hbox(8)
+		var plate := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("2b1d10")
+		sb.set_corner_radius_all(4)
+		sb.content_margin_left = 6
+		sb.content_margin_right = 6
+		plate.add_theme_stylebox_override("panel", sb)
+		var kl := UiTheme.label(eth.kind_name(String(c["k"])), "Caption")
+		kl.add_theme_color_override("font_color", Color("f1e6cc"))
+		kl.custom_minimum_size = Vector2(34, 0)
+		kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		plate.add_child(kl)
+		plate.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(plate)
+		var tl := UiTheme.label(String(c["t"]), "", true)
+		tl.add_theme_color_override("font_color", ink)
+		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(tl)
+		col.add_child(row)
+	dialog("%s의 연대기" % pname, "%s의 나라들이 겪은 일입니다. 나라가 바뀌어도 기록은 이어집니다." % pname,
+		[["닫기", func(): pass]], -1.0, UiTheme.GILT, sc)
 
 
 # ================================================================== dialogs

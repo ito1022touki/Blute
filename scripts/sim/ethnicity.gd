@@ -34,6 +34,18 @@ var culture_names := {}
 var succession: Array = []
 const SUCCESSION_TYPES := {"succession": "직접 계승", "split": "분열", "union": "통합", "dynasty": "왕조 교체",
 	"regime": "정권 교체", "restore": "복원", "continue": "민족의 이어짐", "conquest": "정복·병합"}
+## The people's own chronicle (phase 5): {y, k (kind), t (text)}, oldest first.
+## Kept apart from the realm's short log, it follows the people through every
+## nation it lives in, the fallen ones too.
+var chronicle: Array = []
+var _chron_keys := {}
+var _gain := 0                        ## provinces where the player's people became the majority this decade
+var _loss := 0
+const CHRON_MAX := 3000
+const CHRON_TAGS := ["war_declared", "collapse", "surrender", "capital_fall", "capture", "retake", "civil_war", "coup",
+	"revolution", "union", "transform", "wonder", "wonder_lost", "ambition", "people_continue"]
+const CHRON_KINDS := {"start": "시작", "war": "전쟁", "peace": "강화", "land": "땅", "fall": "무너짐", "succession": "계승",
+	"ally": "동맹", "tech": "연구", "people": "사람", "summary": "모습", "politics": "정치", "wonder": "업적", "ambition": "염원"}
 var _color_cache := {}
 var _comp_cache := {}                ## nation id -> composition, cleared monthly
 const CHANGES_MAX := 400
@@ -74,6 +86,10 @@ func reset() -> void:
 	prov_culture = []
 	changes.clear()
 	succession.clear()
+	chronicle.clear()
+	_chron_keys.clear()
+	_gain = 0
+	_loss = 0
 	_comp_cache.clear()
 	if sim != null:
 		load_era(sim.era)
@@ -198,7 +214,8 @@ func to_dict() -> Dictionary:
 	for pid in prov_people.size():
 		pp.append(prov_people[pid])        # full precision: a loaded game must play on exactly as the saved one
 		pc.append(prov_culture[pid] if pid < prov_culture.size() else {})
-	return {"era": era, "player": player_eth, "nations": ne, "prov_people": pp, "prov_culture": pc, "changes": changes, "succession": succession}
+	return {"era": era, "player": player_eth, "nations": ne, "prov_people": pp, "prov_culture": pc, "changes": changes, "succession": succession,
+		"chronicle": chronicle}
 
 
 func _round(d: Dictionary) -> Dictionary:
@@ -225,6 +242,11 @@ func load_dict(d: Dictionary) -> void:
 		r["from"] = int(r["from"])
 		r["to"] = int(r["to"])
 		r["y"] = int(r["y"])
+	chronicle = d.get("chronicle", [])
+	_chron_keys.clear()
+	for c in chronicle:
+		c["y"] = int(c["y"])
+		_chron_keys["%d|%s" % [int(c["y"]), String(c["t"])]] = true
 	_comp_cache.clear()
 	var pp: Array = d.get("prov_people", [])
 	var pc: Array = d.get("prov_culture", [])
@@ -428,6 +450,7 @@ func decade() -> void:
 	_comp_cache.clear()
 	for pid in range(1, prov_people.size()):
 		step_province(pid, 10.0)
+	chronicle_decade()
 
 
 func step_province(pid: int, years: float) -> void:
@@ -470,6 +493,13 @@ func _lean(pid: int, arr: Array, toward: String, amount: float, kind: String) ->
 		for k in d:
 			d[k] = float(d[k]) / s
 	var after := majority(d)
+	if after != before and before != "" and kind == "people":
+		var pe := player_people()
+		if pe != "":
+			if after == pe:
+				_gain += 1
+			elif before == pe:
+				_loss += 1
 	if after != before and before != "":
 		changes.append({"pid": pid, "y": int(floor(sim.year)), "kind": kind, "from": before, "to": after})
 		if changes.size() > CHANGES_MAX:
@@ -501,13 +531,18 @@ func record(from_id: int, to_id: int, type: String) -> void:
 		var e := of_nation(from_id)
 		if e != "":
 			nation_eth[to_id] = e
+	_chron_succession(succession[-1])
 
 
 ## A dynasty or regime change in place: the record keeps the old and the new name.
 func record_rename(nid: int, old_name: String, type: String) -> void:
+	var before := succession.size()
+	_hold_rename = true
 	record(nid, nid, type)
-	if not succession.is_empty() and int(succession[-1]["to"]) == nid:
+	_hold_rename = false
+	if succession.size() > before:
 		succession[-1]["from_name"] = old_name
+		_chron_succession(succession[-1])
 
 
 ## Ties that pass a people's story on (never conquest).
@@ -564,3 +599,176 @@ func lines_for(nid: int) -> Array:
 		if int(r["from"]) == nid or int(r["to"]) == nid:
 			out.append(r)
 	return out
+
+
+
+# ------------------------------------------------------------------ the people's chronicle (phase 5)
+
+var _hold_rename := false
+
+
+func kind_name(k: String) -> String:
+	return String(CHRON_KINDS.get(k, ""))
+
+
+## Is this nation one of the player's people (or the one they play)?
+func _ours(nid: int) -> bool:
+	var pe := player_people()
+	if pe == "" or sim == null:
+		return false
+	return nid == int(sim.player) or of_nation(nid) == pe
+
+
+## One line in the people's chronicle; the same text in the same year is kept once.
+func chron(k: String, text: String, y := -999999) -> void:
+	if sim == null or player_people() == "" or text == "":
+		return
+	if y == -999999:
+		y = int(floor(sim.year))
+	var key := "%d|%s" % [y, text]
+	if _chron_keys.has(key):
+		return
+	_chron_keys[key] = true
+	chronicle.append({"y": y, "k": k, "t": text})
+	if chronicle.size() > CHRON_MAX:
+		var old: Dictionary = chronicle.pop_front()
+		_chron_keys.erase("%d|%s" % [int(old["y"]), String(old["t"])])
+
+
+## The game begins: where the people's story starts.
+func chron_begin(nid: int) -> void:
+	var pe := player_people()
+	var n = sim.nations.get_nation(nid) if sim != null else null
+	if pe == "" or n == null:
+		return
+	var land := 0
+	for r in related(pe):
+		var o = sim.nations.get_nation(int(r["nation"]))
+		if o != null and o.is_alive():
+			land += o.province_count
+	chron("start", "%s의 이야기가 %s에서 시작됩니다. 같은 민족과 가까운 나라들의 땅은 %d곳입니다." % [eth_name(pe), n.name, land])
+
+
+## A message about the world: kept if it is about the people's nations and matters.
+func on_notify(text: String, kind: String, about: Array, tag: String) -> void:
+	if player_people() == "" or sim == null:
+		return
+	var ours := false
+	for a in about:
+		if _ours(int(a)):
+			ours = true
+			break
+	if not ours:
+		return
+	var k := ""
+	if tag in ["collapse", "surrender"]:
+		k = "fall"
+	elif tag in ["capture", "retake", "capital_fall"]:
+		k = "land"
+	elif tag in ["civil_war", "coup", "revolution"]:
+		k = "politics"
+	elif tag in ["wonder", "wonder_lost"]:
+		k = "wonder"
+	elif tag == "ambition":
+		k = "ambition"
+	elif tag in ["union", "transform", "people_continue"]:
+		k = "succession"
+	elif tag == "war_declared" or kind == "war":
+		k = "war"
+	elif kind == "peace":
+		k = "peace"
+	elif kind == "diplomacy" and "동맹" in text:
+		k = "ally"
+	elif kind == "tech" and int(sim.player) in about:
+		k = "tech"
+	if k != "":
+		chron(k, text)
+
+
+func _chron_succession(r: Dictionary) -> void:
+	if _hold_rename:
+		return
+	var f := int(r["from"])
+	var t := int(r["to"])
+	if not (_ours(f) or _ours(t)):
+		return
+	var a := String(r.get("from_name", ""))
+	var b := String(r.get("to_name", ""))
+	if f == t and a == b:
+		return              # a change in place that left the name as it was
+	var text := ""
+	match String(r["type"]):
+		"split": text = "%s에서 %s 갈라져 나왔습니다." % [a, Simulation.jo(b, "가")]
+		"union": text = "%s %s 하나가 되었습니다." % [Simulation.jo(a, "와"), Simulation.jo(b, "가")]
+		"restore": text = "%s 다시 일어섰습니다." % Simulation.jo(b, "가")
+		"continue": text = "%s 무너진 뒤, %s의 이야기는 %s 이어 갑니다." % [Simulation.jo(a, "가"), eth_name(player_people()), Simulation.jo(b, "로")]
+		"conquest": text = "%s %s에게 정복되었습니다." % [Simulation.jo(a, "가"), b]
+		"dynasty", "regime": text = "%s %s 바뀌었습니다 (%s)." % [Simulation.jo(a, "가"), Simulation.jo(b, "로"), type_name(String(r["type"]))]
+		_: text = "%s에서 %s 이어졌습니다." % [a, Simulation.jo(b, "로")]
+	chron("fall" if String(r["type"]) == "conquest" else "succession", text, int(r["y"]))
+
+
+## Where the people stand: their share of the world's people and their land.
+func people_share(eth_id: String) -> Array:
+	var total := 0.0
+	var mine := 0.0
+	var land := 0
+	for pid in range(1, prov_people.size()):
+		var p := maxf(float(sim.pop[pid]), 0.01) if pid < sim.pop.size() else 1.0
+		var d: Dictionary = prov_people[pid]
+		if d.is_empty():
+			continue
+		total += p
+		mine += p * float(d.get(eth_id, 0.0))
+		if majority(d) == eth_id:
+			land += 1
+	return [mine / total if total > 0.0 else 0.0, land]
+
+
+## Every decade: majorities won and lost; every fifty years, a picture of the people.
+func chronicle_decade() -> void:
+	var pe := player_people()
+	if pe == "" or sim == null:
+		_gain = 0
+		_loss = 0
+		return
+	var name := eth_name(pe)
+	if _gain > 0:
+		chron("people", "지난 10년 동안 %d곳에서 %s 다수가 되었습니다." % [_gain, Simulation.jo(name, "가")])
+	if _loss > 0:
+		chron("people", "지난 10년 동안 %d곳에서 %s 더는 다수가 아닙니다." % [_loss, Simulation.jo(name, "가")])
+	_gain = 0
+	_loss = 0
+	var y := int(floor(sim.year))
+	if posmod(y, 50) < 10:
+		var sh := people_share(pe)
+		var states := 0
+		for n in sim.nations.nations.values():
+			if n.is_alive() and of_nation(n.id) == pe:
+				states += 1
+		chron("summary", "%s: 나라 %d개, 다수로 사는 땅 %d곳, 세계 사람의 %.1f%%." % [name, states, int(sh[1]), float(sh[0]) * 100.0])
+
+
+## A short history of the people for the end screen: the start, every hand-over
+## of the story, falls of their nations, and the latest picture.
+func history_summary(max_lines := 8) -> Array:
+	var pick: Array = []
+	var last_summary := {}
+	for c in chronicle:
+		var k := String(c["k"])
+		if k in ["start", "succession"] or (k == "fall" and "무너졌" in String(c["t"])):
+			pick.append(c)
+		elif k == "summary":
+			last_summary = c
+	if pick.size() > max_lines - 1:
+		pick = pick.slice(0, 1) + pick.slice(pick.size() - (max_lines - 2))
+	if not last_summary.is_empty():
+		pick.append(last_summary)
+	var out: Array = []
+	for c in pick:
+		out.append("%s  %s" % [year_label(int(c["y"])), String(c["t"])])
+	return out
+
+
+static func year_label(y: int) -> String:
+	return "기원전 %d년" % -y if y < 0 else "%d년" % y

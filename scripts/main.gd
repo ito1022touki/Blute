@@ -210,6 +210,7 @@ func _on_start(path: String) -> void:
 func _on_nation_chosen(nid: int) -> void:
 	sim.player = nid
 	sim.ethnicity.set_player(ui.chosen_people(nid))   # the people (민족) they lead; the tutorial gets its realm's
+	sim.ethnicity.chron_begin(nid)
 	_rt_reset()
 	picking = false
 	in_game = true
@@ -1780,6 +1781,25 @@ func _save_screenshot(path: String) -> void:
 						break
 			elif opts.get("dialog", "") == "chronicle":
 				ui._show_chronicle()
+			elif opts.get("dialog", "") in ["people_chronicle", "epilogue"]:
+				# screenshot only: a people's story so far, written the way play writes it
+				var me3 := sim.player_nation()
+				var eth := sim.ethnicity
+				if me3 != null and eth.chronicle.size() <= 1:
+					eth.set_player(eth.of_nation(me3.id))
+					eth.chron_begin(me3.id)
+					var foe3 := sim.nation_by_tag("HAN")
+					eth.on_notify("%s %s에 선전포고했습니다" % [Simulation.jo(foe3.name, "가"), me3.name], "war", [foe3.id, me3.id], "war_declared")
+					for i in 5:
+						sim.end_turn()
+					eth.on_notify("%s %s 강화: 땅 2곳을 내줌" % [Simulation.jo(me3.name, "와"), foe3.name], "peace", [me3.id, foe3.id], "")
+					var old3 := me3.name
+					me3.name = "고구려"
+					eth.record_rename(me3.id, old3, "dynasty")       # screenshot only: no banner
+				if opts.get("dialog", "") == "epilogue":
+					ui.show_epilogue("time")
+				else:
+					ui.show_people_chronicle()
 			elif opts.get("dialog", "") == "unitguide":
 				ui.show_unit_guide()
 			elif opts.get("dialog", "") == "wargoal":

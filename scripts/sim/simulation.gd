@@ -444,6 +444,7 @@ func _decade() -> void:
 	economy.process_decade()
 	_stat_cache.clear()
 	turn += 1
+	ethnicity.chronicle_decade()
 	legacy.process_turn()
 	_record_stats()
 	turn_finished.emit(turn)
@@ -532,6 +533,7 @@ func era_rule(key: String) -> Variant:
 ## there), `tag` names the kind of happening for alerts: capture, war_declared,
 ## coup, revolution, civil_war, collapse, election, battle.
 func notify(text: String, kind := "info", about: Array = [], pid := -1, tag := "") -> void:
+	ethnicity.on_notify(text, kind, about, tag)      # the people's own chronicle keeps what touches it
 	# Only things that touch the player (or everything in spectator mode) are kept.
 	if player != 0 and not about.is_empty() and not (player in about) and kind != "world":
 		return
