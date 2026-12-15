@@ -266,7 +266,9 @@ func _banner(pl: Array, z: float, phase := -1) -> void:
 	# the town as a little model standing on the map
 	var isz := icon_px(sc, great)
 	if phase <= 0:
-		var tex := MapSprites.town(icon_tier(sc, great), MapSprites.style_at(c["pos"], float(map_data.width), float(map_data.height)) if map_data != null else 0)
+		var tex: Texture2D = Art.town(String(Art.CULTURE.get(owner.culture, "")), icon_tier(sc, great), isz) if owner != null else null
+		if tex == null:
+			tex = MapSprites.town(icon_tier(sc, great), MapSprites.style_at(c["pos"], float(map_data.width), float(map_data.height)) if map_data != null else 0)
 		draw_texture_rect(tex, Rect2(Vector2(-isz * 0.5, -isz * 57.0 / 64.0), Vector2(isz, isz)), false)
 	# the owner's pennant over a capital or a great city
 	var is_cap := owner != null and owner.capital == pid

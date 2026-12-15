@@ -358,6 +358,9 @@ static func has(kind: String) -> bool:
 
 ## A texture of the icon at `px` pixels square, coloured `col`.
 static func tex(kind: String, px: int, col: Color) -> Texture2D:
+	var painted := Art.icon(kind, px)
+	if painted != null:
+		return painted
 	var key := "%s|%d|%s" % [kind, px, col.to_html(true)]
 	if _cache.has(key):
 		return _cache[key]

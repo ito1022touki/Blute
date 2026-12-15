@@ -81,6 +81,10 @@ static func _corners() -> String:
 
 ## The main panel: slate inside a brass moulding, cast corners. `warm` = brown wood ground.
 static func panel(warm := false, ornate := true, alpha := 0.95) -> StyleBoxTexture:
+	var art := Art.box("frame_l" if ornate else "frame_s", Vector4(18, 14, 18, 14) if ornate else Vector4(12, 10, 12, 10))
+	if art != null:
+		art.modulate_color.a = alpha
+		return art
 	var top := "#2c2721" if warm else SLATE_TOP
 	var bot := "#1b1815" if warm else SLATE_BOT
 	var svg := """<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><defs>%s
@@ -97,6 +101,11 @@ static func panel(warm := false, ornate := true, alpha := 0.95) -> StyleBoxTextu
 
 ## A brass-rimmed plate for buttons. state: normal, hover, pressed, disabled.
 static func plate(state: String, radius := 4.0, wood := false) -> StyleBoxTexture:
+	var art := Art.box("btn_" + ("normal" if state == "disabled" else state), Vector4(10, 6, 10, 6), 0.25)
+	if art != null:
+		if state == "disabled":
+			art.modulate_color = Color(0.55, 0.55, 0.55, 0.9)
+		return art
 	var fill_top: String = {"normal": "#2e2924", "hover": "#3b342b", "pressed": "#4a3b25", "disabled": "#1f1c19"}[state]
 	var fill_bot: String = {"normal": "#1b1815", "hover": "#231f1a", "pressed": "#2a2116", "disabled": "#151311"}[state]
 	if wood:
@@ -248,6 +257,9 @@ static func ruler_portrait(look: Dictionary, px_w: int) -> Texture2D:
 	var gov := String(look.get("gov", "monarchy"))
 	var age := int(look.get("age", 40))
 	var seed_v := int(look.get("seed", 1))
+	var painted := Art.face(culture, age, px_w)
+	if painted != null:
+		return painted
 	var key := "ruler|%s|%s|%s|%d|%d|%d" % [robe.to_html(false), culture, gov, age / 10, seed_v, px_w]
 	var k := "tex|" + key
 	if _cache.has(k):
