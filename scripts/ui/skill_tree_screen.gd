@@ -228,7 +228,8 @@ func _time_left(id: String) -> String:
 	if kind == "research":
 		var per := float(nation.last.get("research", 0.0))
 		var have := nation.research_progress if id == nation.research_tech else 0.0
-		return months_text(sim, sim.economy.steps_to(sim.economy.tech_cost(nation, id) - have, per))
+		var c := sim.economy.tech_cost(nation, id)
+		return months_text(sim, sim.economy.steps_to(c - have, per, "research", c))
 	var node: Dictionary = sim.rules.route_node(nation.route_set, id)
 	return sim.politics.route_left_text(nation, node)
 

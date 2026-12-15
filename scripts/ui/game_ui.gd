@@ -4161,7 +4161,7 @@ func _tab_tech(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> void:
 		h.add_child(_tech_badge(String(rt.get("icon", "research")), col, 48))
 		var hv := _vbox(2)
 		hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var left := sim.economy.steps_to(cost - n.research_progress, per_turn)
+		var left := sim.economy.steps_to(cost - n.research_progress, per_turn, "research", cost)
 		hv.add_child(UiTheme.label("연구 중, %s. %s 남음" % [rc["name"], sim.economy.time_text(left)], "Caption"))
 		var nm := UiTheme.label(String(rt["name"]), "Lead")
 		nm.add_theme_color_override("font_color", col.lerp(UiTheme.IVORY, 0.35))
@@ -4306,7 +4306,7 @@ func _tech_tile(n: NationRegistry.Nation, tid: String, own: bool, per_turn: floa
 	nm.clip_text = true
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tv.add_child(nm)
-	var turns := sim.economy.steps_to(cost - (n.research_progress if tid == n.research_tech else 0.0), per_turn)
+	var turns := sim.economy.steps_to(cost - (n.research_progress if tid == n.research_tech else 0.0), per_turn, "research", cost)
 	var cl := UiTheme.label("%s (%d점)" % [sim.economy.time_text(turns), int(cost)], "Caption")
 	cl.add_theme_color_override("font_color", col.lerp(UiTheme.IVORY_DIM, 0.4))
 	cl.mouse_filter = Control.MOUSE_FILTER_IGNORE

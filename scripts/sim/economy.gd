@@ -274,14 +274,18 @@ func per_year(kind := "gold") -> float:
 
 ## Steps (months in real time, turns otherwise) until `need` is met at a
 ## ten-year yield of `per_turn`.
-func steps_to(need: float, per_turn: float, kind := "research") -> int:
+## For research in real time pass the tech's full `cost` so the catch-up floor counts.
+func steps_to(need: float, per_turn: float, kind := "research", cost := 0.0) -> int:
 	if need <= 0.0:
 		return 0
-	if per_turn <= 0.0:
-		return 999
 	if not sim.realtime:
-		return ceili(need / per_turn)
-	return ceili(need / (per_turn * per_year(kind) / 12.0))
+		return 999 if per_turn <= 0.0 else ceili(need / per_turn)
+	var per_month := per_turn * per_year(kind) / 12.0
+	if kind == "research" and cost > 0.0:
+		per_month = maxf(per_month, cost / RT_TECH_MAX_MONTHS)
+	if per_month <= 0.0:
+		return 999
+	return ceili(need / per_month)
 
 
 ## "8개월" in real time, "2턴" in turns.
@@ -302,7 +306,10 @@ const MONTH := 1.0 / 120.0      ## a month is a hundred-and-twentieth of an old 
 ## and learning moves at 0.4 of a turn a year. Costs stay as they were.
 const RT_GOLD := 6.0
 const RT_MANPOWER := 10.0
-const RT_RESEARCH := 4.0
+const RT_RESEARCH := 8.0
+## Catch-up floor (QA #4): in real time no nation, however small or backward,
+## spends more than about this many months on one tech.
+const RT_TECH_MAX_MONTHS := 54.0
 
 
 ## Every month: taxes, upkeep, workshops, young men and research come in a month's worth.
@@ -331,7 +338,7 @@ func process_month_part(part: int) -> void:
 				sim.military.desertion(n)
 			if n.gold < -100.0:
 				n.gold = -100.0
-		_research(n, inc["research"] * MONTH * RT_RESEARCH)
+		_research(n, research_month(n, inc["research"]))
 	if part <= 0:
 		var _pk := Prof.t()
 		_construction()
@@ -379,6 +386,15 @@ func _nation_turn(n: NationRegistry.Nation) -> void:
 			n.gold = -100.0
 	_research(n, inc["research"])
 	_tick_modifiers(n)
+
+
+## One month's research points in real time: the nation's own learning, but never
+## less than a share that finishes the tech at hand within RT_TECH_MAX_MONTHS.
+func research_month(n: NationRegistry.Nation, per_turn: float) -> float:
+	var pts := per_turn * MONTH * RT_RESEARCH
+	var tid := n.research_tech
+	var cost := tech_cost(n, tid) if tid != "" and not sim.rules.tech(tid).is_empty() else 100.0
+	return maxf(pts, cost / RT_TECH_MAX_MONTHS)
 
 
 func _research(n: NationRegistry.Nation, points: float) -> void:
@@ -441,6 +457,14 @@ func tech_cost(n: NationRegistry.Nation, tid: String) -> float:
 		if o != null and o.techs.has(tid):
 			cost *= 0.75
 			break
+	# Catch-up: the more of the world already knows it, the cheaper (up to -30%).
+	var alive := sim.alive_nations()
+	if alive.size() > 1:
+		var know := 0
+		for o in alive:
+			if o != n and o.techs.has(tid):
+				know += 1
+		cost *= 1.0 - 0.3 * float(know) / float(alive.size() - 1)
 	return cost
 
 
