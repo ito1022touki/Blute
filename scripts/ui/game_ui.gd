@@ -18,6 +18,7 @@ signal menu_requested
 signal mode_requested(mode: int)
 signal select_units_requested(pid: int)
 signal player_switch_requested(nation_id: int)
+signal people_continue_requested(nation_id: int)   ## the fallen player goes on as another nation of their people
 signal next_unit_requested
 signal army_command(kind: String, aid: int)    ## the army cards: select, new, front, arrow, go, ...
 signal province_requested(pid: int)       ## select and show a province (capital for build/recruit)
@@ -1014,7 +1015,7 @@ func chosen_people(nid: int) -> String:
 
 func _people_list(parent: VBoxContainer) -> void:
 	parent.add_child(UiTheme.label("먼저 민족을 고르세요", "Lead", true))
-	var cap := UiTheme.label("한 민족의 긴 역사를 이끕니다. 나라가 무너져도 같은 민족의 나라로 이어 갈 수 있게 될 것입니다.", "Caption", true)
+	var cap := UiTheme.label("한 민족의 긴 역사를 이끕니다. 나라가 무너져도 같은 민족의 다른 나라로 이어 갈 수 있습니다.", "Caption", true)
 	parent.add_child(cap)
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -4094,6 +4095,12 @@ func _wonder_board(v: VBoxContainer, n: NationRegistry.Nation) -> void:
 ## The end of the age (or of our nation): a scroll with how the reign went.
 func show_epilogue(reason: String) -> void:
 	var me := sim.player_nation()
+	# a fallen nation is not yet the end of its people: offer to go on first
+	if reason == "fallen" and me != null and not sim.ethnicity.candidates_for_player(me.id).is_empty():
+		show_people_continue(me.id, true)
+		return
+	if reason == "fallen_final":
+		reason = "fallen"
 	var r := sim.legacy.ranking()
 	var lines := []
 	var title := "고대의 끝"
@@ -5793,8 +5800,34 @@ func show_exiled() -> void:
 	Hints.mark_seen("exiled")      # the scroll says it; no second card with the same title
 	if hints != null and is_instance_valid(hints):
 		hints.dismiss("exiled")
-	dialog("나라를 잃었습니다", "마지막 땅까지 점령당했습니다. 망명 정부로 남아 옛 땅의 주인이 흔들릴 때를 기다릴 수 있습니다. 남은 금은 옛 땅의 지지자에게 보내 봉기를 앞당길 수 있습니다.",
-		[["망명 정부로 기다린다", func(): pass], ["지켜보기로 바꾼다", func(): player_switch_requested.emit(0)]], 21.0, Color("8a8a96"))
+	var me := sim.player_nation()
+	var cands := sim.ethnicity.candidates_for_player(me.id) if me != null else []
+	var opts := [["망명 정부로 기다린다", func(): pass], ["지켜보기로 바꾼다", func(): player_switch_requested.emit(0)]]
+	var body := "마지막 땅까지 점령당했습니다. 망명 정부로 남아 옛 땅의 주인이 흔들릴 때를 기다릴 수 있습니다. 남은 금은 옛 땅의 지지자에게 보내 봉기를 앞당길 수 있습니다."
+	if not cands.is_empty():
+		var pname := sim.ethnicity.eth_name(sim.ethnicity.player_people())
+		body += "\n\n%s의 이야기는 다른 나라로 이어 갈 수도 있습니다. 그 나라의 땅과 군대로 새로 시작하며, 지금까지의 기록은 이어집니다." % pname
+		opts.push_front(["%s의 다른 나라로 이어 한다" % pname, func(): show_people_continue(me.id, false)])
+	dialog("나라를 잃었습니다", body, opts, 21.0, Color("8a8a96"))
+
+
+## The fallen player's choice of where their people's story goes on: up to five
+## living nations, closest ties first. `ending`: offered at the end of the game
+## ("fallen"); turning it down shows the real epilogue.
+func show_people_continue(old_id: int, ending: bool) -> void:
+	var cands := sim.ethnicity.candidates_for_player(old_id)
+	var pname := sim.ethnicity.eth_name(sim.ethnicity.player_people())
+	var opts := []
+	for c in cands.slice(0, 5):
+		var cn := sim.nation(int(c[0]))
+		var cid := int(c[0])
+		opts.append(["%s (%s, 땅 %d곳)" % [cn.name, String(c[1]), cn.province_count], func(): people_continue_requested.emit(cid)])
+	if ending:
+		opts.append(["여기서 끝낸다", func(): show_epilogue("fallen_final")])
+	else:
+		opts.append(["망명 정부로 기다린다", func(): pass])
+	_next_art = "procession"
+	dialog("%s의 이야기를 잇기" % pname, "어느 나라로 이어 갈지 고르세요. 가까운 사이부터 적었습니다. 고른 나라의 땅과 군대로 이어 하며, 다른 나라의 땅이나 군대를 옮겨 오지는 않습니다.", opts, 22.0, UiTheme.GILT)
 
 
 func show_era_change() -> void:

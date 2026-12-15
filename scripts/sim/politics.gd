@@ -389,6 +389,7 @@ func start_civil_war(n: NationRegistry.Nation) -> int:
 	r.support = n.support.duplicate()
 	r.parent = n.id
 	r.founded_turn = sim.turn
+	sim.ethnicity.record(n.id, new_id, "split")
 	r.techs = n.techs.duplicate()
 	r.stability = 45.0
 	r.discontent = 25.0
@@ -522,6 +523,7 @@ func _exile_turn(n: NationRegistry.Nation) -> void:
 		return
 	sim.nations.transfer(region, n.id)
 	n.exiled = false
+	sim.ethnicity.record(holder, n.id, "restore")
 	for i in range(n.modifiers.size() - 1, -1, -1):
 		if n.modifiers[i].get("id") == "exile_fund":
 			n.modifiers.remove_at(i)

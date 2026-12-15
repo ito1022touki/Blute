@@ -161,6 +161,7 @@ func _ready() -> void:
 	ui.select_units_requested.connect(_select_units_at)
 	ui.next_unit_requested.connect(_select_next_unit)
 	ui.player_switch_requested.connect(_switch_player)
+	ui.people_continue_requested.connect(_continue_as)
 	ui.world_changed.connect(_after_world_change)
 	ui.army_command.connect(_army_command)
 	ui.picked_units = unit_layer.selected_ids
@@ -287,6 +288,35 @@ func _switch_player(nid: int) -> void:
 	unit_layer.selected_ids.clear()
 	_refresh_map()
 	ui.refresh()
+
+
+## The player's nation has fallen; their people's story goes on as `nid`, with
+## that nation's own land and armies (nothing is moved over). The game's
+## difficulty goes with the player.
+func _continue_as(nid: int) -> void:
+	var old := sim.player
+	var n := sim.nation(nid)
+	if n == null or not n.is_alive():
+		return
+	sim.ethnicity.record(old, nid, "continue")
+	var on := sim.nation(old)
+	var level := ui.difficulty_level()
+	for i in range(n.modifiers.size() - 1, -1, -1):
+		if n.modifiers[i].get("id") == "difficulty":
+			n.modifiers.remove_at(i)       # the hard level's AI bonus is not the player's
+	sim.invalidate_stats(n)
+	if level == 0:
+		sim.apply_difficulty(nid, 0)
+	sim.legacy.ended = false
+	_switch_player(nid)
+	_rt_exiled = false
+	sim.notify("%s의 이야기가 %s(으)로 이어집니다.%s" % [sim.ethnicity.eth_name(sim.ethnicity.player_people()), n.name,
+		(" %s 망명 정부는 그대로 남습니다." % on.name) if on != null and on.exiled else ""], "world", [nid], n.capital, "people_continue")
+	if n.research_tech == "":
+		var opts := sim.economy.available_techs(n)
+		if not opts.is_empty():
+			n.research_tech = sim.ai.pick_tech(n, opts)
+	_center_on(n.capital, true)
 
 
 var _orders_warned_turn := -1

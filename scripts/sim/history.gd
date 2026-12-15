@@ -37,7 +37,7 @@ const GOALS := {
 ## Turning points. "tag" is who meets it; "year" the earliest year; "cond" more
 ## that must hold. The first option becomes the new realm; the last keeps course.
 const TRANSFORMS := [
-	{"id": "hist_rome_empire", "tag": "ROM", "year": -40, "cond": {"min_provinces": 25},
+	{"id": "hist_rome_empire", "tag": "ROM", "succession": "regime", "year": -40, "cond": {"min_provinces": 25},
 	 "title": "공화정의 끝",
 	 "desc": "내전이 끝나고 한 사람이 군대와 원로원을 함께 쥐었습니다. 그를 '첫째 시민'으로 세우면 공화정은 이름만 남고 로마는 제국이 됩니다.",
 	 "name": "로마 제국", "name_en": "Roman Empire", "ruler": "아우구스투스", "age": 36, "trait": "",
@@ -150,6 +150,7 @@ func transform(n: NationRegistry.Nation, tid: String) -> void:
 		return
 	var old := n.name
 	n.name = String(t["name"])
+	sim.ethnicity.record_rename(n.id, old, String(t.get("succession", "dynasty")))
 	n.name_en = String(t.get("name_en", n.name_en))
 	sim.rulers._crown(n, int(t.get("age", 35)), String(t["ruler"]))
 	sim.add_modifier(n, t["bonus"])

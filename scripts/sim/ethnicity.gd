@@ -27,6 +27,13 @@ var prov_people: Array = []
 var prov_culture: Array = []
 var changes: Array = []              ## {pid, y, kind ("people"/"culture"), from, to}: a province's majority changed
 var culture_names := {}
+## Who came after whom (phase 4): {from, to, type, y, from_name, to_name}. Types:
+## succession, split, union, dynasty, regime, restore, continue (the player went on
+## as another nation of their people) and conquest, which is recorded but never
+## makes the conqueror a successor.
+var succession: Array = []
+const SUCCESSION_TYPES := {"succession": "직접 계승", "split": "분열", "union": "통합", "dynasty": "왕조 교체",
+	"regime": "정권 교체", "restore": "복원", "continue": "민족의 이어짐", "conquest": "정복·병합"}
 var _color_cache := {}
 var _comp_cache := {}                ## nation id -> composition, cleared monthly
 const CHANGES_MAX := 400
@@ -66,6 +73,7 @@ func reset() -> void:
 	prov_people = []
 	prov_culture = []
 	changes.clear()
+	succession.clear()
 	_comp_cache.clear()
 	if sim != null:
 		load_era(sim.era)
@@ -190,7 +198,7 @@ func to_dict() -> Dictionary:
 	for pid in prov_people.size():
 		pp.append(prov_people[pid])        # full precision: a loaded game must play on exactly as the saved one
 		pc.append(prov_culture[pid] if pid < prov_culture.size() else {})
-	return {"era": era, "player": player_eth, "nations": ne, "prov_people": pp, "prov_culture": pc, "changes": changes}
+	return {"era": era, "player": player_eth, "nations": ne, "prov_people": pp, "prov_culture": pc, "changes": changes, "succession": succession}
 
 
 func _round(d: Dictionary) -> Dictionary:
@@ -212,6 +220,11 @@ func load_dict(d: Dictionary) -> void:
 	changes = d.get("changes", [])
 	for c in changes:
 		c["pid"] = int(c["pid"])
+	succession = d.get("succession", [])
+	for r in succession:
+		r["from"] = int(r["from"])
+		r["to"] = int(r["to"])
+		r["y"] = int(r["y"])
 	_comp_cache.clear()
 	var pp: Array = d.get("prov_people", [])
 	var pc: Array = d.get("prov_culture", [])
@@ -461,3 +474,93 @@ func _lean(pid: int, arr: Array, toward: String, amount: float, kind: String) ->
 		changes.append({"pid": pid, "y": int(floor(sim.year)), "kind": kind, "from": before, "to": after})
 		if changes.size() > CHANGES_MAX:
 			changes.pop_front()
+
+
+
+# ------------------------------------------------------------------ succession (phase 4)
+
+func type_name(t: String) -> String:
+	return String(SUCCESSION_TYPES.get(t, t))
+
+
+## Note that `to` came after `from` (the same id for a dynasty or regime change in
+## place). The same tie in the same year is kept once.
+func record(from_id: int, to_id: int, type: String) -> void:
+	if sim == null or from_id <= 0 or to_id <= 0 or not SUCCESSION_TYPES.has(type):
+		return
+	var y := int(floor(sim.year))
+	for r in succession:
+		if int(r["from"]) == from_id and int(r["to"]) == to_id and String(r["type"]) == type and int(r["y"]) == y:
+			return
+	var a = sim.nations.get_nation(from_id)
+	var b = sim.nations.get_nation(to_id)
+	succession.append({"from": from_id, "to": to_id, "type": type, "y": y,
+		"from_name": a.name if a != null else "", "to_name": b.name if b != null else ""})
+	# a nation made in play keeps the people of the one it came from
+	if type in ["split", "succession", "restore"] and not nation_eth.has(to_id):
+		var e := of_nation(from_id)
+		if e != "":
+			nation_eth[to_id] = e
+
+
+## A dynasty or regime change in place: the record keeps the old and the new name.
+func record_rename(nid: int, old_name: String, type: String) -> void:
+	record(nid, nid, type)
+	if not succession.is_empty() and int(succession[-1]["to"]) == nid:
+		succession[-1]["from_name"] = old_name
+
+
+## Ties that pass a people's story on (never conquest).
+func successors_of(nid: int) -> Array:
+	var out: Array = []
+	for r in succession:
+		if int(r["from"]) == nid and int(r["to"]) != nid and String(r["type"]) != "conquest" and not out.has(int(r["to"])):
+			out.append(int(r["to"]))
+	return out
+
+
+## Where a player whose nation has fallen may go on, closest ties first:
+## [[nation id, why], ...]. Only living nations, never the one that fell, never
+## a nation tied only by conquest.
+func candidates_for_player(old_id: int) -> Array:
+	var out: Array = []
+	var seen := {old_id: true}
+	var people := player_people()
+	var old = sim.nations.get_nation(old_id)
+	var old_name: String = old.name if old != null else ""
+	var add := func(nid: int, why: String):
+		if seen.has(nid):
+			return
+		var n = sim.nations.get_nation(nid)
+		if n == null or not n.is_alive() or n.exiled:
+			return
+		seen[nid] = true
+		out.append([nid, why])
+	# 1. what came straight out of the fallen nation
+	for r in succession:
+		if int(r["from"]) == old_id and String(r["type"]) != "conquest":
+			add.call(int(r["to"]), "%s에서 %s" % [old_name, {"split": "갈라져 나온 나라", "union": "하나가 된 나라"}.get(String(r["type"]), "이어진 나라")])
+	if people == "":
+		return out
+	# 2. the people's own nations, closest ties first
+	var pname := eth_name(people)
+	for rel in REL_ORDER:
+		for r in related(people):
+			if String(r["rel"]) != rel or int(r["nation"]) == 0:
+				continue
+			var why := "같은 %s의 나라" % pname if rel in ["core", "regime"] else ("%s 이어진 왕조" % Simulation.jo(pname, "와") if rel == "dynasty" else "%s 문화가 가까운 나라" % Simulation.jo(pname, "와"))
+			add.call(int(r["nation"]), why)
+	# 3. nations born in play of the same people
+	for n in sim.nations.nations.values():
+		if of_nation(n.id) == people:
+			add.call(n.id, "같은 %s의 나라" % pname)
+	return out
+
+
+## Succession records about one nation, oldest first, as lines for the chronicle.
+func lines_for(nid: int) -> Array:
+	var out: Array = []
+	for r in succession:
+		if int(r["from"]) == nid or int(r["to"]) == nid:
+			out.append(r)
+	return out

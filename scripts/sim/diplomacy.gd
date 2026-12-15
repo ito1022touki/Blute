@@ -539,6 +539,7 @@ func _capitulate(n: NationRegistry.Nation) -> void:
 	sim.military.remove_units_of(n.id)
 	for c in by_new:
 		sim.nations.transfer(by_new[c], c)
+		sim.ethnicity.record(n.id, int(c), "conquest")
 	sim.notify("%s 무너졌습니다. 땅은 %s에게 넘어갔습니다" % [Simulation.jo(n.name, "가"), ", ".join(takers)], "world", [n.id] + by_new.keys(), n.capital, "collapse")
 	for w in sim.wars.duplicate():
 		if n.id in w["attackers"] or n.id in w["defenders"]:
@@ -757,6 +758,7 @@ func propose_union(a: int, b: int) -> bool:
 	na.manpower += nb.manpower
 	na.gold += maxf(nb.gold, 0.0)
 	sim.nations.transfer(pids, a)
+	sim.ethnicity.record(b, a, "union")
 	nb.history.append({"turn": sim.turn, "year": sim.years_label(), "text": "%s 하나가 됨" % Simulation.jo(na.name, "와")})
 	na.history.append({"turn": sim.turn, "year": sim.years_label(), "text": "%s 연합해 받아들임" % Simulation.jo(nb.name, "와")})
 	sim.legacy.on_union(a)

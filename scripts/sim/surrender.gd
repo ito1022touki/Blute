@@ -174,6 +174,8 @@ func capitulate(n: NationRegistry.Nation) -> void:
 		for k in sim.alliances.keys():
 			if k.begins_with("%d:" % n.id) or k.ends_with(":%d" % n.id):
 				sim.alliances.erase(k)
+		for wc in winners:
+			sim.ethnicity.record(n.id, int(wc), "conquest")
 		sim.notify("%s 항복하고 무너졌습니다. 땅은 %s에게 넘어갔습니다" % [Simulation.jo(n.name, "가"), ", ".join(names)], "world", about, n.capital, "collapse")
 		sim.politics.go_into_exile(n)
 		return
