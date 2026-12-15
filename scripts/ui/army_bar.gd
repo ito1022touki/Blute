@@ -271,6 +271,9 @@ func _build_orders(a: Dictionary) -> void:
 	if int(a["vs"]) > 0 or int(a["arrow"]) > 0 or bool(a["fb"]):
 		items.append(["clear", "전선 지우기", "이 군의 전선, 공세 화살표, 후퇴선을 모두 지웁니다. 사단은 그 자리를 지킵니다.\n단축키: Delete. 되돌리기: Ctrl+Z"])
 	items.append(["template", "편제 채우기", "준비된 편성표대로 모자란 부대를 수도에서 훈련시켜 이 군에 넣습니다."])
+	var upg := UnitLines.upgradable(sim, sim.nation(int(a["n"])), sim.fronts.units_in(a))
+	if not upg.is_empty():
+		items.append(["upgrade", "개량 %d (금 %d)" % [upg.size(), int(UnitLines.total_cost(upg))], "새 병종이 열렸습니다. 이 군의 낡은 부대 %d개를 더 좋은 병종으로 바꿉니다 (값의 차이만 냅니다)." % upg.size()])
 	items.append(["disband", "군 해체", "사단은 남고 군만 풀립니다."])
 	# the next step for a newcomer glows: front, then arrow, then launch
 	var next := ""
@@ -290,6 +293,9 @@ func _build_orders(a: Dictionary) -> void:
 			b.tooltip_text = "다음에 할 일\n" + b.tooltip_text
 		if kind == "template":
 			b.pressed.connect(func(): _template_menu(b, aid))
+		elif kind == "upgrade":
+			b.add_theme_color_override("font_color", Color("b8f0a0"))
+			b.pressed.connect(func(): _upgrade_army(aid))
 		else:
 			b.pressed.connect(func(): ui.army_command.emit(kind, aid))
 		_orders.add_child(b)

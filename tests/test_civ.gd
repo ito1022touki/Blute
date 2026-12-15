@@ -130,7 +130,7 @@ func _init() -> void:
 	me.gold = 1000.0
 	me.production = 1000.0
 	me.manpower = 1000.0
-	ok(sim.military.can_recruit(me, me.capital, spear).find("빈 땅") >= 0, "no room, no recruit")
+	ok(sim.military.can_recruit(me, me.capital, UnitLines.best_for_id(sim, me, "spearman")).find("빈 땅") >= 0, "no room, no recruit")
 	# ranks and skills
 	var u := mine
 	u["xp"] = 0
@@ -148,10 +148,10 @@ func _init() -> void:
 	u["t"] = levy
 	u["mv"] = civ.max_mp(u)
 	sim.controller[int(u["p"])] = me.id
-	ok(civ.upgrade_type(u) == spear, "levies re-arm as spearmen")
+	ok(civ.upgrade_type(u) == UnitLines.best_for_id(sim, me, "spearman"), "levies re-arm as spearmen (or this people's own spearmen)")
 	var g0 := me.gold
 	ok(civ.upgrade(u), "re-armed")
-	ok(int(u["t"]) == spear and me.gold < g0 and civ.has_perk(u, "shieldwall"), "paid, new kind, skill kept")
+	ok(int(u["t"]) == UnitLines.best_for_id(sim, me, "spearman") and me.gold < g0 and civ.has_perk(u, "shieldwall"), "paid, new kind, skill kept")
 	# saving
 	civ._set_city_hp(city, 37.0)
 	var path := "user://test_civ.json"

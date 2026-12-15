@@ -574,6 +574,7 @@ func _recruit(n: NationRegistry.Nation) -> void:
 		if n.divisions + queued < target and n.gold > 15.0 and float(n.last.get("net", 0.0)) > 0.5:
 			sim.military.recruit(n, n.capital, -1)
 		return
+	UnitLines.ai_upgrade(sim, n)   # re-arm old units when a better kind opens
 	var have := sim.military.units_of(n.id).size()
 	# what the queued recruits will cost each turn once they march out
 	var mult := 1.0 + sim.stat(n, "upkeep")

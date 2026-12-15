@@ -2450,6 +2450,8 @@ func _fill_province() -> void:
 				var d: Dictionary = sim.rules.units[ti]
 				if d.has("requires_tech") and not me.techs.has(d["requires_tech"]):
 					continue
+				if (d.has("cultures") or d.has("tags") or d.has("replaces") or d.has("upgrades_from") or UnitLines.superseded_by(sim, me, ti) >= 0) and sim.military.unit_available(me, ti) != "":
+					continue   # another people's unit, or one a better kind replaced
 				var why2 := sim.military.can_recruit(me, pid, ti)
 				var tix: int = ti
 				var ub := UiTheme.tile(UNIT_ICON.get(String(d.get("id", "")), "army"), "%s\n금%d 인%d" % [d["name"], int(d["cost_gold"]), int(d["manpower"])])

@@ -680,6 +680,82 @@
    },
    "cat": "science",
    "icon": "research"
+  },
+  {
+   "id": "composite_bow",
+   "name": "합성궁",
+   "era": "ancient",
+   "cost": 220,
+   "requires": [
+    "bronze",
+    "horseback"
+   ],
+   "cat": "military",
+   "icon": "bow",
+   "stats": {
+    "combat": 0.04
+   },
+   "desc": "뿔과 힘줄을 붙인 강한 활. 합성궁병을 기를 수 있습니다."
+  },
+  {
+   "id": "torsion",
+   "name": "비틀림 노포",
+   "era": "ancient",
+   "cost": 380,
+   "requires": [
+    "siegecraft",
+    "engineering"
+   ],
+   "cat": "military",
+   "icon": "siege",
+   "stats": {},
+   "desc": "꼰 힘줄의 힘으로 쏘는 노포를 만들 수 있습니다."
+  },
+  {
+   "id": "naval_engineering",
+   "name": "대형 조선",
+   "era": "ancient",
+   "cost": 520,
+   "requires": [
+    "cartography",
+    "engineering"
+   ],
+   "cat": "economy",
+   "icon": "ship",
+   "stats": {
+    "trade": 0.05
+   },
+   "desc": "크고 빠른 전함 드로몬을 만들 수 있습니다."
+  },
+  {
+   "id": "lamellar",
+   "name": "찰갑",
+   "era": "ancient",
+   "cost": 620,
+   "requires": [
+    "professional_army",
+    "stirrup"
+   ],
+   "cat": "military",
+   "icon": "helmet",
+   "stats": {
+    "combat": 0.06
+   },
+   "desc": "쇠비늘을 엮은 갑옷. 철갑 중보병, 중장기병, 중장궁기병을 기를 수 있습니다."
+  },
+  {
+   "id": "counterweight",
+   "name": "평형추 투석기",
+   "era": "ancient",
+   "cost": 720,
+   "requires": [
+    "torsion",
+    "great_works"
+   ],
+   "cat": "military",
+   "icon": "siege",
+   "stats": {},
+   "desc": "무거운 추로 큰 돌을 날리는 투석기를 만들 수 있습니다."
   }
  ],
  "categories": {

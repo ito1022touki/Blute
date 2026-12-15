@@ -109,7 +109,7 @@ func unit_available(n: NationRegistry.Nation, t: int) -> String:
 	var tags: Array = d.get("tags", [])
 	if (not cul.is_empty() or not tags.is_empty()) and not (n.culture in cul) and not (n.tag in tags):
 		return "우리 문화권에서는 기를 수 없습니다"
-	return ""
+	return UnitLines.superseded_why(sim, n, t)   # a better unit of its line took its place
 
 
 func find_unit(uid: int) -> Dictionary:

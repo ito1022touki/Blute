@@ -136,16 +136,16 @@ func take_perk(u: Dictionary, id: String) -> bool:
 
 ## The kind this unit can be re-armed as now, or -1.
 func upgrade_type(u: Dictionary) -> int:
-	var to := String(UPGRADE.get(String(def_of(u)["id"]), ""))
-	if to == "":
-		return -1
 	var n := sim.nation(int(u["n"]))
 	if n == null:
 		return -1
-	for t in sim.rules.units.size():
-		if String(sim.rules.units[t]["id"]) == to:
-			return t if mil().unit_available(n, t) == "" else -1
-	return -1
+	var lt := UnitLines.upgrade_target(sim, n, int(u["t"]))   # a later unit of its own line first
+	if lt >= 0:
+		return lt
+	var to := String(UPGRADE.get(String(def_of(u)["id"]), ""))
+	if to == "":
+		return -1
+	return UnitLines.best_for_id(sim, n, to)
 
 
 func upgrade_cost(u: Dictionary) -> float:
