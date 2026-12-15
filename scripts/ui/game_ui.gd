@@ -4071,15 +4071,19 @@ func _people_aims(v: VBoxContainer) -> void:
 		nl.mouse_filter = Control.MOUSE_FILTER_PASS
 		grid.add_child(nl)
 		var frac := float(a["value"])
-		var even: bool = absf(frac - 0.5) < 0.02 and not a["id"] in ["homeland", "lineage", "exchange"]   # growth aims: same as at the start
-		var tone: Color = UiTheme.IVORY_DIM if even else (UiTheme.GOOD if frac >= 0.5 else UiTheme.BAD)
+		# against where it stood at the start: same is plain, up green, down red
+		var st := float(a.get("start", -1.0))
+		if st < 0.0:
+			st = frac        # a save from before the start was kept: no arrow
+		var even: bool = absf(frac - st) < 0.02
+		var tone: Color = UiTheme.IVORY_DIM if even else (UiTheme.GOOD if frac > st else UiTheme.BAD)
 		var bar := _bar(frac * 100.0, "", tone.darkened(0.35))
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		bar.custom_minimum_size = Vector2(120, 10)
 		bar.tooltip_text = nl.tooltip_text
 		grid.add_child(bar)
-		var pv := UiTheme.label("%s%d" % ["" if even else ("▲" if frac >= 0.5 else "▼"), int(a["points"])], "Caption")
+		var pv := UiTheme.label("%s%d" % ["" if even else ("▲" if frac > st else "▼"), int(a["points"])], "Caption")
 		pv.add_theme_color_override("font_color", tone)
 		pv.custom_minimum_size = Vector2(40, 0)
 		pv.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

@@ -946,6 +946,7 @@ func aims_begin() -> void:
 			home.append(pid)      # the people's land that its own nations hold
 	aim_base = {"eth": pe, "homeland": home, "culture": _culture_held(own), "kin": _land_of(_kin_nations(pe)),
 		"share": float(people_share(pe)[0])}
+	aim_base["exchange_v"] = float(_exchange(pe, own)[0])
 
 
 ## Growth against the start, as 0..1: the same as the start is half way, half
@@ -1002,34 +1003,53 @@ func aims() -> Array:
 				v = clampf((0.7 if alive > 0 else 0.0) + 0.1 * float(hand), 0.0, 1.0)
 				detail = "살아 있는 나라 %d개, 이어 간 일 %d번" % [alive, hand]
 			"exchange":
-				# what holds now, so it can be lost again: allies today, deals of
-				# the last hundred years, other peoples living in the people's realms
-				var deals := 0
-				for c in chronicle:
-					if String(c["k"]) in ["ally", "peace"] and float(c["y"]) >= sim.year - 100.0:
-						deals += 1
-				var others := {}
-				var partners := {}
-				for nid in own:
-					var n = sim.nations.get_nation(int(nid))
-					if n == null or not n.is_alive():
-						continue
-					for kv in composition(n.id):
-						if String(kv[0]) != pe and float(kv[1]) >= 0.05:
-							others[String(kv[0])] = true
-					for al in sim.diplomacy.allies_of(n.id):
-						if not own.has(int(al)):
-							partners[int(al)] = true
-				v = clampf(0.2 * float(mini(partners.size(), 3)) + 0.05 * float(mini(deals, 4)) + 0.1 * float(mini(others.size(), 2)), 0.0, 1.0)
-				detail = "동맹국 %d, 최근 100년 동맹과 강화 %d번, 함께 사는 민족 %d" % [partners.size(), deals, others.size()]
+				var ex := _exchange(pe, own)
+				v = float(ex[0])
+				detail = String(ex[1])
 			"legacy":
 				var sh := float(people_share(pe)[0])
 				v = _grow(sh, float(aim_base.get("share", 0.0)))
 				detail = "세계 사람의 %.1f%% (처음 %.1f%%)" % [sh * 100.0, float(aim_base.get("share", 0.0)) * 100.0]
 		var mx := AIM_POINTS * (1.5 if id in focus else 1.0)
 		out.append({"id": id, "name": AIMS[id]["name"], "desc": AIMS[id]["desc"], "icon": AIMS[id]["icon"],
-			"value": v, "detail": detail, "points": round(v * mx), "max": mx, "focus": id in focus})
+			"value": v, "start": aim_start(id), "detail": detail, "points": round(v * mx), "max": mx, "focus": id in focus})
 	return out
+
+
+## The exchange aim as [value, detail]. It measures what holds now, so it can be
+## lost again: allies today, deals of the last hundred years, other peoples
+## living in the people's realms.
+func _exchange(pe: String, own: Dictionary) -> Array:
+	var deals := 0
+	for c in chronicle:
+		if String(c["k"]) in ["ally", "peace"] and float(c["y"]) >= sim.year - 100.0:
+			deals += 1
+	var others := {}
+	var partners := {}
+	for nid in own:
+		var n = sim.nations.get_nation(int(nid))
+		if n == null or not n.is_alive():
+			continue
+		for kv in composition(n.id):
+			if String(kv[0]) != pe and float(kv[1]) >= 0.05:
+				others[String(kv[0])] = true
+		for al in sim.diplomacy.allies_of(n.id):
+			if not own.has(int(al)):
+				partners[int(al)] = true
+	var v := clampf(0.2 * float(mini(partners.size(), 3)) + 0.05 * float(mini(deals, 4)) + 0.1 * float(mini(others.size(), 2)), 0.0, 1.0)
+	return [v, "동맹국 %d, 최근 100년 동맹과 강화 %d번, 함께 사는 민족 %d" % [partners.size(), deals, others.size()]]
+
+
+## Where an aim stood at the start, to show whether it rose or fell.
+func aim_start(id: String) -> float:
+	match id:
+		"homeland":
+			return 1.0
+		"lineage":
+			return 0.7
+		"exchange":
+			return float(aim_base.get("exchange_v", -1.0))
+	return 0.5
 
 
 ## [points, max, grade name]
