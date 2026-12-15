@@ -431,6 +431,48 @@ func _order(a: Dictionary) -> void:
 	_place_on_line(a, us, line)
 	if bool(a["go"]) and int(a["arrow"]) > 0 and not bool(a["fb"]):
 		_strike(a, us)
+	elif nid != sim.player:
+		_retake(a, us, bool(a["fb"]))
+
+
+## A defender on the computer's side does not only wait: fresh divisions on
+## the line walk back into their own land the enemy left empty, or strike a
+## weak enemy stack there when they clearly outnumber it. Two at a time, so
+## the line holds.
+func _retake(a: Dictionary, us: Array, empty_only := false) -> void:
+	var nid := int(a["n"])
+	var vs := int(a["vs"])
+	var sent := 0
+	var aimed := {}
+	for u in us:
+		if sent >= 2:
+			return
+		if not _ready(u) or u.has("atk") or not (u["path"] as Array).is_empty():
+			continue
+		if sim.campaign.org_ratio(u) < 0.8 or float(u["hp"]) < 60.0:
+			continue
+		for q in sim.neighbors_of(int(u["p"])):
+			if aimed.has(q) or sim.nations.owner_of[q] != nid or not _hostile(nid, sim.controller[q], vs):
+				continue
+			var foes := []
+			for v in m().units_at(int(q)):
+				if _hostile(nid, int(v["n"]), vs) and not m().is_naval(v) and float(v["hp"]) > 5.0:
+					foes.append(v)
+			if not foes.is_empty() and empty_only:
+				continue
+			if not foes.is_empty():
+				var mine := 0.0
+				for w in us:
+					if int(w["p"]) in sim.neighbors_of(int(q)) and (w["path"] as Array).is_empty():
+						mine += m()._power(w, true)
+				if mine < _power_of(foes, false) * 1.6:
+					continue
+			u["path"] = [int(q)]
+			u["atk"] = int(q)
+			u["fsu"] = sim.day + KEEP_DAYS
+			aimed[q] = true
+			sent += 1
+			break
 
 
 ## No land border with the enemy (a war over the sea): the army marches as one
