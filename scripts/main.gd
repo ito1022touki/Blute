@@ -838,6 +838,7 @@ func _process_body(delta: float) -> void:
 				ui.hover_province(0, delta)
 			else:
 				ui.hover_province(_shot_hover, delta, sp)
+			_rt_preview(_shot_hover)
 		else:
 			var over_ui := get_viewport().gui_get_hovered_control() != null
 			var hp_id: int = 0 if over_ui else map_view.hovered_id
@@ -845,6 +846,7 @@ func _process_body(delta: float) -> void:
 				ui.hover_province(0, delta)
 			else:
 				ui.hover_province(hp_id, delta)
+			_rt_preview(hp_id)
 	if in_game and sim.realtime:
 		_rt_process(delta)
 	elif in_game and ui.autoplay and not ui.has_dialog():
@@ -1081,6 +1083,34 @@ func _rt_new_month() -> void:
 	ui.show_next_event()
 
 var _rt_exiled := false
+var _pv_key := ""
+
+
+## With divisions picked, the way they would march to the land under the mouse
+## is drawn ahead of the click: a dashed road, red where it ends in a fight.
+func _rt_preview(pid: int) -> void:
+	if not in_game or not sim.realtime or sim.player == 0 or unit_layer.selected_ids.is_empty() or pid <= 0:
+		if not unit_layer.preview_path.is_empty():
+			unit_layer.preview_path = []
+			_pv_key = ""
+			unit_layer.queue_redraw()
+		return
+	var lead := {}
+	for uid in unit_layer.selected_ids:
+		lead = sim.military.find_unit(int(uid))
+		if not lead.is_empty():
+			break
+	if lead.is_empty():
+		return
+	var key := "%d:%d:%d" % [int(lead["id"]), int(lead["p"]), pid]
+	if key == _pv_key:
+		return
+	_pv_key = key
+	var path := sim.military.find_path(sim.player, int(lead["p"]), pid, 1500, sim.military.is_naval(lead))
+	unit_layer.preview_path = [] if path.is_empty() else [int(lead["p"])] + path
+	unit_layer.preview_fight = not sim.military.enemy_units_at(sim.player, pid).is_empty() \
+			or sim.diplomacy.at_war_with(sim.player, sim.controller[pid])
+	unit_layer.queue_redraw()
 
 
 ## Over something the selected unit can strike: the attack preview instead of the place card.
@@ -1878,6 +1908,8 @@ var _l_kind := ""
 var _l_army := 0
 var _l_stroke: Array = []        ## provinces passed, in order
 var _l_last_world := Vector2.ZERO
+var _l_double := false
+var _l_shift := false
 
 
 func _drag_ok() -> bool:
@@ -1891,6 +1923,11 @@ func _to_screen(world: Vector2) -> Vector2:
 
 ## The division of ours under the mouse, if any (the nearest within reach).
 func _my_unit_near(screen: Vector2) -> Dictionary:
+	# the mark drawn under the mouse first, as it is seen (stacks, spread armies)
+	for uid in unit_layer.hit_ids(get_canvas_transform().affine_inverse() * screen, sim.player):
+		var hu := sim.military.find_unit(int(uid))
+		if not hu.is_empty():
+			return hu
 	var best := {}
 	var bd := UNIT_GRAB
 	var w := float(map_data.width)
@@ -1906,6 +1943,66 @@ func _my_unit_near(screen: Vector2) -> Dictionary:
 	return best
 
 
+## A left click in a war picks units by their marks, not by the land under them:
+## a mark picks what it stands for, a second click on a stack picks one division
+## after another, Shift adds, a double click takes the whole army, and a click on
+## empty land lets the pick go. Returns false when the click is for the land.
+func _click_units(screen: Vector2) -> bool:
+	var world := get_canvas_transform().affine_inverse() * screen
+	var ids := []
+	for uid in unit_layer.hit_ids(world, sim.player):
+		if not sim.military.find_unit(int(uid)).is_empty():
+			ids.append(int(uid))
+	if ids.is_empty():
+		var near := _my_unit_near(screen)
+		if not near.is_empty():
+			ids = [int(near["id"])]
+	var sel := unit_layer.selected_ids
+	if ids.is_empty():
+		if sel.is_empty() or _l_shift:
+			return false
+		sel.clear()
+		unit_layer.queue_redraw()
+		ui.army_bar._sig = ""
+		ui.army_bar.refresh()
+		return true
+	if _l_double:
+		# the whole army of the division clicked
+		var ar := int(sim.military.find_unit(ids[0]).get("ar", 0))
+		if ar > 0 and not sim.fronts.army(ar).is_empty():
+			ids = []
+			for u in sim.fronts.units_in(sim.fronts.army(ar)):
+				ids.append(int(u["id"]))
+	elif not _l_shift and ids.size() > 1:
+		# clicking the stack that is already picked: one division at a time
+		var same := sel.size() == ids.size()
+		for i in ids:
+			if not sel.has(i):
+				same = false
+				break
+		if same:
+			ids = [ids[0]]
+		elif sel.size() == 1 and ids.has(int(sel.keys()[0])):
+			ids = [ids[(ids.find(int(sel.keys()[0])) + 1) % ids.size()]]
+	if not _l_shift:
+		sel.clear()
+	var armies := {}
+	for i in ids:
+		sel[i] = true
+		armies[int(sim.military.find_unit(i).get("ar", 0))] = true
+	if armies.size() == 1 and int(armies.keys()[0]) > 0:
+		ui.army_bar.sel = int(armies.keys()[0])
+	if sel.size() == 1:
+		var one := sim.military.find_unit(int(sel.keys()[0]))
+		ui.toast("%s 하나를 골랐습니다. 오른쪽 클릭으로 보냅니다" % String(sim.military.unit_def(one).get("name", "사단")))
+	else:
+		ui.toast("사단 %d개를 골랐습니다. 다시 누르면 하나씩, 두 번 누르면 군 전체" % sel.size())
+	unit_layer.queue_redraw()
+	ui.army_bar._sig = ""
+	ui.army_bar.refresh()
+	return true
+
+
 func _drag_press(mb: InputEventMouseButton) -> void:
 	_l_down = true
 	_l_drag = false
@@ -1914,6 +2011,8 @@ func _drag_press(mb: InputEventMouseButton) -> void:
 	_l_last_world = _l_world
 	_l_stroke = []
 	_l_army = 0
+	_l_double = mb.double_click
+	_l_shift = mb.shift_pressed or Input.is_key_pressed(KEY_SHIFT)
 	if _army_pick in ["front", "fallback", "arrow"]:
 		_l_kind = _army_pick
 		_l_army = _army_pick_id
@@ -1955,7 +2054,7 @@ func _input(event: InputEvent) -> void:
 				var pid := map_view.province_at_world(get_canvas_transform().affine_inverse() * _l_press)
 				if _army_pick != "":
 					_army_pick_at(pid)
-				else:
+				elif not _click_units(_l_press):
 					_click(pid)
 
 

@@ -248,5 +248,42 @@ func _initialize() -> void:
 	del.pressed = true
 	main._unhandled_input(del) if main.has_method("_unhandled_input") else main._input(del)
 	check(int(a3["vs"]) == 0, "Delete wipes the picked army's front")
+	# 11. a click on a unit's mark picks those units, not the land under them
+	main.ui._clear(main.ui._dialog_layer)
+	await process_frame
+	main.unit_layer.selected_ids.clear()
+	main.unit_layer.queue_redraw()
+	await process_frame
+	await process_frame
+	var mark: Array = []
+	for h in main.unit_layer.hits:
+		var c: Vector2 = scr((h[0] as Rect2).get_center())
+		if int(h[2]) == han.id and safe.has_point(c):
+			mark = h
+			break
+	check(not mark.is_empty(), "a mark of ours is drawn on screen (%d marks)" % main.unit_layer.hits.size())
+	if not mark.is_empty():
+		var at3 := scr((mark[0] as Rect2).get_center())
+		var want: Array = main.unit_layer.hit_ids(main.get_canvas_transform().affine_inverse() * at3, han.id)
+		press(at3, true)
+		press(at3, false)
+		var picked: Array = main.unit_layer.selected_ids.keys()
+		check(picked.size() == want.size() and picked.has(want[0]), "clicking a mark picks its %d divisions (got %d)" % [want.size(), picked.size()])
+		if want.size() > 1:
+			press(at3, true)
+			press(at3, false)
+			check(main.unit_layer.selected_ids.size() == 1, "a second click picks one division of the stack")
+		# empty land far from any mark lets the pick go
+		var empty := Vector2.ZERO
+		for k in 40:
+			var tp := safe.position + Vector2(fmod(k * 97.0, safe.size.x), fmod(k * 53.0, safe.size.y))
+			var w3: Vector2 = main.get_canvas_transform().affine_inverse() * tp
+			if main.unit_layer.hit_ids(w3).is_empty() and main._my_unit_near(tp).is_empty():
+				empty = tp
+				break
+		if empty != Vector2.ZERO:
+			press(empty, true)
+			press(empty, false)
+			check(main.unit_layer.selected_ids.is_empty(), "a click on empty land lets the pick go")
 	print("FAILURES %d" % fails)
 	quit(1 if fails > 0 else 0)

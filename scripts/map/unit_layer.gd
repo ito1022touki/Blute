@@ -50,7 +50,66 @@ const NEUTRAL_ZOOM := 1.4      ## below this zoom an exiled player sees only arm
 var _q := 0     ## Prof timer for the benchmark
 
 
+var preview_path := []      ## provinces the picked divisions would march through (mouse over the end)
+var preview_fight := false  ## the end of that march is a fight
+
+
+func _draw_preview(zoom: float) -> void:
+	if preview_path.size() < 2:
+		return
+	var col := Color(0.91, 0.28, 0.24, 0.9) if preview_fight else Color(0.98, 0.9, 0.6, 0.9)
+	var w := float(map_data.width)
+	var pts := []
+	for q in preview_path:
+		pts.append(map_data.get_province(int(q))["center"])
+	for i in range(1, pts.size()):
+		var a: Vector2 = pts[i - 1]
+		var b: Vector2 = pts[i]
+		if absf(b.x - a.x) > w * 0.5:
+			continue
+		draw_dashed_line(a, b, Color(0, 0, 0, 0.5), 5.0 / zoom, 12.0 / zoom, true)
+		draw_dashed_line(a, b, col, 3.0 / zoom, 12.0 / zoom, true)
+	var end: Vector2 = pts[-1]
+	draw_arc(end, 11.0 / zoom, 0.0, TAU, 24, Color(0, 0, 0, 0.5), 5.0 / zoom, true)
+	draw_arc(end, 11.0 / zoom, 0.0, TAU, 24, col, 3.0 / zoom, true)
+	if preview_fight:
+		var k := 6.0 / zoom
+		draw_line(end + Vector2(-k, -k), end + Vector2(k, k), col, 2.5 / zoom, true)
+		draw_line(end + Vector2(k, -k), end + Vector2(-k, k), col, 2.5 / zoom, true)
+
+
+## Where each mark was drawn last, for clicks: [rect in map texels, unit ids, nation].
+var hits := []
+
+
+## The unit ids a drawn mark stands for: itself, or everyone folded into it.
+func _ids(e: Array) -> Array:
+	if e.size() > 5:
+		return e[5]
+	return [int((e[0] as Dictionary)["id"])]
+
+
+func _hit(e: Array, screen_rect: Rect2, zoom: float) -> void:
+	var at: Vector2 = e[2]
+	hits.append([Rect2(at + screen_rect.position / zoom, screen_rect.size / zoom), _ids(e), int((e[0] as Dictionary)["n"])])
+
+
+## The units of a mark under a map point (the one drawn on top), or [] if none.
+## With mine_first, a mark of nation `nid` wins over others that overlap it.
+func hit_ids(world: Vector2, nid := 0) -> Array:
+	var other := []
+	for i in range(hits.size() - 1, -1, -1):
+		var h: Array = hits[i]
+		if (h[0] as Rect2).has_point(world):
+			if nid == 0 or int(h[2]) == nid:
+				return h[1]
+			if other.is_empty():
+				other = h[1]
+	return other if nid == 0 else []
+
+
 func _draw() -> void:
+	hits.clear()
 	var _pt := Prof.t()
 	_draw_body()
 	Prof.add("unit draw", _pt)
@@ -802,8 +861,11 @@ func _draw_civ() -> void:
 			_fallen(e[2], e[0], e[1], zoom, fall)
 		elif zoom < CHIP_ZOOM:
 			_chip(e[2], e[0], e[1], zoom)
+			_hit(e, Rect2(-14, -14, 28, 28), zoom)
 		else:
 			_token(e[2], e[0], e[1], zoom)
+			var tpx := clampf(24.0 * zoom, 30.0, 60.0)
+			_hit(e, Rect2(-tpx * 0.55, -tpx * 1.05, tpx * 1.1, tpx * 1.05 + 14.0), zoom)
 		if e.size() > 4 and int(e[4]) > 1:
 			_count_badge(e[2], int(e[4]), zoom)
 	if not su.is_empty() and not reach.is_empty():
@@ -866,7 +928,10 @@ func _group(spots: Array, zoom: float, reach := 1.0) -> Array:
 		for m in members:
 			at += spots[m][2]
 		at /= float(members.size())
-		out.append([u, spots[i][1], at, at, members.size()])
+		var gids := []
+		for m in members:
+			gids.append_array(_ids(spots[m]))
+		out.append([u, spots[i][1], at, at, members.size(), gids])
 	return out
 
 
@@ -894,11 +959,13 @@ func _stack(spots: Array, least := 3) -> Array:
 		b.sort_custom(func(x, y): return float(x[0]["hp"]) > float(y[0]["hp"]))
 		var at := Vector2.ZERO
 		var total := 0
+		var sids := []
 		for e in b:
 			at += e[2]
 			total += int(e[4]) if e.size() > 4 else 1
+			sids.append_array(_ids(e))
 		at /= float(b.size())
-		out.append([b[0][0], b[0][1], at, at, total])
+		out.append([b[0][0], b[0][1], at, at, total, sids])
 	return out
 
 
@@ -1404,6 +1471,7 @@ func _draw_rt() -> void:
 	var frac := sim.day_frac
 	_q = Prof.t()
 	_draw_fronts(zoom, view, shifts, now, fx)
+	_draw_preview(zoom)
 	Prof.add("ud: fronts", _q)
 	_q = Prof.t()
 	# sieges: the walls' bar empties as the town starves
@@ -1482,14 +1550,18 @@ func _draw_rt() -> void:
 			if cut.has(int((e[0] as Dictionary)["id"])):
 				_cut_ring(e[2], zoom, now)
 			_counter(e[2], e[0], e[1], int(e[4]) if e.size() > 4 else 1, zoom)
+			_hit(e, Rect2(-32, -18, 64, 36), zoom)
 		spots = []
 	for e in spots:
 		if cut.has(int((e[0] as Dictionary)["id"])):
 			_cut_ring(e[2], zoom, now)
 		if zoom < CHIP_ZOOM:
 			_chip(e[2], e[0], e[1], zoom)
+			_hit(e, Rect2(-14, -14, 28, 28), zoom)
 		else:
 			_token(e[2], e[0], e[1], zoom)
+			var tpx := clampf(24.0 * zoom, 30.0, 60.0)
+			_hit(e, Rect2(-tpx * 0.55, -tpx * 1.05, tpx * 1.1, tpx * 1.05 + 14.0), zoom)
 		if e.size() > 4 and int(e[4]) > 1:
 			_count_badge(e[2], int(e[4]), zoom)
 	Prof.add("ud: marks", _q)
