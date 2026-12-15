@@ -294,7 +294,16 @@ const RT_RESEARCH := 4.0
 
 ## Every month: taxes, upkeep, workshops, young men and research come in a month's worth.
 func process_month() -> void:
+	process_month_part(-1)
+
+
+## One day's share of the month: the nations whose turn falls on this day of
+## the month (part = day of month), or all of them (part = -1). Spread so no
+## single day of real time carries every nation's books.
+func process_month_part(part: int) -> void:
 	for n in sim.alive_nations():
+		if part >= 0 and n.id % Simulation.DAYS_PER_MONTH != part:
+			continue
 		var _pi := Prof.t()
 		var inc := income(n)
 		Prof.add("ec: income", _pi)
@@ -310,9 +319,10 @@ func process_month() -> void:
 			if n.gold < -100.0:
 				n.gold = -100.0
 		_research(n, inc["research"] * MONTH * RT_RESEARCH)
-	var _pk := Prof.t()
-	_construction()
-	Prof.add("ec: construction", _pk)
+	if part <= 0:
+		var _pk := Prof.t()
+		_construction()
+		Prof.add("ec: construction", _pk)
 
 
 ## A nation's own yearly review (on its month): nothing yet beyond the AI's.
@@ -517,6 +527,7 @@ func settle(n: NationRegistry.Nation, pid: int) -> bool:
 
 
 func _construction() -> void:
+	var settled := false
 	for pid in range(1, sim.build_item.size()):
 		var item := sim.build_item[pid]
 		if item == -1:
@@ -540,12 +551,14 @@ func _construction() -> void:
 			sim.ctrl_ver += 1
 			sim.core[pid] = by
 			sim.notify("%s %s 땅을 개척했습니다." % [Simulation.jo(sim.nation(by).name, "가"), sim.place_name(pid)], "build", [by])
-			sim.map_changed.emit()
+			settled = true
 		elif sim.rules.buildings[item].get("wonder", false):
 			_finish_wonder(pid, item, by)
 		else:
 			sim.buildings[pid] |= 1 << item
 			sim.notify("%s에 %s 완공" % [sim.place_name(pid), sim.rules.buildings[item]["name"]], "build", [by])
+	if settled:
+		sim.map_changed.emit()      # once for all the land settled this month, not once each
 
 
 func _finish_wonder(pid: int, item: int, by: int) -> void:

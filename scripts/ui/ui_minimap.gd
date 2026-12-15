@@ -38,9 +38,18 @@ func setup(s: Simulation, data: MapData, cam: Camera2D) -> void:
 	refresh_owners()
 
 
+var _drawn_ver := -1
+
+
 func refresh_owners() -> void:
 	if _owner_img == null or sim == null:
 		return
+	# the land has not changed hands since the last picture (colours too: the
+	# version also moves when a nation is renamed or recoloured by a transfer)
+	var ver := sim.nations.owner_ver * 1000 + sim.nations.nations.size()
+	if ver == _drawn_ver:
+		return
+	_drawn_ver = ver
 	# one colour per province, then the bytes in one go: set_pixel on every
 	# sample cost about 20 ms each turn
 	var cols := {}

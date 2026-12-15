@@ -4,6 +4,8 @@ extends RefCounted
 ## so later stages can add civil wars and independence without changing this layer.
 
 signal ownership_changed(province_ids: PackedInt32Array)
+
+var owner_ver := 0       ## bumped whenever land changes owner (for caches)
 signal nation_created(nation_id: int)
 signal nation_emptied(nation_id: int)
 
@@ -147,6 +149,7 @@ func transfer(province_ids: PackedInt32Array, nation_id: int) -> void:
 	for old_id in touched:
 		if not nations[old_id].is_alive():
 			nation_emptied.emit(old_id)
+	owner_ver += 1
 	ownership_changed.emit(province_ids)
 
 
@@ -204,4 +207,5 @@ func load_dict(d: Dictionary) -> void:
 		nations[n.id] = n
 	_next_id = int(d["next_id"])
 	owner_of = PackedInt32Array(d["owner_of"])
+	owner_ver += 1
 	ownership_changed.emit(PackedInt32Array(range(owner_of.size())))

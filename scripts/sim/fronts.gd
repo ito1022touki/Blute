@@ -32,7 +32,8 @@ var _cache_day := -1
 
 const PLAN_MAX := 30.0          ## days of planning for the full bonus
 const PLAN_BONUS := 25.0        ## % attack at a full plan
-const ORDER_EVERY := 3          ## days between re-planning one army
+const ORDER_EVERY := 3          ## days between re-planning one of the player's armies
+const AI_ORDER_EVERY := 6       ## the computer's armies: a line moves slowly, and this is the costliest daily work
 const KEEP_DAYS := 12           ## a division keeps its place on the line this long
 const AI_ATTACK_RATIO := 1.2    ## the computer strikes only with this local edge
 const PLAYER_ATTACK_RATIO := 0.8
@@ -520,7 +521,8 @@ func tick_day() -> void:
 					placed += 1
 			var rate := 1.0 if placed * 10 >= us.size() * 6 else 0.3
 			a["plan"] = minf(PLAN_MAX, float(a["plan"]) + rate)
-		if (sim.day + int(a["id"])) % ORDER_EVERY == 0:
+		var every := ORDER_EVERY if int(a["n"]) == sim.player else AI_ORDER_EVERY
+		if (sim.day + int(a["id"])) % every == 0:
 			var _po := Prof.t()
 			_order(a)
 			Prof.add("fr: order", _po)

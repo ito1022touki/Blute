@@ -321,6 +321,9 @@ func advance_day() -> void:
 	_p = Prof.t()
 	_plan_armies()
 	Prof.add("sim: plan armies", _p)
+	_p = Prof.t()
+	economy.process_month_part(day % DAYS_PER_MONTH)
+	Prof.add("sim: economy part", _p)
 	if day % DAYS_PER_MONTH == 0:
 		_p = Prof.t()
 		_month()
@@ -344,9 +347,7 @@ func _plan_armies() -> void:
 func _month() -> void:
 	_stat_cache.clear()
 	var mi := month_index()
-	var _p := Prof.t()
-	economy.process_month()
-	Prof.add("sim: m economy", _p)
+	var _p := Prof.t()      # the books themselves are kept a nation a day (advance_day)
 	_p = Prof.t()
 	diplomacy.monthly()
 	Prof.add("sim: m diplomacy", _p)

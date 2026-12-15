@@ -852,8 +852,8 @@ func _process_body(delta: float) -> void:
 # ================================================================== real time
 
 ## Days of the world per second of play, by the speed the player has picked.
-const RT_DAYS_PER_SEC := [0.0, 1.5, 4.0, 10.0, 25.0, 60.0]
-const RT_BUDGET_USEC := 9000      ## the most a frame spends on the world; the rest waits for the next
+const RT_DAYS_PER_SEC := GameUI.SPEED_DAYS
+const RT_BUDGET_USEC := 10000      ## the most a frame spends on the world; the rest waits for the next
 const AUTOSAVE_MONTHS := 12
 var _rt_acc := 0.0
 var _rt_month := -1
@@ -896,11 +896,14 @@ func _my_cities() -> Dictionary:
 func _rt_process(delta: float) -> void:
 	var held: bool = ui.has_dialog() or ui.moment_showing() or _busy
 	if ui.autoplay and not held:
-		_rt_acc = minf(_rt_acc + delta * RT_DAYS_PER_SEC[ui.rt_speed], 4.0)
+		var per_sec: float = RT_DAYS_PER_SEC[ui.rt_speed]
+		# a slow frame may catch up a little, never by a long burst
+		_rt_acc = minf(_rt_acc + delta * per_sec, maxf(4.0, per_sec / 15.0))
 		var t0 := Time.get_ticks_usec()
 		var stepped := false
 		while _rt_acc >= 1.0:
 			_rt_acc -= 1.0
+			_rt_days_done += 1
 			var _pd := Prof.t()
 			_rt_day()
 			Prof.add("rt: day", _pd)
@@ -908,6 +911,13 @@ func _rt_process(delta: float) -> void:
 			if not ui.autoplay or ui.has_dialog() or ui.moment_showing() or Time.get_ticks_usec() - t0 > RT_BUDGET_USEC:
 				break
 		sim.day_frac = clampf(_rt_acc, 0.0, 0.999)
+		# how fast time really runs here, over the last second or so
+		_rt_rate_t += delta
+		if _rt_rate_t >= 1.0:
+			ui.rt_actual = float(_rt_days_done) / _rt_rate_t
+			_rt_days_done = 0
+			_rt_rate_t = 0.0
+			ui._sync_clock()
 		if stepped:
 			ui.refresh_clock()
 		unit_layer.queue_redraw()
@@ -938,6 +948,8 @@ func _rt_process(delta: float) -> void:
 		Prof.add("rt: ui " + part, _p3)
 
 var _rt_labels_dirty := false
+var _rt_days_done := 0
+var _rt_rate_t := 0.0
 var _rt_ui_parts := []
 
 

@@ -1566,6 +1566,8 @@ func _sync_speed() -> void:
 
 var rt_speed := 3                         ## 1 to 5
 const SPEED_NAMES := ["", "아주 느리게", "느리게", "보통", "빠르게", "아주 빠르게"]
+const SPEED_DAYS := [0.0, 2.0, 7.0, 20.0, 60.0, 150.0]   ## days of game time a second, at each speed
+var rt_actual := 0.0                      ## days a second really reached (main measures it)
 var _speed_pips: Label
 
 
@@ -1622,8 +1624,12 @@ func _sync_clock() -> void:
 	(_speed_btns["plus"] as Button).icon = UiFrames.glyph("plus", 14, UiTheme.IVORY if rt_speed < 5 else UiTheme.IVORY_DIM)
 	if _speed_pips != null and is_instance_valid(_speed_pips):
 		_speed_pips.text = "▮".repeat(rt_speed) + "▯".repeat(5 - rt_speed)
-		_speed_pips.tooltip_text = "속도: %s" % SPEED_NAMES[rt_speed]
-		_speed_pips.add_theme_color_override("font_color", Color("e7c66a") if autoplay else UiTheme.IVORY_DIM)
+		var want: float = SPEED_DAYS[rt_speed]
+		var behind := autoplay and rt_actual > 0.0 and rt_actual < want * 0.8
+		_speed_pips.tooltip_text = "속도: %s (1초에 %d일)" % [SPEED_NAMES[rt_speed], int(want)]
+		if behind:
+			_speed_pips.tooltip_text += "\n이 컴퓨터에서는 지금 1초에 %d일만 흐릅니다. 그래픽 품질을 낮추면 빨라집니다." % int(rt_actual)
+		_speed_pips.add_theme_color_override("font_color", (Color("e0a040") if behind else Color("e7c66a")) if autoplay else UiTheme.IVORY_DIM)
 
 
 ## The date and whether time is running: cheap, so the main scene calls it as the days pass.
@@ -4634,13 +4640,26 @@ func _refresh_wars() -> void:
 		_war_strip.add_child(b)
 
 
+var _alert_sig := ""
+
+
 func _refresh_alerts() -> void:
 	if _alert_row == null or not is_instance_valid(_alert_row):
 		return
-	_clear(_alert_row)
 	var _pc := Prof.t()
 	var all := AlertRules.collect(sim)
 	Prof.add("ui: alert collect", _pc)
+	# the same alerts as last time: nothing to build again
+	var sig := str(_muted.keys())
+	for a in all:
+		sig += "|%s|%s|%d" % [a["key"], a["tip"], int(a["sev"])]
+	if sig == _alert_sig and _alert_row.get_child_count() > 0:
+		return
+	_alert_sig = sig
+	_pc = Prof.t()
+	_clear(_alert_row)
+	Prof.add("ui: alert clear", _pc)
+	_pc = Prof.t()
 	var keys := {}
 	var muted_n := 0
 	for a in all:
@@ -4676,6 +4695,7 @@ func _refresh_alerts() -> void:
 			_refresh_alerts()
 			_refresh_notices())
 		_alert_row.add_child(u)
+	Prof.add("ui: alert build (%d)" % all.size(), _pc)
 	# the capital newly in danger stops the game once
 	if keys.has("capital") and not _last_alert_keys.has("capital") and not _muted.has("capital"):
 		var me := sim.player_nation()
