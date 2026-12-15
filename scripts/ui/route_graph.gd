@@ -88,7 +88,7 @@ static func node_icon(node: Dictionary) -> String:
 
 
 func _state(node: Dictionary) -> String:
-	if node["id"] in nation.route_done:
+	if node["id"] in nation.route_done and not node.get("repeatable", false):
 		return "done"
 	if node["id"] == nation.route_node:
 		return "active"

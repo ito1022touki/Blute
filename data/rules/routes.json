@@ -1731,6 +1731,81 @@
      ]
     }
    ]
+  },
+  "era:repeat": {
+   "name": "시대의 과제 (되풀이)",
+   "tier": "generic",
+   "repeatable": true,
+   "nodes": [
+    {
+     "id": "era_order",
+     "name": "나라 다지기",
+     "desc": "법과 질서를 다시 세운다. 안정도가 조금 오른다.",
+     "turns": 1,
+     "repeatable": true,
+     "effects": {
+      "modifier": {
+       "id": "era_order",
+       "name": "안정된 나라",
+       "turns": 0,
+       "stats": {
+        "stability": 1
+       }
+      }
+     }
+    },
+    {
+     "id": "era_learning",
+     "name": "학문 장려",
+     "desc": "학자를 모으고 글을 퍼뜨린다. 연구가 조금 빨라진다.",
+     "turns": 1,
+     "repeatable": true,
+     "effects": {
+      "modifier": {
+       "id": "era_learning",
+       "name": "학문 장려",
+       "turns": 0,
+       "stats": {
+        "research": 0.03
+       }
+      }
+     }
+    },
+    {
+     "id": "era_drill",
+     "name": "군대 훈련",
+     "desc": "병사를 꾸준히 훈련시킨다. 군의 기강이 조금 오른다.",
+     "turns": 1,
+     "repeatable": true,
+     "effects": {
+      "modifier": {
+       "id": "era_drill",
+       "name": "훈련된 군대",
+       "turns": 0,
+       "stats": {
+        "discipline": 0.03
+       }
+      }
+     }
+    },
+    {
+     "id": "era_trade",
+     "name": "교역 넓히기",
+     "desc": "시장과 길을 넓힌다. 교역 수입이 조금 오른다.",
+     "turns": 1,
+     "repeatable": true,
+     "effects": {
+      "modifier": {
+       "id": "era_trade",
+       "name": "넓어진 교역",
+       "turns": 0,
+       "stats": {
+        "trade": 0.04
+       }
+      }
+     }
+    }
+   ]
   }
  }
 }

@@ -200,7 +200,7 @@ func state(id: String) -> String:
 			return "open"
 		return "locked"
 	var node: Dictionary = sim.rules.route_node(nation.route_set, id)
-	if id in nation.route_done:
+	if id in nation.route_done and not node.get("repeatable", false):
 		return "done"
 	if id == nation.route_node:
 		return "active"

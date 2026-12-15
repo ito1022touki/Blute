@@ -553,6 +553,8 @@ func route_nodes(set_key: String) -> Array:
 
 
 func node_available(n: NationRegistry.Nation, node: Dictionary) -> bool:
+	if node.get("repeatable", false):
+		return n.route_node != node["id"]
 	if node["id"] in n.route_done:
 		return false
 	for r in node.get("requires_all", []):
@@ -642,11 +644,25 @@ const RT_ROUTE_MONTHS := 12
 
 
 ## How many progress steps a 노선 step needs: months in real time, turns otherwise.
-func route_len(node: Dictionary) -> int:
+func route_len(node: Dictionary, n: NationRegistry.Nation = null) -> int:
 	var t := int(node.get("turns", 1))
+	var times := times_done(n, node)
 	if sim.realtime:
-		return maxi(t * RT_ROUTE_MONTHS, 4)
-	return t
+		# a repeatable step takes half a year longer each time (at most four years)
+		return mini(maxi(t * RT_ROUTE_MONTHS, 4) + 6 * times, 48) if times > 0 else maxi(t * RT_ROUTE_MONTHS, 4)
+	return t + times / 2
+
+
+## How many times a repeatable 노선 step was finished (0 for ordinary steps).
+func times_done(n: NationRegistry.Nation, node: Dictionary) -> int:
+	if n == null or not node.get("repeatable", false):
+		return 0
+	return n.route_done.count(node.get("id", ""))
+
+
+## The set a nation moves to once every other 노선 is finished: small lasting
+## bonuses that can be taken again and again, so the slot never runs dry.
+const REPEAT_SET := "era:repeat"
 
 
 ## 0..1 of the nation's 노선 step under way.
@@ -654,12 +670,12 @@ func route_fraction(n: NationRegistry.Nation) -> float:
 	if n.route_node == "":
 		return 0.0
 	var node: Dictionary = sim.rules.route_node(n.route_set, n.route_node)
-	return clampf(float(n.route_progress) / maxf(float(route_len(node)), 1.0), 0.0, 1.0)
+	return clampf(float(n.route_progress) / maxf(float(route_len(node, n)), 1.0), 0.0, 1.0)
 
 
 ## Time left on a 노선 step in the top bar's words ("1년 3개월" in real time).
 func route_left_text(n: NationRegistry.Nation, node: Dictionary) -> String:
-	var left := route_len(node)
+	var left := route_len(node, n)
 	if String(node.get("id", "")) == n.route_node:
 		left -= n.route_progress
 	left = maxi(left, 0)
@@ -690,11 +706,20 @@ func _routes(n: NationRegistry.Nation) -> void:
 		n.route_node = ""
 		return
 	n.route_progress += 1
-	if n.route_progress >= route_len(node):
+	if n.route_progress >= route_len(node, n):
 		n.route_done.append(n.route_node)
 		n.route_node = ""
 		n.route_progress = 0
-		sim.apply_effects(n, node.get("effects", {}))
+		var fx: Dictionary = node.get("effects", {})
+		var times := times_done(n, node)
+		if times > 1 and fx.has("modifier"):
+			# repeatable: the same lasting bonus grows by one step each time
+			fx = fx.duplicate(true)
+			var st: Dictionary = fx["modifier"].get("stats", {})
+			for k in st:
+				st[k] = float(st[k]) * times
+			fx["modifier"]["name"] = "%s %d단계" % [fx["modifier"].get("name", ""), times]
+		sim.apply_effects(n, fx)
 		sim.notify("%s 노선 완료: %s" % [n.name, node.get("name", "")], "route", [n.id])
 
 
@@ -708,9 +733,14 @@ func _next_set(n: NationRegistry.Nation) -> void:
 		if k == n.route_set or not sim.rules.routes.has(k):
 			continue
 		for node in route_nodes(k):
-			if not (node["id"] in n.route_done):
+			if node_available(n, node):
 				_set_route(n, k)
 				return
+	# every tree is finished: the repeatable set, so there is always a next step
+	if n.route_set != REPEAT_SET and sim.rules.routes.has(REPEAT_SET):
+		_set_route(n, REPEAT_SET)
+		if n.id == sim.player:
+			sim.notify("모든 노선을 마쳤습니다. 이제 '시대의 과제'를 되풀이해 나라를 조금씩 키울 수 있습니다.", "route", [n.id])
 
 
 # ------------------------------------------------------------------ events
