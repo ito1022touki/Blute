@@ -1417,7 +1417,10 @@ func _draw_rt() -> void:
 		spots = _stack(near) + _group(far, zoom, 2.2)
 	_spread(spots, zoom)
 	spots.sort_custom(func(a, b): return (a[2] as Vector2).y < (b[2] as Vector2).y)
+	var cut := _cut_off()
 	for e in spots:
+		if cut.has(int((e[0] as Dictionary)["id"])):
+			_cut_ring(e[2], zoom, now)
 		if zoom < CHIP_ZOOM:
 			_chip(e[2], e[0], e[1], zoom)
 		else:
@@ -1634,6 +1637,38 @@ func _front_segments(pairs: Array, thr: Dictionary, held: Dictionary) -> Array:
 		var perp := Vector2(-d.y, d.x).normalized() * clampf(d.length() * 0.35, 4.0, 40.0)
 		segs.append([mids[i] - perp, mids[i] + perp, cols[i]])
 	return [segs, dots]
+
+
+var _cut_day := -1
+var _cut := {}
+
+
+## Land divisions standing where no supply reaches them (surrounded in enemy
+## land): reckoned once a day, as the supply itself is.
+func _cut_off() -> Dictionary:
+	if _cut_day == sim.day:
+		return _cut
+	_cut_day = sim.day
+	_cut.clear()
+	for u in sim.units:
+		var nid := int(u["n"])
+		if sim.military.is_naval(u) or not sim.diplomacy.is_at_war(nid):
+			continue
+		var pid := int(u["p"])
+		if sim.controller[pid] == nid:
+			continue
+		if sim.military.supply_level(nid, pid) == 0:
+			_cut[int(u["id"])] = true
+	return _cut
+
+
+## A surrounded division: a broken red ring that turns slowly under it.
+func _cut_ring(at: Vector2, zoom: float, now: float) -> void:
+	var r := clampf(24.0 * zoom, 30.0, 60.0) * 0.55 / zoom
+	var c := Color(0.91, 0.28, 0.24, 0.9)
+	for i in 6:
+		var a0 := now * 0.6 + float(i) * TAU / 6.0
+		draw_arc(at + Vector2(0, 4.0 / zoom), r, a0, a0 + TAU / 12.0, 6, c, 3.0 / zoom, true)
 
 
 ## Red is worse than gold, gold worse than green: a joined stretch shows the worse end.
