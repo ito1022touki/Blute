@@ -189,6 +189,40 @@ float edge_px(float m[4], vec2 f, float tpp) {
 	return max(s - 0.5, 0.0) / max(length(g), 0.001) / max(tpp, 0.001);
 }
 
+// Cubic B-spline weights and their slopes for the four texels around t.
+vec4 bsw(float t) {
+	float u = 1.0 - t;
+	return vec4(u * u * u, 3.0 * t * t * t - 6.0 * t * t + 4.0, -3.0 * t * t * t + 3.0 * t * t + 3.0 * t + 1.0, t * t * t) / 6.0;
+}
+vec4 bsd(float t) {
+	float u = 1.0 - t;
+	return vec4(-0.5 * u * u, 1.5 * t * t - 2.0 * t, -1.5 * t * t + t + 0.5, 0.5 * t * t);
+}
+
+// Screen pixels from here to the half-way contour of a 0/1 mask over the 4x4
+// texels around the pixel, smoothed with a cubic B-spline. The raster's long
+// stair steps melt into an even curve; a lone texel fades out.
+float edge16(float m[16], vec4 wx, vec4 wy, vec4 dx, vec4 dy, float tpp) {
+	float s = 0.0;
+	vec2 g = vec2(0.0);
+	for (int j = 0; j < 4; j++) {
+		for (int i = 0; i < 4; i++) {
+			float v = m[j * 4 + i];
+			s += v * wx[i] * wy[j];
+			g += v * vec2(dx[i] * wy[j], wx[i] * dy[j]);
+		}
+	}
+	if (s >= 0.999) {
+		return 99.0;
+	}
+	return max(s - 0.5, 0.0) / max(length(g), 0.001) / max(tpp, 0.001);
+}
+
+// how much of a line of width w covers a pixel at distance d (soft 1 px edge)
+float cover(float d, float w) {
+	return clamp(w + 0.5 - d, 0.0, 1.0);
+}
+
 void fragment() {
 	vec2 p = map_pos;
 	// how many map texels one screen pixel covers
@@ -207,55 +241,77 @@ void fragment() {
 	float cd = coast_px * tpp;
 	int ndirs = quality == 0 ? 4 : 8;
 	// Close up a map texel covers several screen pixels and the raster shows
-	// as stairs. There the four texels around the pixel are read and blended
-	// (bilinear), and every shape and line follows the half-way contour of that
-	// blend: diagonals come out smooth and lines keep an even width.
-	bool smooth_px = tpp < 0.75;
+	// as stairs. There the 4x4 texels around the pixel are read and smoothed
+	// (cubic B-spline), and every shape and line follows the half-way contour
+	// of that blend: stair steps become even curves, lines keep one width and
+	// get a soft one-pixel edge.
+	bool smooth_px = tpp < 1.25;
 	float d_rim = 99.0;
+	float k_prov = 1.0;
+	float k_nat = 1.0;
+	float k_coast = 1.0;
+	float k_sel = 1.0;
 	if (smooth_px) {
 		vec2 q = p - 0.5;
 		vec2 f = fract(q);
-		vec2 b0 = floor(q) + 0.5;
-		int c[4] = int[4](id_at(b0), id_at(b0 + vec2(1.0, 0.0)), id_at(b0 + vec2(0.0, 1.0)), id_at(b0 + vec2(1.0, 1.0)));
-		float w[4] = float[4]((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
-		// the province that holds most of the blend owns this pixel
-		float best = -1.0;
-		for (int i = 0; i < 4; i++) {
-			float sw = 0.0;
-			for (int j = 0; j < 4; j++) {
-				sw += c[j] == c[i] ? w[j] : 0.0;
+		vec2 b0 = floor(q) - 0.5;
+		vec4 wx = bsw(f.x);
+		vec4 wy = bsw(f.y);
+		vec4 dx = bsd(f.x);
+		vec4 dy = bsd(f.y);
+		int c[16];
+		bool same = true;
+		for (int j = 0; j < 4; j++) {
+			for (int i = 0; i < 4; i++) {
+				c[j * 4 + i] = id_at(b0 + vec2(float(i), float(j)));
+				same = same && c[j * 4 + i] == c[0];
 			}
-			if (sw > best) {
-				best = sw;
-				id = c[i];
+		}
+		if (same) {
+			id = c[0];
+		} else {
+			// the province that holds most of the blend owns this pixel
+			float best = -1.0;
+			for (int i = 0; i < 16; i++) {
+				float sw = 0.0;
+				for (int j = 0; j < 16; j++) {
+					sw += c[j] == c[i] ? wx[j % 4] * wy[j / 4] : 0.0;
+				}
+				if (sw > best) {
+					best = sw;
+					id = c[i];
+				}
 			}
 		}
 		own = id == 0 ? -1 : owner_of(id);
-		int co[4];
-		for (int i = 0; i < 4; i++) {
-			co[i] = c[i] == 0 ? -1 : (c[i] == id ? own : owner_of(c[i]));
+		if (!same) {
+			float m_same[16];
+			float m_land[16];
+			float m_own[16];
+			float m_sel[16];
+			float m_rim[16];
+			for (int i = 0; i < 16; i++) {
+				int co = c[i] == 0 ? -1 : (c[i] == id ? own : owner_of(c[i]));
+				m_rim[i] = (c[i] != 0 && co == own) ? 1.0 : 0.0;
+				m_same[i] = (c[i] == id || c[i] == 0 || id == 0) ? 1.0 : 0.0;
+				m_land[i] = (c[i] != 0) == (id != 0) ? 1.0 : 0.0;
+				m_own[i] = (c[i] == 0 || id == 0 || co == own) ? 1.0 : 0.0;
+				m_sel[i] = (c[i] == selected_id) ? 1.0 : 0.0;
+			}
+			float d_same = edge16(m_same, wx, wy, dx, dy, tpp);
+			d_rim = edge16(m_rim, wx, wy, dx, dy, tpp);
+			float d_land = edge16(m_land, wx, wy, dx, dy, tpp);
+			float d_own = edge16(m_own, wx, wy, dx, dy, tpp);
+			float d_sel = (selected_id != 0 && id == selected_id) ? edge16(m_sel, wx, wy, dx, dy, tpp) : 99.0;
+			k_prov = cover(d_same, province_border_px);
+			k_coast = cover(d_land, coast_px * 0.75);
+			k_nat = cover(d_own, nation_border_px);
+			k_sel = cover(d_sel, nation_border_px);
+			prov_edge = k_prov > 0.0;
+			coast = k_coast > 0.0;
+			nation_edge = show_nation_borders && k_nat > 0.0;
+			sel_edge = k_sel > 0.0;
 		}
-		// distance in screen pixels from this pixel to the edge of a mask
-		float m_same[4];
-		float m_land[4];
-		float m_own[4];
-		float m_sel[4];
-		float m_rim[4];
-		for (int i = 0; i < 4; i++) {
-			m_rim[i] = (c[i] != 0 && co[i] == own) ? 1.0 : 0.0;
-			m_same[i] = (c[i] == id || c[i] == 0 || id == 0) ? 1.0 : 0.0;
-			m_land[i] = (c[i] != 0) == (id != 0) ? 1.0 : 0.0;
-			m_own[i] = (c[i] == 0 || id == 0 || co[i] == own) ? 1.0 : 0.0;
-			m_sel[i] = (c[i] == selected_id) ? 1.0 : 0.0;
-		}
-		float d_same = edge_px(m_same, f, tpp);
-		d_rim = edge_px(m_rim, f, tpp);
-		float d_land = edge_px(m_land, f, tpp);
-		float d_own = edge_px(m_own, f, tpp);
-		prov_edge = d_same < province_border_px;
-		coast = d_land < coast_px * 0.75;
-		nation_edge = show_nation_borders && d_own < nation_border_px;
-		sel_edge = selected_id != 0 && id == selected_id && edge_px(m_sel, f, tpp) < nation_border_px;
 	}
 	for (int i = 0; i < (smooth_px ? 0 : ndirs); i++) {
 		int n2 = id_at(p + dirs[i] * nd);
@@ -411,12 +467,10 @@ void fragment() {
 		}
 		vec4 ctrl = lookup(ctrl_lookup, id);
 		if (ctrl.a > 0.5) {
-			// held by someone else in war: a light wash of the holder's colour and
-			// thin, widely spaced lines, so the land underneath stays readable
-			col = mix(col, ctrl.rgb, 0.22);
-			float sp = (p.x + p.y) / max(tpp, 0.05) / 16.0;
-			float line = abs(fract(sp) - 0.5) * 16.0;
-			col = mix(col, ctrl.rgb, 0.55 * (1.0 - smoothstep(0.9, 1.9, line)));
+			// held by someone else in war: a plain wash of the holder's colour.
+			// (Hatching here covered whole fronts in busy stripes; the front
+			// line drawn over the map already shows where the fighting is.)
+			col = mix(col, ctrl.rgb, 0.30);
 		}
 		if (id == hovered_id) {
 			col = mix(col, vec3(1.0), 0.18);
@@ -426,18 +480,18 @@ void fragment() {
 		}
 		float fade = 1.0 - smoothstep(province_border_fade_start, province_border_fade_end, tpp);
 		if (prov_edge) {
-			col = mix(col, province_border_color.rgb, province_border_color.a * fade * (has_terrain && map_style != 1 ? 0.55 : 1.0));
+			col = mix(col, province_border_color.rgb, k_prov * province_border_color.a * fade * (has_terrain && map_style != 1 ? 0.55 : 1.0));
 		}
 		if (nation_edge) {
-			col = mix(col, nation_border_color.rgb, nation_border_color.a);
+			col = mix(col, nation_border_color.rgb, k_nat * nation_border_color.a);
 		}
 		if (coast) {
-			col = mix(col, coast_color.rgb, has_terrain ? 0.45 : 0.75);
+			col = mix(col, coast_color.rgb, k_coast * (has_terrain ? 0.45 : 0.75));
 		}
-		if (player_owner > 0 && own == player_owner && !nation_edge && !coast) {
+		if (player_owner > 0 && own == player_owner && k_nat * (nation_edge ? 1.0 : 0.0) < 0.99 && k_coast * (coast ? 1.0 : 0.0) < 0.99) {
 			bool rim = false;
 			// zoomed out the bake is fine enough; close up, look at the neighbours
-			if (smooth_px) {
+			if (smooth_px && gilt_px * tpp < 1.6) {
 				rim = d_rim < gilt_px;
 			} else if (has_field && gilt_px * tpp > 2.0) {
 				rim = min(fld.r, fld.b) * 64.0 < gilt_px * tpp;
@@ -454,7 +508,7 @@ void fragment() {
 			}
 		}
 		if (sel_edge) {
-			col = select_color.rgb;
+			col = mix(col, select_color.rgb, k_sel);
 		}
 	}
 	if (animate_water && has_terrain && quality > 0) {
