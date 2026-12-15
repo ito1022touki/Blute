@@ -234,5 +234,19 @@ func _initialize() -> void:
 	check(ui._triumph_band == null, "an event window takes the banner away")
 	ui.triumph("시험 함락 2", "시험", true)
 	check(ui._triumph_band == null, "no banner opens while an event window is up")
+	# 10. a front can be wiped from the army card, and Ctrl+Z puts it back
+	var a3 := sim.fronts.army(int(a["id"]))
+	sim.fronts.set_segment(a3, xio.id, [p1, p2] if p1 > 0 else [])
+	sim.fronts.set_arrow(a3, tgt)
+	main._army_command("clear", int(a3["id"]))
+	check(int(a3["vs"]) == 0 and int(a3["arrow"]) == 0 and not a3.has("seg") and not bool(a3["fb"]), "전선 지우기 wipes the front, the arrow and the fallback")
+	main._undo_order()
+	check(int(a3["vs"]) == xio.id and int(a3["arrow"]) == tgt, "Ctrl+Z puts the front and arrow back (vs %d arrow %d)" % [int(a3["vs"]), int(a3["arrow"])])
+	main.ui.army_bar.sel = int(a3["id"])
+	var del := InputEventKey.new()
+	del.keycode = KEY_DELETE
+	del.pressed = true
+	main._unhandled_input(del) if main.has_method("_unhandled_input") else main._input(del)
+	check(int(a3["vs"]) == 0, "Delete wipes the picked army's front")
 	print("FAILURES %d" % fails)
 	quit(1 if fails > 0 else 0)

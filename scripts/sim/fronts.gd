@@ -480,6 +480,19 @@ func stop_attack(a: Dictionary) -> void:
 		u.erase("fsu")
 
 
+## Wipe the army's front, arrow and fallback line: its divisions stay where
+## they are and simply hold.
+func clear_orders(a: Dictionary) -> void:
+	stop_attack(a)
+	a["vs"] = 0
+	a["arrow"] = 0
+	a["fb"] = false
+	a.erase("seg")
+	a.erase("fbl")
+	for u in units_in(a):
+		u.erase("fsu")
+
+
 func set_fallback(a: Dictionary, on: bool) -> void:
 	a["fb"] = on
 	if on:

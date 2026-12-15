@@ -582,6 +582,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				KEY_SPACE:
 					ui.toggle_clock()
 					return
+				KEY_DELETE, KEY_BACKSPACE:
+					if ui.army_bar != null and int(ui.army_bar.sel) > 0:
+						_army_command("clear", int(ui.army_bar.sel))
+						return
+				KEY_Z:
+					if (event as InputEventKey).ctrl_pressed:
+						_undo_order()
+						return
 				KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
 					ui.change_speed(1)
 					return
@@ -2122,6 +2130,7 @@ func _drag_finish(mb: InputEventMouseButton) -> void:
 			if int(r[0]) == 0 or (r[1] as Array).is_empty():
 				ui.toast("전쟁 중인 적과 맞닿은 국경 위로 끌어야 합니다. 다시 '전선 긋기'를 누르세요")
 				return
+			_push_undo(a)
 			sim.fronts.set_segment(a, int(r[0]), r[1])
 			ui.toast("%s: %s 국경 중 %d곳을 맡습니다" % [a["name"], sim.nation(int(r[0])).name, (r[1] as Array).size()])
 		"fallback":
@@ -2132,6 +2141,7 @@ func _drag_finish(mb: InputEventMouseButton) -> void:
 			if line.is_empty():
 				ui.toast("내 땅 위로 끌어야 합니다. 다시 '후퇴선'을 누르세요")
 				return
+			_push_undo(a)
 			sim.fronts.set_fallback_line(a, line)
 			ui.toast("%s: 그린 후퇴선 %d곳으로 물러납니다" % [a["name"], line.size()])
 	ui.army_bar._sig = ""
@@ -2154,6 +2164,45 @@ func _drag_cancel() -> bool:
 
 var _army_pick := ""       ## "front", "arrow" or "fallback": the next map click or drag answers it
 var _army_pick_id := 0
+
+
+var _order_undo := []
+
+
+## Remember an army's orders before they change, so Ctrl+Z can put them back.
+func _push_undo(a: Dictionary) -> void:
+	if a.is_empty():
+		return
+	_order_undo.append({"id": int(a["id"]), "vs": int(a["vs"]), "arrow": int(a["arrow"]), "go": bool(a["go"]),
+		"fb": bool(a["fb"]), "seg": (a.get("seg", []) as Array).duplicate(), "fbl": (a.get("fbl", []) as Array).duplicate(),
+		"has_seg": a.has("seg"), "has_fbl": a.has("fbl")})
+	if _order_undo.size() > 20:
+		_order_undo.pop_front()
+
+
+func _undo_order() -> void:
+	while not _order_undo.is_empty():
+		var u: Dictionary = _order_undo.pop_back()
+		var a := sim.fronts.army(int(u["id"]))
+		if a.is_empty():
+			continue
+		sim.fronts.clear_orders(a)
+		a["vs"] = u["vs"]
+		a["arrow"] = u["arrow"]
+		if bool(u["has_seg"]):
+			a["seg"] = u["seg"]
+		if bool(u["has_fbl"]):
+			a["fbl"] = u["fbl"]
+		if bool(u["fb"]):
+			sim.fronts.set_fallback(a, true)
+		elif bool(u["go"]):
+			sim.fronts.launch(a)
+		ui.toast("%s: 바로 전 명령을 되돌렸습니다" % a["name"])
+		ui.army_bar._sig = ""
+		ui.army_bar.refresh()
+		unit_layer.queue_redraw()
+		return
+	ui.toast("되돌릴 명령이 없습니다")
 
 
 func _army_command(kind: String, aid: int) -> void:
@@ -2200,6 +2249,7 @@ func _army_command(kind: String, aid: int) -> void:
 			if a.is_empty():
 				return
 			if bool(a["fb"]):
+				_push_undo(a)
 				a.erase("fbl")
 				sim.fronts.set_fallback(a, false)
 				ui.toast("%s: 다시 전선으로 나갑니다" % a["name"])
@@ -2207,6 +2257,12 @@ func _army_command(kind: String, aid: int) -> void:
 				_army_pick = "fallback"
 				_army_pick_id = aid
 				ui.toast("내 땅 위로 끌어 후퇴선을 그리거나, 지도를 한 번 누르면 전선 한 칸 뒤로 물러납니다 (Esc 취소)")
+		"clear":
+			if a.is_empty():
+				return
+			_push_undo(a)
+			sim.fronts.clear_orders(a)
+			ui.toast("%s: 전선, 화살표, 후퇴선을 지웠습니다 (Ctrl+Z로 되돌리기)" % a["name"])
 		"disband":
 			sim.fronts.disband_army(a)
 			ui.army_bar.sel = 0
@@ -2233,6 +2289,7 @@ func _army_pick_at(pid: int) -> void:
 	if a.is_empty():
 		return
 	if kind == "fallback":
+		_push_undo(a)
 		a.erase("fbl")
 		sim.fronts.set_fallback(a, true)
 		ui.toast("%s: 전선 한 칸 뒤로 물러납니다" % a["name"])
@@ -2246,6 +2303,7 @@ func _army_pick_at(pid: int) -> void:
 	if not sim.diplomacy.at_war_with(sim.player, c):
 		ui.toast("전쟁 중인 나라의 땅을 골라야 합니다")
 		return
+	_push_undo(a)
 	if kind == "front":
 		sim.fronts.set_front(a, c)
 		var line := sim.fronts.front_line(sim.player, c)

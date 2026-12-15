@@ -185,6 +185,8 @@ func _build_orders(a: Dictionary) -> void:
 	if bool(a["go"]):
 		items.append(["stop", "공세 멈춤", "공격을 멈추고 지금 선을 지킵니다."])
 	items.append(["fallback", "후퇴선 해제" if bool(a["fb"]) else "후퇴선", "누른 뒤 내 땅 위로 끌면 그 선으로, 한 번 누르면 한 칸 뒤 땅으로 물러나 지킵니다. 적이 훨씬 강할 때 군을 살립니다."])
+	if int(a["vs"]) > 0 or int(a["arrow"]) > 0 or bool(a["fb"]):
+		items.append(["clear", "전선 지우기", "이 군의 전선, 공세 화살표, 후퇴선을 모두 지웁니다. 사단은 그 자리를 지킵니다.\n단축키: Delete. 되돌리기: Ctrl+Z"])
 	items.append(["template", "편제 채우기", "준비된 편성표대로 모자란 부대를 수도에서 훈련시켜 이 군에 넣습니다."])
 	items.append(["disband", "군 해체", "사단은 남고 군만 풀립니다."])
 	# the next step for a newcomer glows: front, then arrow, then launch
