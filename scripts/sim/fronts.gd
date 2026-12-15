@@ -78,6 +78,8 @@ func army_of(u: Dictionary) -> Dictionary:
 
 
 func units_in(a: Dictionary) -> Array:
+	if a.is_empty():
+		return []
 	var aid := int(a["id"])
 	var out := []
 	for u in sim.units:
@@ -133,6 +135,8 @@ func leave(u: Dictionary) -> void:
 
 
 func disband_army(a: Dictionary) -> void:
+	if a.is_empty():
+		return
 	for u in units_in(a):
 		leave(u)
 	armies.erase(a)
@@ -465,6 +469,8 @@ func set_arrow(a: Dictionary, target: int) -> void:
 
 
 func launch(a: Dictionary) -> void:
+	if a.is_empty():
+		return
 	if int(a["arrow"]) > 0:
 		a["go"] = true
 		a["fb"] = false
@@ -472,6 +478,8 @@ func launch(a: Dictionary) -> void:
 
 
 func stop_attack(a: Dictionary) -> void:
+	if a.is_empty():
+		return
 	a["go"] = false
 	for u in units_in(a):
 		if u.has("atk") and not sim.campaign.in_fight(u):

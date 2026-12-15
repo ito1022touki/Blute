@@ -3080,7 +3080,7 @@ func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 	v.add_child(UiTheme.label("군대", "Lead"))
 	v.add_child(_chip("army", "육군 %d, 배 %d" % [land.size(), ships], "", UiTheme.IVORY))
 	v.add_child(_chip("food", "군량 %.1f (%s 곡식)" % [food, sim.each_word()], "병사와 말이 먹는 곡식입니다. 곡식이 모자라면 모든 군대가 굶어 약해집니다.", Color("e6c15a")))
-	if own and n.id == sim.player and not sim.civ.on():
+	if own and n.id == sim.player and not sim.civ.on() and not sim.realtime:
 		var tg := CheckButton.new()
 		tg.text = "전투를 직접 지휘할지 묻기"
 		tg.button_pressed = battle_mode == "ask"
@@ -3088,7 +3088,7 @@ func _tab_military(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 		tg.focus_mode = Control.FOCUS_NONE
 		tg.toggled.connect(func(on: bool): battle_mode = "ask" if on else "auto")
 		v.add_child(tg)
-	if own and n.id == sim.player and sim.civ.on():
+	if own and n.id == sim.player:
 		var gb := UiTheme.button("병종 도감: 병종의 힘과 상성 보기")
 		gb.focus_mode = Control.FOCUS_NONE
 		gb.tooltip_text = "어떤 부대가 무엇에 강하고 약한지, 무엇을 연구해야 기를 수 있는지 (단축키 U)"
@@ -5254,6 +5254,21 @@ func has_dialog() -> bool:
 	return false
 
 
+## Esc with nothing on screen to close opens the game menu; with the ledger
+## open (and no unit or land picked) Esc closes the ledger first.
+## Returns true when it did something.
+func esc_close_or_menu(has_selection: bool) -> bool:
+	if has_dialog() or has_selection or selected_pid > 0:
+		return false
+	if _tree != null and is_instance_valid(_tree) and not _tree.is_queued_for_deletion():
+		return false
+	if _nation_panel != null and is_instance_valid(_nation_panel) and _nation_panel.visible:
+		toggle_ledger()
+		return true
+	_show_game_menu()
+	return true
+
+
 func show_event(index: int) -> void:
 	var pe: Dictionary = sim.pending_events[index]
 	var ev := sim.politics.event_by_id(pe["id"])
@@ -5373,7 +5388,7 @@ func start_guide() -> void:
 
 
 func _show_game_menu() -> void:
-	dialog("메뉴", ("스페이스: 시간 멈추기와 흐르기\n+ / -: 빠르기\n" if sim.realtime else "스페이스: 턴 넘기기\n") + "1~6: 지도 바꾸기 (두루마리가 떠 있으면 그 번호 고르기)\n왼쪽 클릭: 지역과 내 부대 고르기\n왼쪽 끌기: 상자 안 사단 고르기 (Shift 더하기)\n군 사단을 끌어 적 땅에 놓기: 공세 화살표\n오른쪽 클릭: 고른 부대 보내기\n오른쪽·가운데 끌기: 지도 옮기기\nEsc: 끄는 중 취소\nTab: 장부 접고 펴기\nU: 병종 도감\nM: 소리 끄고 켜기\nF5 저장, F9 불러오기\nF11 전체 화면", [["계속하기", func(): pass], ["길잡이 다시 보기", func():
+	dialog("메뉴", ("스페이스: 시간 멈추기와 흐르기\n+ / -: 빠르기\n" if sim.realtime else "스페이스: 턴 넘기기\n") + "1~6: 지도 바꾸기 (두루마리가 떠 있으면 그 번호 고르기)\n왼쪽 클릭: 지역과 내 부대 고르기\n왼쪽 끌기: 상자 안 사단 고르기 (Shift 더하기)\n군 사단을 끌어 적 땅에 놓기: 공세 화살표\n오른쪽 클릭: 고른 부대 보내기\n오른쪽·가운데 끌기: 지도 옮기기\nEsc: 취소 (취소할 것이 없으면 이 메뉴)\nTab: 장부 접고 펴기\nU: 병종 도감\nM: 소리 끄고 켜기\nF5 저장, F9 불러오기\nF11 전체 화면", [["계속하기", func(): pass], ["길잡이 다시 보기", func():
 		Hints.reset()
 		start_guide()], ["빠른 저장 (F5)", func(): save_requested.emit()],
 		["빠른 저장 불러오기 (F9)", func(): quickload_requested.emit()], ["만든 이와 사용 허가", func(): show_credits()], ["처음 화면으로", func(): menu_requested.emit()]], -1.0, UiTheme.GILT, _sound_panel())
@@ -5495,29 +5510,30 @@ func _sound_panel() -> Control:
 		DisplayPrefs.set_ui_scale(float(DisplayPrefs.SCALES[idx][0]), get_tree()))
 	sh.add_child(ob)
 	box.add_child(sh)
-	var bh := _hbox(6)
-	var bl := UiTheme.label("전투 연출", "Small")
-	bl.add_theme_color_override("font_color", SCROLL_INK)
-	bl.custom_minimum_size.x = 70
-	bl.tooltip_text = "다른 나라 차례의 공격과 행군을 어떻게 보여 줄지 정합니다. 우리 부대의 공격은 언제나 끝까지 보여 줍니다."
-	bl.mouse_filter = Control.MOUSE_FILTER_PASS
-	bh.add_child(bl)
-	var bgroup := ButtonGroup.new()
-	var btips := ["다른 나라의 공격과 행군도 우리 것과 같은 빠르기로 보여 줍니다",
-		"다른 나라의 차례는 더 빨리 보여 줍니다",
-		"우리를 공격할 때만 보여 주고, 나머지는 결과만 남깁니다"]
-	for opt in DisplayPrefs.BATTLE_FX:
-		var b2 := Button.new()
-		b2.text = opt[1]
-		b2.toggle_mode = true
-		b2.button_group = bgroup
-		b2.button_pressed = int(opt[0]) == DisplayPrefs.battle_fx()
-		b2.focus_mode = Control.FOCUS_NONE
-		b2.tooltip_text = btips[int(opt[0])]
-		var v: int = opt[0]
-		b2.pressed.connect(func(): DisplayPrefs.set_battle_fx(v))
-		bh.add_child(b2)
-	box.add_child(bh)
+	if not sim.realtime:   # "전투 연출" only paces turn-based (civ) moves
+		var bh := _hbox(6)
+		var bl := UiTheme.label("전투 연출", "Small")
+		bl.add_theme_color_override("font_color", SCROLL_INK)
+		bl.custom_minimum_size.x = 70
+		bl.tooltip_text = "다른 나라 차례의 공격과 행군을 어떻게 보여 줄지 정합니다. 우리 부대의 공격은 언제나 끝까지 보여 줍니다."
+		bl.mouse_filter = Control.MOUSE_FILTER_PASS
+		bh.add_child(bl)
+		var bgroup := ButtonGroup.new()
+		var btips := ["다른 나라의 공격과 행군도 우리 것과 같은 빠르기로 보여 줍니다",
+			"다른 나라의 차례는 더 빨리 보여 줍니다",
+			"우리를 공격할 때만 보여 주고, 나머지는 결과만 남깁니다"]
+		for opt in DisplayPrefs.BATTLE_FX:
+			var b2 := Button.new()
+			b2.text = opt[1]
+			b2.toggle_mode = true
+			b2.button_group = bgroup
+			b2.button_pressed = int(opt[0]) == DisplayPrefs.battle_fx()
+			b2.focus_mode = Control.FOCUS_NONE
+			b2.tooltip_text = btips[int(opt[0])]
+			var v: int = opt[0]
+			b2.pressed.connect(func(): DisplayPrefs.set_battle_fx(v))
+			bh.add_child(b2)
+		box.add_child(bh)
 	box.add_child(_choice_row("화면", "처음이라면 간단히를 고르세요. 꼭 필요한 숫자만 보이고, 나머지는 마우스를 올리면 나옵니다.",
 		[[1, "간단히"], [0, "자세히"]], DisplayPrefs.get_int("simple_view", 1, 0, 1),
 		{1: "꼭 필요한 숫자만 보여 줍니다", 0: "모든 숫자와 세부 항목을 보여 줍니다"},
@@ -5557,9 +5573,9 @@ func _sound_panel() -> Control:
 			[[1, "멈추기"], [0, "계속 흐르기"]], DisplayPrefs.get_int("pause_battle", 0, 0, 1),
 			{1: "전투가 시작되면 시계를 멈추고 알려 줍니다", 0: "소리로만 알리고 시간은 계속 흐릅니다"},
 			func(v: int): DisplayPrefs.set_int("pause_battle", v)))
-		box.add_child(_choice_row("전투 결과 카드", "우리 전투가 끝나면 왜 이기고 졌는지 카드로 보여 줍니다. 카드가 떠 있는 동안은 시간이 멈춥니다.",
+		box.add_child(_choice_row("전투 결과 카드", "우리 전투가 끝나면 왜 이기고 졌는지 카드로 보여 줍니다 (1분에 한 번까지). 카드가 떠 있는 동안은 시간이 멈춥니다.",
 			[[2, "창으로 보기"], [1, "짧은 알림"], [0, "끄기"]], DisplayPrefs.get_int("battle_card", 1, 0, 2),
-			{2: "우리 전투가 끝날 때마다 보여 줍니다", 1: "부대 넷 이상이 싸운 전투만 보여 줍니다", 0: "알림으로만 남기고, 알림을 누르면 볼 수 있습니다"},
+			{2: "우리 전투가 끝나면 보여 줍니다 (1분에 한 번까지)", 1: "부대 넷 이상이 싸운 전투만 보여 줍니다", 0: "알림으로만 남기고, 알림을 누르면 볼 수 있습니다"},
 			func(v: int): DisplayPrefs.set_int("battle_card", v)))
 		box.add_child(_choice_row("결전 선택", "우리 큰 전투가 시작되면 작전(정면 돌격, 방어 진형 등)을 고르는 작은 카드를 띄웁니다. 10초 안에 안 고르면 장군에게 맡깁니다.",
 			[[1, "켜기"], [0, "끄기"]], DisplayPrefs.get_int("tactic_card", 1, 0, 1),

@@ -120,6 +120,10 @@ func _ready() -> void:
 	ui.bind(sim)
 	ui.attach_map(map_data, camera)
 	ui.moment_wait = func(): return unit_layer.busy_for() if unit_layer.visible else 0.0
+	event_cam = preload("res://scripts/ui/event_camera.gd").new()     # 사건 장면: big events glide the map there and back
+	add_child(event_cam)
+	event_cam.setup(camera, sim, map_data, self)
+	event_cam.busy_check = _event_cam_busy
 	ui.province_requested.connect(func(pid: int):
 		camera.position = map_data.get_province(pid)["center"]
 		camera.clamp_view()
@@ -615,6 +619,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					_army_pick = ""
 					ui.toast("취소했습니다")
 					return
+				if in_game and ui.esc_close_or_menu(not unit_layer.selected_ids.is_empty()):
+					return
 				unit_layer.selected_ids.clear()
 				unit_layer.queue_redraw()
 				_click(0)
@@ -630,7 +636,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						ui.toast("이 부대는 이번 턴 자리를 지킵니다")
 						_select_next_unit()
 			KEY_U:
-				if in_game and sim.civ.on() and not ui.has_dialog():
+				if in_game and not ui.has_dialog():
 					ui.show_unit_guide()
 			KEY_F5:
 				if in_game:
@@ -2152,6 +2158,29 @@ func _drag_press(mb: InputEventMouseButton) -> void:
 			_l_world = sim.campaign.visual_pos(u, sim.day_frac)
 
 
+var event_cam: Node
+
+
+## 사건 장면 waits: not while the player is mid-drag, giving an order, or has a
+## window, tree page or tactic card open.
+func _event_cam_busy() -> bool:
+	if not in_game or picking or ui.no_moments or _l_down or _army_pick != "":
+		return true
+	if not unit_layer.selected_ids.is_empty():
+		return true
+	if _tactic_card != null and is_instance_valid(_tactic_card):
+		return true
+	if ui._tree != null and is_instance_valid(ui._tree) and ui._tree.visible:
+		return true
+	if ui._nation_panel != null and ui._nation_panel.visible:
+		return true
+	if ui._dialog_layer != null:
+		for c in ui._dialog_layer.get_children():
+			if c is CanvasItem and (c as CanvasItem).visible:
+				return true
+	return false
+
+
 func _input(event: InputEvent) -> void:
 	if not _l_down:
 		return
@@ -2429,6 +2458,12 @@ func _army_command(kind: String, aid: int) -> void:
 	if me == null:
 		return
 	var a := sim.fronts.army(aid)
+	if a.is_empty() and kind in ["go", "stop", "disband", "add", "front", "arrow", "fallback", "clear"]:
+		# the army is gone (wiped out or disbanded): drop the order and its buttons
+		ui.army_bar.sel = 0
+		ui.army_bar._sig = ""
+		ui.army_bar.refresh()
+		return
 	match kind:
 		"select":
 			unit_layer.selected_ids.clear()

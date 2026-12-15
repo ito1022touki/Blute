@@ -1,0 +1,100 @@
+extends SceneTree
+## QA fixes: orders to an army that no longer exists do nothing (no script
+## error), and Esc with nothing to cancel opens the game menu.
+
+var fails := 0
+var main: Node
+
+
+func check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+	if not ok:
+		fails += 1
+
+
+func esc() -> void:
+	var e := InputEventKey.new()
+	e.keycode = KEY_ESCAPE
+	e.pressed = true
+	main.get_viewport().push_input(e, true)
+	var r := InputEventKey.new()
+	r.keycode = KEY_ESCAPE
+	r.pressed = false
+	main.get_viewport().push_input(r, true)
+
+
+func clear_screen() -> void:
+	main.ui._clear(main.ui._dialog_layer)
+	main.ui._moment_pick = {}
+	if main.ui._moment_view != null and is_instance_valid(main.ui._moment_view):
+		main.ui._moment_view.free()
+	main.ui._moment_view = null
+
+
+func _initialize() -> void:
+	root.size = Vector2i(1600, 900)
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	main._on_start("res://data/scenarios/ancient.json")
+	await process_frame
+	var sim: Simulation = main.sim
+	var han := sim.nation_by_tag("HAN")
+	var xio := sim.nation_by_tag("XIO")
+	main._on_nation_chosen(han.id)
+	await process_frame
+	sim.diplomacy.declare_war(han.id, xio.id)
+	var ids := []
+	for u in sim.military.land_units_of(han.id):
+		ids.append(int(u["id"]))
+	var a := sim.fronts.create(han.id, ids)
+	var aid := int(a["id"])
+	sim.fronts.set_front(a, xio.id)
+	main.ui.army_bar.sel = aid
+	main.ui.army_bar._sig = ""
+	main.ui.army_bar.refresh()
+	check(not sim.fronts.army(aid).is_empty(), "army %d exists" % aid)
+
+	# #10: the army goes away; its old buttons' orders must be harmless
+	sim.fronts.disband_army(a)
+	check(sim.fronts.army(aid).is_empty(), "army disbanded")
+	for kind in ["go", "stop", "disband", "add", "front", "arrow", "fallback", "clear", "select", "tmpl:0"]:
+		main._army_command(kind, aid)
+	check(main.ui.army_bar.sel == 0, "army bar forgets the gone army")
+	check(main._army_pick == "", "no map pick started for a gone army")
+	check(sim.fronts.units_in({}).is_empty(), "units_in of nothing is empty")
+	sim.fronts.launch({})
+	sim.fronts.stop_attack({})
+	sim.fronts.disband_army({})
+	check(true, "launch / stop / disband of nothing pass quietly")
+
+	# #8: Esc with nothing to cancel opens the game menu
+	clear_screen()
+	main.unit_layer.selected_ids.clear()
+	main._click(0)
+	if main.ui._nation_panel.visible:
+		main.ui.toggle_ledger()
+	await process_frame
+	check(not main.ui.has_dialog(), "screen is clear before Esc")
+	esc()
+	await process_frame
+	check(main.ui.has_dialog(), "Esc with nothing picked opens the game menu")
+	# with a unit picked, Esc only cancels the pick
+	clear_screen()
+	await process_frame
+	var u: Dictionary = sim.military.land_units_of(han.id)[0]
+	main.unit_layer.selected_ids[int(u["id"])] = true
+	esc()
+	await process_frame
+	check(not main.ui.has_dialog(), "Esc with a unit picked opens no menu")
+	check(main.unit_layer.selected_ids.is_empty(), "Esc cleared the pick")
+	# with the ledger open, Esc closes the ledger
+	main.ui.toggle_ledger()
+	await process_frame
+	check(main.ui._nation_panel.visible, "ledger open")
+	esc()
+	await process_frame
+	check(not main.ui._nation_panel.visible and not main.ui.has_dialog(), "Esc closes the ledger, no menu")
+
+	print("FAILURES ", fails)
+	quit(1 if fails > 0 else 0)
