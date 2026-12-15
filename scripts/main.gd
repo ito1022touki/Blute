@@ -83,6 +83,8 @@ func _carry_old_saves() -> void:
 
 func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_title(Edition.window_title())
 	_carry_old_saves()
 	if not Array(OS.get_cmdline_user_args()).any(func(a): return String(a).begins_with("--screenshot")):
 		DisplayPrefs.apply_saved()
@@ -665,7 +667,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F2:
 				ui.set_fps_visible(not DisplayPrefs.show_fps())
 			KEY_F3:
-				_start_benchmark()
+				if OS.is_debug_build():    # a developer's speed test: not in the released demo
+					_start_benchmark()
 			KEY_F11:
 				DisplayPrefs.set_fullscreen(not DisplayPrefs.is_fullscreen())
 			KEY_M:

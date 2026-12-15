@@ -678,6 +678,13 @@ func show_menu(has_quicksave: bool, save_line := "") -> void:
 	sub.add_theme_color_override("font_color", UiFrames.INK_SOFT)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
+	var ed := Label.new()
+	ed.text = Edition.NAME
+	ed.add_theme_font_size_override("font_size", 15)
+	ed.add_theme_color_override("font_color", UiTheme.GILT_DARK)
+	ed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ed.set_meta("ui_name", "판 이름")
+	v.add_child(ed)
 	var rule := ColorRect.new()
 	rule.color = Color(UiFrames.INK, 0.35)
 	rule.custom_minimum_size = Vector2(0, 1)
@@ -701,9 +708,9 @@ func show_menu(has_quicksave: bool, save_line := "") -> void:
 		row.add_child(sb)
 	v.add_child(row)
 	# the build number, small in the corner, for anyone reporting a problem
-	var ver := UiTheme.label("판 %s" % String(ProjectSettings.get_setting("application/config/version", "")), "Caption")
+	var ver := UiTheme.label(Edition.build_line(), "Caption")
 	ver.add_theme_color_override("font_color", Color(UiTheme.IVORY_DIM, 0.55))
-	_place(ver, Control.PRESET_BOTTOM_RIGHT, -120, -30, -14, -8)
+	_place(ver, Control.PRESET_BOTTOM_RIGHT, -220, -30, -14, -8)
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_menu.add_child(ver)
 	# the one moment of motion: the seal turns once into place as the page opens
@@ -5593,7 +5600,7 @@ func _show_game_menu() -> void:
 
 ## Who made what, and the licences that come with the fonts, the data and the engine.
 func show_credits() -> void:
-	var t := "[b]Blüte (블뤼테)[/b]\n설계, 코드, 그림, 소리: Blüte 제작진. 소리와 음악은 모두 숫자로 합성해 만들었습니다 (녹음이나 남의 소리 없음).\n\n"
+	var t := "[b]Blüte (블뤼테) %s[/b]\n이 판은 무료로 나누는 데모입니다. 누구나 받아서 해 볼 수 있습니다.\n" % Edition.NAME + "설계, 코드, 그림, 소리: Blüte 제작진. 소리와 음악은 모두 숫자로 합성해 만들었습니다 (녹음이나 남의 소리 없음).\n\n"
 	t += "[b]지도와 자료[/b]\n지도: Natural Earth (퍼블릭 도메인).\n고대 정착지: Pleiades (pleiades.stoa.org), CC BY 3.0. 이름과 위치 일부를 이 게임에 맞게 고르고 고쳤습니다.\n\n"
 	t += "[b]글꼴[/b] (SIL Open Font License 1.1)\n함렛: Copyright 2020 The Hahmlet Project Authors\nCinzel: Copyright 2020 The Cinzel Project Authors\n프리텐다드 (기호): Copyright (c) 2021, Kil Hyung-jin\n\n"
 	t += "[b]엔진[/b]\nGodot Engine (godotengine.org), MIT 사용 허가.\n\n" + Engine.get_license_text().replace("[", "[lb]") + "\n\n"
