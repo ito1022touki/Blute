@@ -245,5 +245,40 @@ func _initialize() -> void:
 		await process_frame
 		check(not is_instance_valid(top_c) or not top_c.is_inside_tree(), "with the mouse away the top bar is rebuilt as before")
 
+	# ---- a notice token: new notices arriving must not rebuild or push it
+	ui.autoplay = false
+	clear_dialogs()
+	for i in 2:
+		ui._add_notice({"tag": "battle", "kind": "war", "year": "기원전", "text": "시험 알림 %d" % i, "pid": -1})
+	await process_frame
+	var tok: Control = null
+	for c in ui._notice_col.get_children():
+		if (c as Control).is_visible_in_tree():
+			tok = c
+	check(tok != null, "notices: a token is shown")
+	if tok != null:
+		await process_frame
+		var tat := center_of(tok)
+		move(tat)
+		await process_frame
+		await process_frame
+		var r0 := tok.get_global_rect()
+		var tag_i := 0
+		for i in 6:
+			ui._add_notice({"tag": "capture", "kind": "war%d" % i, "year": "기원전", "text": "새 알림 %d" % i, "pid": -1})
+			ui.refresh_part("wars")
+			move(tat + Vector2(i % 3, 0))
+			await process_frame
+			tag_i += 1
+		check(is_instance_valid(tok) and tok.is_inside_tree(), "notices: the hovered token was not rebuilt by new notices")
+		check(is_instance_valid(tok) and tok.get_global_rect().position.distance_to(r0.position) < 2.0, "notices: the hovered token did not move")
+		move(Vector2(5, 450))
+		await process_frame
+		ui.refresh_part("wars")
+		for h in ui.held_parts():
+			ui.refresh_part(h)
+		await process_frame
+		check(ui._notice_col.get_child_count() >= 3, "notices: caught up once the mouse left (%d tokens)" % ui._notice_col.get_child_count())
+
 	print("FAILURES: %d" % fails)
 	quit(1 if fails > 0 else 0)

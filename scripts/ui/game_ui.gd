@@ -4912,8 +4912,13 @@ func _add_notice(l: Dictionary) -> void:
 
 
 ## Minor notices fade after a turn, middling ones after three, grave ones after six.
-func _refresh_notices() -> void:
+func _refresh_notices(force := false) -> void:
 	if _notice_col == null or not is_instance_valid(_notice_col):
+		return
+	# a new notice must not rebuild (or push up) the token under the mouse:
+	# its tooltip would vanish and come back. Caught up when the mouse leaves.
+	if not force and mouse_on(_notice_col):
+		_held_parts["wars"] = true
 		return
 	var life := [1, 3, 6]
 	_notices = _notices.filter(func(n): return sim.turn - int(n["turn"]) <= life[int(n["sev"])])
@@ -4951,7 +4956,7 @@ func _refresh_notices() -> void:
 				if e.shift_pressed:
 					_muted["notice:" + String(entry["key"])] = true
 				_notices.erase(entry)
-				_refresh_notices())
+				_refresh_notices(true))
 		var ntag := String(l.get("tag", ""))
 		b.pressed.connect(func():
 			_notices.erase(entry)
@@ -4963,7 +4968,7 @@ func _refresh_notices() -> void:
 						show_battle(rep)
 			else:
 				_show_chronicle()
-			_refresh_notices())
+			_refresh_notices(true))
 		_notice_col.add_child(b)
 
 
