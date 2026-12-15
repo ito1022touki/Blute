@@ -43,6 +43,14 @@ func _initialize() -> void:
 	check(h.pending() == "", "switched off: nothing pending")
 	Hints.reset()
 	check(h.pending() != "", "reset brings them back")
+	# losing the realm: the exile scroll shows, the hint with the same title does not follow it
+	Hints.reset()
+	me.gold = 100.0
+	me.stability = 60.0
+	me.exiled = true
+	ui.show_exiled()
+	check(h.pending() != "exiled", "no exile hint after the exile scroll (%s)" % h.pending())
+	me.exiled = false
 	Hints.reset()
 	_done()
 

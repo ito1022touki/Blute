@@ -50,6 +50,18 @@ static func _mark(key: String, value := true) -> void:
 	c.save(SETTINGS)
 
 
+## Counts a hint as seen without showing it (the exile scroll already says the
+## same, so the hint would only repeat it), and hides it if it is up.
+static func mark_seen(key: String) -> void:
+	_mark(key)
+
+
+func dismiss(key: String) -> void:
+	if _showing == key:
+		_showing = ""
+		_card.visible = false
+
+
 ## Forget which hints were seen (the menu's "길잡이 다시 보기" does this too).
 static func reset() -> void:
 	var c := ConfigFile.new()
