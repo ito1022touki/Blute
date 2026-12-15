@@ -1224,7 +1224,7 @@ func show_hud() -> void:
 	_hud.add_child(_notice_col)
 	# "완성: 신전" cards beside the notices (scripts/ui/done_cards.gd)
 	done_cards = DoneCards.new()
-	_place(done_cards, Control.PRESET_BOTTOM_RIGHT, -64 - DoneCards.W, -BOTTOM_H - 170, -64, -BOTTOM_H - 6)
+	_place(done_cards, Control.PRESET_TOP_LEFT, 8, TOP_H + 14, 8 + DoneCards.W, 202)
 	done_cards.set_meta("ui_name", "완성 카드")
 	done_cards.set_meta("ui_overlay_ok", true)
 	_hud.add_child(done_cards)

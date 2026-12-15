@@ -14,13 +14,14 @@ const GREEN := Color("3fe56f")
 var sim: Simulation
 var open_place: Callable = Callable()     ## func(pid) when a card is clicked
 var shown := 0                            ## cards made so far (tests)
+var hold := false                         ## screenshots: cards stay until clicked
 
 
 func bind(s: Simulation, on_open := Callable()) -> void:
 	sim = s
 	open_place = on_open
-	alignment = BoxContainer.ALIGNMENT_END
-	add_theme_constant_override("separation", 6)
+	alignment = BoxContainer.ALIGNMENT_BEGIN
+	add_theme_constant_override("separation", 4)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not sim.notified.is_connected(_on_notified):
 		sim.notified.connect(_on_notified)
@@ -105,7 +106,7 @@ func add_card(icon: String, what: String, name: String, pid := -1) -> Control:
 		old.queue_free()
 	var card := _Card.new()
 	card.setup(icon, what, name)
-	card.custom_minimum_size = Vector2(W, 46)
+	card.custom_minimum_size = Vector2(W, 38)
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	card.tooltip_text = "%s: %s\n\n클릭: 그곳으로" % [what, name] if pid > 0 else "%s: %s" % [what, name]
@@ -123,6 +124,8 @@ func add_card(icon: String, what: String, name: String, pid := -1) -> Control:
 	tw.set_parallel(true)
 	tw.tween_property(card, "modulate:a", 1.0, 0.25)
 	tw.tween_property(card, "slide", 0.0, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if hold:
+		return card
 	tw.chain().tween_interval(LIFE)
 	tw.chain().tween_property(card, "modulate:a", 0.0, 0.8)
 	tw.chain().tween_callback(card.queue_free)
@@ -151,13 +154,13 @@ class _Card extends Control:
 		draw_rect(r, Color(0.08, 0.07, 0.06, 0.92))
 		draw_rect(r, UiTheme.GILT_DARK, false, 1.0)
 		draw_rect(Rect2(o, Vector2(4.0, size.y)), DoneCards.GREEN)
-		var c := o + Vector2(28.0, size.y * 0.5)
-		draw_circle(c, 17.0, Color(0.12, 0.3, 0.18))
-		draw_arc(c, 17.0, 0.0, TAU, 28, DoneCards.GREEN, 2.0, true)
+		var c := o + Vector2(26.0, size.y * 0.5)
+		draw_circle(c, 15.0, Color(0.12, 0.3, 0.18))
+		draw_arc(c, 15.0, 0.0, TAU, 28, DoneCards.GREEN, 2.0, true)
 		if _tex != null:
 			draw_texture(_tex, c - _tex.get_size() * 0.5)
 		var f: Font = UiTheme.bold if UiTheme.bold != null else ThemeDB.fallback_font
 		var fr: Font = UiTheme.regular if UiTheme.regular != null else f
-		var x := o.x + 54.0
-		draw_string(f, Vector2(x, size.y * 0.5 - 3.0), _what, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, DoneCards.GREEN)
-		draw_string(fr, Vector2(x, size.y * 0.5 + 15.0), _name, HORIZONTAL_ALIGNMENT_LEFT, size.x - 60.0, 16, UiTheme.IVORY)
+		var x := o.x + 50.0
+		draw_string(f, Vector2(x, size.y * 0.5 - 4.0), _what, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, DoneCards.GREEN)
+		draw_string(fr, Vector2(x, size.y * 0.5 + 13.0), _name, HORIZONTAL_ALIGNMENT_LEFT, size.x - 56.0, 15, UiTheme.IVORY)

@@ -2597,11 +2597,13 @@ func _shot_busy() -> void:
 				built += 1
 				break
 	for t in sim.rules.units.size():
-		if sim.military.can_recruit(me, me.capital, t) == "":
-			sim.military.recruit(me, me.capital, t)
-			sim.military.recruit(me, me.capital, t)
+		if not sim.rules.units[t].get("naval", false):
+			for k in 2:
+				sim.recruit_queue.append({"n": me.id, "p": provs[mini(provs.size() - 1, 4 + k)], "t": t, "left": maxi(1, sim.campaign.train_weeks(t) / 2 + k * 3)})
 			break
 	if ui.done_cards != null:
+		ui.done_cards.hold = true
 		ui.done_cards.add_card("temple", "완성", "신전", me.capital)
+		ui.done_cards.add_card("army", "훈련 끝", "창병", me.capital)
 	_refresh_map()
 	ui.refresh()
