@@ -808,6 +808,30 @@ func _targets(n: NationRegistry.Nation, mode: String) -> Array:
 	return targets
 
 
+## A beaten enemy army that fell back next to ours: follow it and finish it
+## before it rests (its men have no order left while it is routing).
+func _pursuit(nid: int, enemies: Array) -> Array:
+	var ours := {}
+	for u in sim.military.land_units_of(nid):
+		ours[int(u["p"])] = true
+	var out := []
+	if ours.is_empty():
+		return out
+	for v in sim.units:
+		if not int(v["n"]) in enemies or sim.military.is_naval(v):
+			continue
+		if not (sim.campaign.routing(v) or sim.campaign.org_ratio(v) < 0.3):
+			continue
+		var q := int(v["p"])
+		if out.has(q):
+			continue
+		for r in sim.neighbors_of(q):
+			if ours.has(int(r)):
+				out.append(q)
+				break
+	return out
+
+
 func _move_group(n: NationRegistry.Nation, units: Array, mode: String) -> void:
 	if units.is_empty():
 		return
@@ -852,6 +876,7 @@ func _move_group(n: NationRegistry.Nation, units: Array, mode: String) -> void:
 			rally = p
 			rally_n = int(stacks[p])
 	var want := mini(3, units.size() - guards) if mode != "defend" else 1
+	var chase := _pursuit(n.id, enemies) if mode != "defend" else []
 	for u in units:
 		if bool(u.get("guard", false)):
 			u.erase("guard")
@@ -859,6 +884,16 @@ func _move_group(n: NationRegistry.Nation, units: Array, mode: String) -> void:
 		if not (u["path"] as Array).is_empty() and mode == "ai":
 			continue
 		var p := int(u["p"])
+		# a fresh unit next to a beaten army leaves its siege to finish it
+		if not chase.is_empty() and float(u["hp"]) >= 50.0 and sim.campaign.org_ratio(u) >= 0.5 and not sim.campaign.in_fight(u):
+			var hit := -1
+			for q in sim.neighbors_of(p):
+				if int(q) in chase and sim.military.step_targets(n.id, p).has(int(q)):
+					hit = int(q)
+					break
+			if hit >= 0 and (not sim.realtime or _rt_attack_ok(n, u, [hit], enemies)):
+				u["path"] = [hit]
+				continue
 		if float(u["hp"]) < 40.0 and sim.military.supply_level(n.id, p) == 2 and mode != "defend":
 			continue
 		if not dist.has(p):
