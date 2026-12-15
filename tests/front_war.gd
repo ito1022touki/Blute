@@ -36,6 +36,7 @@ func _init() -> void:
 	var orders := 0
 	var lonely_days := 0
 	var offensives := {}
+	var cut_days := {}
 	var worst := 0.0
 	var total := 0.0
 	var days := int(years * Simulation.DAYS_PER_YEAR)
@@ -65,6 +66,9 @@ func _init() -> void:
 			for u in sim.military.land_units_of(na.id) + sim.military.land_units_of(nb.id):
 				if int(u.get("ar", 0)) == 0:
 					lonely_days += 1
+				var up := int(u["p"])
+				if sim.controller[up] != int(u["n"]) and sim.military.supply_level(int(u["n"]), up) == 0:
+					cut_days[int(u["n"])] = int(cut_days.get(int(u["n"]), 0)) + 1
 		for a in sim.fronts.armies:
 			if bool(a["go"]):
 				offensives["%d:%d" % [int(a["id"]), int(a["arrow"])]] = true
@@ -99,6 +103,7 @@ func _init() -> void:
 	var battles := sim.next_battle_id - b0
 	print("RESULT %s prov %d->%d units %d->%d | %s prov %d->%d units %d->%d" % [ta, lands0[na.id], na.province_count, units0[na.id], sim.military.land_units_of(na.id).size(),
 		tb, lands0[nb.id], nb.province_count, units0[nb.id], sim.military.land_units_of(nb.id).size()])
+	print("RESULT cut_off_unit_days %s=%d %s=%d" % [na.tag, int(cut_days.get(na.id, 0)), nb.tag, int(cut_days.get(nb.id, 0))])
 	print("RESULT battles=%d offensives=%d orders=%d flips=%d (%.1f%%) lonely_unit_days=%d" % [battles, offensives.size(), orders, flips, 100.0 * flips / maxf(orders, 1.0), lonely_days])
 	print("RESULT day avg %.2f ms worst %.1f ms" % [total / days, worst])
 	quit()

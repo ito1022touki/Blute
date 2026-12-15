@@ -819,6 +819,9 @@ func _ai_decide(n: NationRegistry.Nation, a: Dictionary) -> void:
 func _ai_target(n: NationRegistry.Nation, vs: int) -> int:
 	var en := sim.nation(vs)
 	var info := line_info(n.id, vs)
+	var pocket := _pocket_target(n.id, vs, info)
+	if pocket > 0:
+		return pocket
 	if en != null and en.capital > 0 and _hostile(n.id, sim.controller[en.capital], vs):
 		# reachable by land from the line?
 		var seen := {}
@@ -844,6 +847,45 @@ func _ai_target(n: NationRegistry.Nation, vs: int) -> int:
 				bp = sim.pop[r]
 				best = r
 	return best
+
+
+## A bulge worth cutting off: an enemy-held province near the line with enemy
+## divisions in it, already mostly wrapped by our land. Striking at it closes
+## the ring, and the troops inside lose their supply (HOI's encirclement).
+func _pocket_target(nid: int, vs: int, info: Dictionary) -> int:
+	var best := -1
+	var bs := 0.0
+	var seen := {}
+	for q in info["across"]:
+		for r in [q] + sim.neighbors_of(q):
+			if seen.has(r) or not _hostile(nid, sim.controller[r], vs):
+				continue
+			seen[r] = true
+			var foes := 0
+			for v in m().units_at(int(r)):
+				if _hostile(nid, int(v["n"]), vs) and not m().is_naval(v):
+					foes += 1
+			if foes == 0:
+				continue
+			var land := 0
+			var ours := 0
+			var open := 0
+			for t in sim.neighbors_of(r):
+				land += 1
+				if _friendly(nid, sim.controller[t]):
+					ours += 1
+				elif _hostile(nid, sim.controller[t], vs):
+					open += 1
+			if land < 3 or open == 0:
+				continue
+			var wrap := float(ours) / float(land)
+			if wrap < 0.5:
+				continue
+			var sc := wrap * float(foes) / float(open)
+			if sc > bs:
+				bs = sc
+				best = r
+	return best if bs >= 0.6 else -1
 
 
 # ------------------------------------------------------------------ save
