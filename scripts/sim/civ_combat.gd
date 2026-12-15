@@ -60,7 +60,7 @@ func _init(s: Simulation) -> void:
 
 
 func on() -> bool:
-	return sim.era_rule("war_mode") == "units" and String(sim.era_rule("combat")) == "civ" and not sim.classic_combat
+	return sim.era_rule("war_mode") == "units" and String(sim.era_rule("combat")) == "civ" and not sim.classic_combat and not sim.realtime
 
 
 func mil() -> Military:

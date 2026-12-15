@@ -1122,30 +1122,33 @@ func show_hud() -> void:
 	dbox.add_child(_top_name)
 	trow.add_child(dbox)
 	_speed_btns.clear()
-	for sp in [["pause", "멈추기 (자동 진행 끄기)"], ["play", "자동 진행: 턴을 천천히 저절로 넘깁니다. 큰 사건이 생기면 멈춥니다."],
-			["fast", "빠른 자동 진행: 큰 사건이 생기면 멈춥니다."], ["next", "다음 턴 (스페이스)"]]:
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(36, 36)
-		b.focus_mode = Control.FOCUS_NONE
-		b.icon = UiFrames.glyph(sp[0], 18, Color("8fe07a") if sp[0] != "pause" else UiTheme.IVORY)
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.tooltip_text = sp[1]
-		_plate_button(b, 3.0)
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var kind: String = sp[0]
-		b.pressed.connect(func():
-			match kind:
-				"pause": autoplay = false
-				"play":
-					autoplay = true
-					auto_fast = false
-				"fast":
-					autoplay = true
-					auto_fast = true
-				"next": end_turn_requested.emit()
-			_sync_speed())
-		trow.add_child(b)
-		_speed_btns[kind] = b
+	if sim.realtime:
+		_build_clock(trow)
+	else:
+		for sp in [["pause", "멈추기 (자동 진행 끄기)"], ["play", "자동 진행: 턴을 천천히 저절로 넘깁니다. 큰 사건이 생기면 멈춥니다."],
+				["fast", "빠른 자동 진행: 큰 사건이 생기면 멈춥니다."], ["next", "다음 턴 (스페이스)"]]:
+			var b := Button.new()
+			b.custom_minimum_size = Vector2(36, 36)
+			b.focus_mode = Control.FOCUS_NONE
+			b.icon = UiFrames.glyph(sp[0], 18, Color("8fe07a") if sp[0] != "pause" else UiTheme.IVORY)
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.tooltip_text = sp[1]
+			_plate_button(b, 3.0)
+			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			var kind: String = sp[0]
+			b.pressed.connect(func():
+				match kind:
+					"pause": autoplay = false
+					"play":
+						autoplay = true
+						auto_fast = false
+					"fast":
+						autoplay = true
+						auto_fast = true
+					"next": end_turn_requested.emit()
+				_sync_speed())
+			trow.add_child(b)
+			_speed_btns[kind] = b
 	_banner = TextureRect.new()
 	_place(_banner, Control.PRESET_TOP_LEFT, 6, -4, 62, 92)
 	_banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1471,7 +1474,10 @@ func _plate_button(b: Button, radius: float, wood := false) -> void:
 
 
 func _sync_speed() -> void:
-	if _speed_btns.is_empty() or not is_instance_valid(_speed_btns["pause"]):
+	if sim != null and sim.realtime:
+		_sync_clock()
+		return
+	if _speed_btns.is_empty() or not _speed_btns.has("pause") or not is_instance_valid(_speed_btns["pause"]):
 		return
 	var me := sim.player_nation() if sim != null else null
 	var on := {"pause": not autoplay, "play": autoplay and not auto_fast, "fast": autoplay and auto_fast, "next": false}
@@ -1481,6 +1487,80 @@ func _sync_speed() -> void:
 		b.toggle_mode = true
 		b.set_pressed_no_signal(on[k])
 	(_speed_btns["next"] as Button).tooltip_text = "다음 턴 (스페이스)" if me != null else "한 턴 보기 (스페이스)"
+
+
+# ------------------------------------------------------------------ the clock (real time)
+
+var rt_speed := 3                         ## 1 to 5
+const SPEED_NAMES := ["", "아주 느리게", "느리게", "보통", "빠르게", "아주 빠르게"]
+var _speed_pips: Label
+
+
+## Real time: one button runs or holds the days, two set the pace, and five
+## marks show it, like the clock of a grand strategy game.
+func _build_clock(row: HBoxContainer) -> void:
+	for sp in [["toggle", "시간 흐르게 하기, 멈추기 (스페이스)"], ["minus", "느리게 (-)"], ["plus", "빠르게 (+)"]]:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(34, 34)
+		b.focus_mode = Control.FOCUS_NONE
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.tooltip_text = sp[1]
+		_plate_button(b, 3.0)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var kind: String = sp[0]
+		b.pressed.connect(_clock_button.bind(kind))
+		row.add_child(b)
+		_speed_btns[kind] = b
+	_speed_pips = UiTheme.label("", "Caption")
+	_speed_pips.add_theme_font_size_override("font_size", 13)
+	_speed_pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_speed_pips.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_child(_speed_pips)
+	_sync_clock()
+
+
+func _clock_button(kind: String) -> void:
+	match kind:
+		"toggle": toggle_clock()
+		"minus": change_speed(-1)
+		"plus": change_speed(1)
+
+
+func toggle_clock() -> void:
+	autoplay = not autoplay
+	Sfx.play("click")
+	_sync_clock()
+	refresh_clock()
+
+
+func change_speed(d: int) -> void:
+	rt_speed = clampi(rt_speed + d, 1, 5)
+	_sync_clock()
+	refresh_clock()
+
+
+func _sync_clock() -> void:
+	if not _speed_btns.has("toggle") or not is_instance_valid(_speed_btns["toggle"]):
+		return
+	var t: Button = _speed_btns["toggle"]
+	t.icon = UiFrames.glyph("pause" if autoplay else "play", 18, UiTheme.IVORY if autoplay else Color("8fe07a"))
+	t.tooltip_text = "멈추기 (스페이스)" if autoplay else "시간 흐르게 하기 (스페이스)"
+	(_speed_btns["minus"] as Button).icon = UiFrames.glyph("minus", 14, UiTheme.IVORY if rt_speed > 1 else UiTheme.IVORY_DIM)
+	(_speed_btns["plus"] as Button).icon = UiFrames.glyph("plus", 14, UiTheme.IVORY if rt_speed < 5 else UiTheme.IVORY_DIM)
+	if _speed_pips != null and is_instance_valid(_speed_pips):
+		_speed_pips.text = "▮".repeat(rt_speed) + "▯".repeat(5 - rt_speed)
+		_speed_pips.tooltip_text = "속도: %s" % SPEED_NAMES[rt_speed]
+		_speed_pips.add_theme_color_override("font_color", Color("e7c66a") if autoplay else UiTheme.IVORY_DIM)
+
+
+## The date and whether time is running: cheap, so the main scene calls it as the days pass.
+func refresh_clock() -> void:
+	if _top_year == null or not is_instance_valid(_top_year):
+		return
+	var d := sim.day % Simulation.DAYS_PER_YEAR
+	_top_year.text = sim.years_label()
+	_top_name.text = ("%d월 %d일" % [d / Simulation.DAYS_PER_MONTH + 1, d % Simulation.DAYS_PER_MONTH + 1]) + ("" if autoplay else ", 멈춤")
+	_top_name.add_theme_color_override("font_color", UiTheme.IVORY_DIM if autoplay else Color("e7c66a"))
 
 
 ## Opens the ledger at a page; the same button again closes it.
@@ -1594,6 +1674,25 @@ func refresh() -> void:
 	_show_big_next()
 
 
+## One part of refresh(), for real time: the main scene spreads them over frames.
+func refresh_part(part: String) -> void:
+	if _hud == null or not is_instance_valid(_hud):
+		return
+	match part:
+		"top": _refresh_top()
+		"province": refresh_province()
+		"nation": _refresh_nation_panel()
+		"alerts":
+			_refresh_attention()
+			_refresh_alerts()
+		"wars":
+			_refresh_wars()
+			_refresh_notices()
+		"tips":
+			RichTip.apply_tree(_hud)
+			_show_big_next()
+
+
 ## "금 12.4" lines that add up to a figure, for tooltips.
 func _parts_tip(title: String, parts: Array, fmt := "%+.1f") -> String:
 	var lines := [title]
@@ -1612,8 +1711,11 @@ const RULER_HAT := {"monarchy": "crown", "republic": "laurel", "theocracy": "mit
 
 func _refresh_top() -> void:
 	var me := sim.player_nation()
-	_top_year.text = sim.years_label()
-	_top_name.text = "%s %d턴" % [sim.rules.eras[sim.era]["name"], sim.turn + 1]
+	if sim.realtime:
+		refresh_clock()
+	else:
+		_top_year.text = sim.years_label()
+		_top_name.text = "%s %d턴" % [sim.rules.eras[sim.era]["name"], sim.turn + 1]
 	_clear(_top_stats)
 	_sync_speed()
 	var _pt := Prof.t()
@@ -2219,6 +2321,10 @@ func _army_block(pid: int, me: NationRegistry.Nation) -> void:
 	if sim.civ.on():
 		_civ_units_block(pid, me, here)
 		return
+	if sim.realtime:
+		var lf := sim.campaign.fight_at(pid)
+		if not lf.is_empty():
+			_live_battle(lf, me)
 	var groups := {}
 	for un_ in here:
 		var nid := int(un_["n"])
@@ -2270,7 +2376,12 @@ func _army_block(pid: int, me: NationRegistry.Nation) -> void:
 	if me != null and sim.controller[pid] != me.id and sim.diplomacy.at_war_with(me.id, sim.controller[pid]) \
 			and (sim.has_building(pid, "walls") or sim.has_building(pid, "fort")) and not sim.military.besiegers(me.id, pid).is_empty():
 		var need := sim.military.siege_need(pid)
-		_prov_box.add_child(_bar(float(sim.siege[pid]) / maxf(need, 1) * 100.0, "포위 %d/%d턴: 성 안이 굶주립니다" % [sim.siege[pid], need], UiTheme.cat("army")))
+		if sim.realtime:
+			var prog := float(sim.campaign.siege_prog.get(pid, 0.0))
+			var weeks_left := ceili(maxf(float(need) - prog, 0.0) * Campaign.SIEGE_WEEKS_PER_LEVEL)
+			_prov_box.add_child(_bar(prog / maxf(need, 1) * 100.0, "포위 중: 성 안이 굶주립니다. 함락까지 약 %d주" % weeks_left, UiTheme.cat("army")))
+		else:
+			_prov_box.add_child(_bar(float(sim.siege[pid]) / maxf(need, 1) * 100.0, "포위 %d/%d턴: 성 안이 굶주립니다" % [sim.siege[pid], need], UiTheme.cat("army")))
 		var why := sim.military.can_assault(me.id, pid)
 		var odds := sim.military.assault_odds(me.id, pid)
 		var ab := UiTheme.icon_button("assault", "성벽 강습 (승산 %d%%)" % int(clampf(_assault_chance(odds), 0.0, 1.0) * 100.0), 20, "DangerButton")
@@ -2289,6 +2400,76 @@ func _army_block(pid: int, me: NationRegistry.Nation) -> void:
 		var lb := UiTheme.icon_button("army", "전투 기록: %s 승리 (%s)" % [won_by, last["year"]], 18, "GhostButton")
 		lb.pressed.connect(func(): show_battle(last))
 		_prov_box.add_child(lb)
+
+
+## A battle being fought here, day by day: both sides' strength and order,
+## which way it is going, and the reasons, green where they help our side and
+## red where they help the enemy (▲ ▼ for those who cannot tell the colours).
+func _live_battle(f: Dictionary, me: NationRegistry.Nation) -> void:
+	var an := sim.nation(int(f["an"]))
+	var dn := sim.nation(int(f["dn"]))
+	var ours_a := me != null and (int(f["an"]) == me.id or sim.diplomacy.allied(me.id, int(f["an"])))
+	var ours_d := me != null and (int(f["dn"]) == me.id or sim.diplomacy.allied(me.id, int(f["dn"])))
+	_section(_prov_box, "war", "전투 %d일째, %s" % [int(f["days"]) + 1, "화살을 주고받는 중" if String(f.get("phase", "")) == "skirmish" else "전열이 맞붙음"])
+	var odds := float(f.get("odds", 0.5))
+	var lead := ""
+	if absf(odds - 0.5) < 0.06:
+		lead = "팽팽합니다"
+	else:
+		var winner := an if odds > 0.5 else dn
+		lead = "%s 우세" % (winner.name if winner else "?")
+	var mine_ahead := (odds > 0.5 and ours_a) or (odds < 0.5 and ours_d)
+	var lead_l := UiTheme.label("%s (공격 측 %d%%)" % [lead, int(round(odds * 100.0))], "", true)
+	if ours_a or ours_d:
+		lead_l.add_theme_color_override("font_color", UiTheme.GOOD if mine_ahead else (UiTheme.BAD if absf(odds - 0.5) >= 0.06 else UiTheme.IVORY))
+	_prov_box.add_child(lead_l)
+	for side in [["a", an, ours_a, "공격"], ["d", dn, ours_d, "방어"]]:
+		var k: String = side[0]
+		var sn: NationRegistry.Nation = side[1]
+		var col: Color = UiTheme.GOOD if side[2] else (UiTheme.BAD if (ours_a or ours_d) else (sn.color if sn else UiTheme.IVORY))
+		var gen: String = String(f.get(k + "_gen", ""))
+		_prov_box.add_child(UiTheme.label("%s %s: %d개 부대%s" % [side[3], sn.name if sn else "?", int(f.get(k + "_n", 0)), (", 장군 " + gen) if gen != "" else ""], "Caption", true))
+		var row := _hbox(6)
+		var b1 := _bar(float(f.get(k + "_str", 1.0)) * 100.0, "병력 %d%%" % int(float(f.get(k + "_str", 1.0)) * 100.0), col)
+		b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b1.tooltip_text = "남은 병사의 비율입니다. 줄면 싸우는 힘도 줄어듭니다."
+		var b2 := _bar(float(f.get(k + "_org", 1.0)) * 100.0, "조직력 %d%%" % int(float(f.get(k + "_org", 1.0)) * 100.0), Color("9fc6d8"))
+		b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b2.tooltip_text = "대열과 사기가 얼마나 남았는지입니다. 12%% 아래로 떨어지면 무너져 물러납니다."
+		row.add_child(b1)
+		row.add_child(b2)
+		_prov_box.add_child(row)
+	# the reasons, strongest first; each side's are good for that side
+	var lines := []
+	for side in [["mods_a", ours_a, ours_d], ["mods_d", ours_d, ours_a]]:
+		for md in f.get(side[0], []):
+			var v := float(md[1])
+			if absf(v) < 1.0:
+				continue
+			var helps_us: bool = (v > 0.0 and side[1]) or (v < 0.0 and side[2])
+			var hurts_us: bool = (v > 0.0 and side[2]) or (v < 0.0 and side[1])
+			lines.append([absf(v), String(md[0]), v, helps_us, hurts_us, side[0] == "mods_a"])
+	lines.sort_custom(func(x, y): return float(x[0]) > float(y[0]))
+	var shown := 0
+	for ln in lines:
+		if shown >= 6:
+			break
+		shown += 1
+		var who := an.name if bool(ln[5]) and an else (dn.name if dn else "?")
+		var mark := "▲" if bool(ln[3]) else ("▼" if bool(ln[4]) else "·")
+		var c: Color = UiTheme.GOOD if bool(ln[3]) else (UiTheme.BAD if bool(ln[4]) else UiTheme.IVORY_DIM)
+		var l := UiTheme.label("%s %s: %s %+d%%" % [mark, who, ln[1], int(ln[2])], "Caption", true)
+		l.add_theme_color_override("font_color", c)
+		_prov_box.add_child(l)
+	if ours_a:
+		var hb := UiTheme.icon_button("hold", "공격 멈추고 물러나기", 18, "GhostButton")
+		hb.tooltip_text = "이 전투에서 우리 부대를 빼서 왔던 곳에 세웁니다. 조직력을 잃지 않고 빠집니다."
+		hb.pressed.connect(func():
+			for u in sim.campaign.attackers_of(f):
+				if int(u["n"]) == me.id:
+					sim.campaign.halt(u)
+			refresh())
+		_prov_box.add_child(hb)
 
 
 ## Unit-per-province war: one card per unit here (a land unit and maybe a ship),
@@ -3804,16 +3985,19 @@ const WORLD_MOMENT_GAP := 6              ## turns between moments about other po
 
 ## Whether a line of news becomes this turn's moment. One moment a turn at most:
 ## the gravest wins, the rest stay plain notices (and the scroll, if they pause).
+var no_moments := false                  ## screenshots of the plain map
+
+
 func _take_moment(l: Dictionary) -> bool:
-	if not DisplayPrefs.moments() or _hud == null or not is_instance_valid(_hud) or autoplay \
+	if no_moments or not DisplayPrefs.moments() or _hud == null or not is_instance_valid(_hud) or (autoplay and not sim.realtime) \
 			or DisplayServer.get_name() == "headless":
 		return false
 	var mo := MomentView.classify(l, sim)
 	if mo.is_empty():
 		return false
-	if bool(mo.get("major", false)) and sim.turn - _world_moment_turn < WORLD_MOMENT_GAP:
+	if bool(mo.get("major", false)) and _moment_clock() - _world_moment_turn < WORLD_MOMENT_GAP:
 		return false
-	if _moment_turn == sim.turn and int(mo["pri"]) < 90:
+	if _moment_turn == _moment_clock() and int(mo["pri"]) < 90:
 		return false             # one a turn, unless it is the gravest kind
 	if not _moment_pick.is_empty() and int(_moment_pick["pri"]) >= int(mo["pri"]):
 		return false
@@ -3829,6 +4013,12 @@ func _take_moment(l: Dictionary) -> bool:
 	if first:
 		_wait_and_play.call_deferred()
 	return true
+
+
+## A turn in the old game; in real time a season, so the screen is taken at
+## most once every three months (the gravest news always gets through).
+func _moment_clock() -> int:
+	return sim.month_index() / 3 if sim.realtime else sim.turn
 
 
 ## The main scene tells how long the map still needs to play out the strokes.
@@ -3871,8 +4061,8 @@ func _play_moment() -> void:
 ## at that second.
 func show_moment(mo: Dictionary, freeze := -1.0) -> void:
 	if bool(mo.get("major", false)):
-		_world_moment_turn = sim.turn
-	_moment_turn = sim.turn
+		_world_moment_turn = _moment_clock()
+	_moment_turn = _moment_clock()
 	var v := MomentView.new()
 	v.theme = _theme
 	root.add_child(v)
@@ -4348,7 +4538,8 @@ var _next_art := ""
 
 
 func dialog(title: String, body: String, options: Array, seed := -1.0, tint := UiTheme.GILT, extra: Control = null) -> void:
-	autoplay = false
+	if not sim.realtime:
+		autoplay = false        # in real time an open scroll only holds the clock (see main)
 	var art_scene := _next_art
 	_next_art = ""
 	Sfx.play("scroll")

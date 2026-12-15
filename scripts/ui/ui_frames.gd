@@ -506,6 +506,8 @@ static func glyph(kind: String, px: int, col: Color) -> Texture2D:
 		"pause": body = "<rect x=\"5\" y=\"4\" width=\"5\" height=\"16\" rx=\"1\"/><rect x=\"14\" y=\"4\" width=\"5\" height=\"16\" rx=\"1\"/>"
 		"play": body = "<path d=\"M6 3 L20 12 L6 21 Z\"/>"
 		"fast": body = "<path d=\"M2 4 L12 12 L2 20 Z\"/><path d=\"M12 4 L22 12 L12 20 Z\"/>"
+		"minus": body = "<rect x=\"4\" y=\"10\" width=\"16\" height=\"4\" rx=\"1\"/>"
+		"plus": body = "<rect x=\"4\" y=\"10\" width=\"16\" height=\"4\" rx=\"1\"/><rect x=\"10\" y=\"4\" width=\"4\" height=\"16\" rx=\"1\"/>"
 		_: body = "<path d=\"M2 4 L11 12 L2 20 Z\"/><path d=\"M11 4 L20 12 L11 20 Z\"/><rect x=\"20\" y=\"4\" width=\"3\" height=\"16\"/>"
 	var svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><g fill=\"%s\" stroke=\"#0d0a06\" stroke-width=\"1\" stroke-linejoin=\"round\">%s</g></svg>" % [c, body]
 	return _tex("glyph|%s|%d|%s" % [kind, px, c], svg, float(px) / 24.0)

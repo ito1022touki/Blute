@@ -15,6 +15,8 @@ signal civil_war_started(old_id: int, new_id: int)
 signal peace_offered(offer: Dictionary)
 signal map_changed()
 signal units_changed()
+## Real time: a month has passed (the HUD refreshes on it).
+signal month_passed()
 
 const SAVE_VERSION := 1
 const PROVINCES_JSON := "res://data/map/provinces.json"
@@ -36,6 +38,19 @@ var cities: Cities
 var officers: Generals
 var rulers: Rulers
 var legacy: Legacy
+var campaign: Campaign
+
+## Real time with pause (the game): days pass, armies march and fight day by day,
+## the economy runs monthly and the slow world (politics, diplomacy, rulers) in
+## the old ten-year steps, each nation on its own month so the load is spread.
+## Off for tests and old saves: end_turn() still plays the ten-year turn.
+var realtime := false
+var day := 0                       ## days since the game began (realtime), 30 to a month, 360 to a year
+var year0 := -200.0
+var day_frac := 0.0                ## the part of the current day already shown (drawing only)
+const DAYS_PER_MONTH := 30
+const DAYS_PER_YEAR := 360
+const MONTHS_PER_TURN := 120       ## one old turn = ten years
 
 var scenario_id := ""
 var era := "ancient"
@@ -95,6 +110,7 @@ func _init() -> void:
 	officers = Generals.new(self)
 	rulers = Rulers.new(self)
 	legacy = Legacy.new(self)
+	campaign = Campaign.new(self)
 
 
 ## Load rules and map once. Pass an already loaded MapData to share it with the view.
@@ -134,8 +150,12 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 	era = data.get("era", "ancient")
 	turn = 0
 	year = float(data.get("start_year", -200))
+	year0 = year
+	day = 0
+	day_frac = 0.0
 	units.clear()
 	civ.reset()
+	campaign.reset()
 	recruit_queue.clear()
 	wars.clear()
 	if diplomacy != null:
@@ -260,6 +280,82 @@ func end_turn() -> void:
 	turn_finished.emit(turn)
 
 
+# ------------------------------------------------------------------ real time
+
+func month_index() -> int:
+	return day / DAYS_PER_MONTH
+
+
+## Month of the year, 0 = the first.
+func month_of_year() -> int:
+	return month_index() % 12
+
+
+## One day of the world. The game calls this many times a second at high speed.
+func advance_day() -> void:
+	campaign.tick_day()
+	day += 1
+	year = year0 + float(day) / DAYS_PER_YEAR
+	if day % 7 == 0:
+		campaign.tick_week()
+	_plan_armies()
+	if day % DAYS_PER_MONTH == 0:
+		_month()
+
+
+## Armies are re-planned once a week, a seventh of the nations each day, so no
+## single day carries every war's pathfinding.
+func _plan_armies() -> void:
+	var wd := day % 7
+	for n in alive_nations():
+		if n.id % 7 != wd:
+			continue
+		if n.id == player:
+			ai.auto_orders(n)
+		else:
+			ai.operate(n)
+	_stat_cache.clear()
+
+
+func _month() -> void:
+	_stat_cache.clear()
+	var mi := month_index()
+	economy.process_month()
+	diplomacy.monthly()
+	# each nation has its yearly review in its own month, and its ten-year one in its own year
+	for n in alive_nations():
+		if n.id % 12 == mi % 12:
+			if n.id != player:
+				ai.yearly(n)
+			economy.yearly(n)
+		if n.id % MONTHS_PER_TURN == mi % MONTHS_PER_TURN:
+			if n.id != player:
+				ai.decade(n)
+			politics.nation_review(n)
+	if mi % 12 == 0:
+		economy.process_year()
+	if mi % MONTHS_PER_TURN == 0:
+		_decade()
+	_stat_cache.clear()
+	month_passed.emit()
+
+
+## The old turn: what moves in ten-year steps.
+func _decade() -> void:
+	politics.world_turn()
+	diplomacy.process_turn()
+	diplomacy.watch_player()
+	if era == "ancient":
+		officers.process_turn()
+	rulers.process_turn()
+	economy.process_decade()
+	_stat_cache.clear()
+	turn += 1
+	legacy.process_turn()
+	_record_stats()
+	turn_finished.emit(turn)
+
+
 ## One of the five largest nations by land: their wars and falls are world news.
 func is_major(nid: int) -> bool:
 	var n := nation(nid)
@@ -320,10 +416,19 @@ func years_label(y: float = INF) -> String:
 		var yf := floori(y + 0.001)
 		var month := int(round((y - yf) * 12.0)) + 1
 		return "%d년 %d월" % [yf, clampi(month, 1, 12)]
+	if realtime:
+		var yf2 := floori(y + 0.00001)
+		return "기원전 %d년" % -yf2 if yf2 < 0 else "서기 %d년" % (yf2 + 1)
 	var yi := int(round(y))
 	if yi < 0:
 		return "기원전 %d년" % -yi
 	return "서기 %d년" % maxi(yi, 1)
+
+
+## The day in full for the real-time clock: "기원전 200년 3월 14일".
+func date_label() -> String:
+	var d := day % DAYS_PER_YEAR
+	return "%s %d월 %d일" % [years_label(), d / DAYS_PER_MONTH + 1, d % DAYS_PER_MONTH + 1]
 
 
 func era_rule(key: String) -> Variant:
@@ -681,6 +786,7 @@ func to_dict() -> Dictionary:
 		"alliances": alliances, "log": log_lines, "pending_events": pending_events, "events_seen": events_seen,
 		"generals": generals, "generals_recent": officers._recent, "next_general_id": next_general_id, "battles": battles,
 		"next_battle_id": next_battle_id, "tributes": tributes, "legacy": legacy.to_dict(), "civ": civ.to_dict(),
+		"realtime": realtime, "day": day, "year0": year0, "campaign": campaign.to_dict(),
 	}
 
 
@@ -793,6 +899,10 @@ func load_from(path: String) -> Error:
 			b[k] = int(b[k])
 	next_battle_id = int(d.get("next_battle_id", 1))
 	rebuild_wonders()
+	realtime = bool(d.get("realtime", false))
+	day = int(d.get("day", 0))
+	year0 = float(d.get("year0", year))
+	campaign.load_dict(d.get("campaign", {}))
 	civ.load_dict(d.get("civ", {}))
 	if d.has("legacy"):
 		legacy.load_dict(d["legacy"])
@@ -817,6 +927,11 @@ func _int_keys_units(list: Array) -> Array:
 		u["st"] = String(u.get("st", ""))
 		u["xp"] = int(u.get("xp", 0))
 		u["lvl"] = int(u.get("lvl", 0))
+		for k in ["bt", "rt", "legto"]:
+			if u.has(k):
+				u[k] = int(u[k])
+		if u.has("rv"):
+			u["rv"] = [int(u["rv"][0]), float(u["rv"][1]), float(u["rv"][2])]
 		if u.has("promo"):
 			u["promo"] = int(u["promo"])
 		if u.has("perks"):

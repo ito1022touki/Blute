@@ -843,6 +843,11 @@ func watch_player() -> void:
 	sim.notify(best["text"], "diplomacy", [me.id, o.id], o.capital, best["tag"])
 
 
+## Real time: a beaten nation gives up without waiting for the ten-year step.
+func monthly() -> void:
+	_check_capitulation()
+
+
 func process_turn() -> void:
 	_check_capitulation()
 	_pay_tributes()

@@ -29,6 +29,42 @@ func plan(n: NationRegistry.Nation) -> void:
 		_front_orders(n)
 
 
+# ------------------------------------------------------------------ real time
+# The same choices as plan(), split by how often they are made: armies every
+# couple of weeks, money and soldiers once a year, war and peace every ten.
+
+## Every other week: where the armies go.
+func operate(n: NationRegistry.Nation) -> void:
+	if not n.is_alive():
+		return
+	_move_units(n)
+
+
+## Once a year: purse, buildings, settlers, recruits, and whether to make peace.
+func yearly(n: NationRegistry.Nation) -> void:
+	if not n.is_alive():
+		return
+	_upkeep_guard(n)
+	_peace(n)
+	_settle(n)
+	_build(n)
+	_recruit(n)
+	if sim.realtime:
+		# wars are chosen every year, not every ten: a year of real time is long
+		_war(n, 0.5)
+
+
+## Every ten years: crises, new wars, friends.
+func decade(n: NationRegistry.Nation) -> void:
+	if not n.is_alive():
+		return
+	_crisis(n)
+	if not sim.realtime:
+		_war(n)
+	_alliances(n)
+	_small_realm(n)
+
+
 # ------------------------------------------------------------------ choices used by other systems
 
 func pick_tech(n: NationRegistry.Nation, opts: Array) -> String:
@@ -197,7 +233,7 @@ func _peace(n: NationRegistry.Nation) -> void:
 			terms = "demand"
 		elif ws <= -45.0 or (ws < -15.0 and n.war_exhaustion > 60.0):
 			terms = "concede"
-		elif length >= 8 and absf(ws) < 15.0 and sim.rng.randf() < 0.3:
+		elif length >= 8 and absf(ws) < 15.0 and sim.rng.randf() < (0.03 if sim.realtime else 0.3):
 			terms = "white"
 		if terms == "":
 			continue
@@ -234,14 +270,14 @@ func _player_peace_turns() -> int:
 	return _player_peace
 
 
-func _war(n: NationRegistry.Nation) -> void:
+func _war(n: NationRegistry.Nation, scale := 1.0) -> void:
 	var calm := _player_peace_turns()
 	if sim.diplomacy.is_at_war(n.id) or n.stability < 35.0 or n.gold < 0.0 or n.war_exhaustion > 30.0:
 		return
 	var amb := _amb(n)
 	if amb.has("golden_age") and not amb.has("rival"):
 		return   # an age of peace is the goal: no wars of choice
-	var chance := 0.12 if sim.era == "ancient" else 0.03
+	var chance := (0.12 if sim.era == "ancient" else 0.03) * scale
 	var near_player := sim.player > 0 and sim.player in sim.neighbor_nations(n.id)
 	if near_player and calm > 10 and sim.civ != null and sim.civ.on():
 		chance *= 1.0 + minf(float(calm - 10) / 10.0, 1.5)
@@ -261,7 +297,7 @@ func _war(n: NationRegistry.Nation) -> void:
 	for o in sim.neighbor_nations(n.id):
 		if sim.diplomacy.can_declare(n.id, o) != "":
 			continue
-		if o == sim.player and sim.turn < 2:
+		if o == sim.player and (sim.day < 720 if sim.realtime else sim.turn < 2):
 			continue
 		# no pile-ons: a realm already fighting two wars is left to them,
 		# and one fighting a single war is a tempting but lesser target
@@ -292,6 +328,8 @@ func _war(n: NationRegistry.Nation) -> void:
 			best_score = score
 			best = o
 	var tempt := 0.2 if best != sim.player or calm <= 10 else 0.45
+	if sim.realtime:
+		tempt += 0.2   # real time is about the war: a stronger neighbour is more often tempted
 	if best != 0 and (n.claims.has(best) or best == rival or lost.has(best) or sim.diplomacy.relation(n.id, best) < -25.0 or sim.rng.randf() < tempt):
 		sim.diplomacy.declare_war(n.id, best, war_goal(n, best))
 

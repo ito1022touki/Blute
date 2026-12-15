@@ -390,6 +390,8 @@ func recruit(n: NationRegistry.Nation, pid: int, t: int) -> bool:
 	n.production -= c["production"]
 	n.manpower -= c["manpower"]
 	var left := 1 if t >= 0 else 2
+	if sim.realtime:
+		left = sim.campaign.train_weeks(t)
 	sim.recruit_queue.append({"n": n.id, "p": pid, "t": t, "left": left})
 	return true
 
@@ -502,6 +504,8 @@ func order_move(uid: int, target: int) -> bool:
 	if u.is_empty():
 		return false
 	var path := find_path(int(u["n"]), int(u["p"]), target, 2500, is_naval(u))
+	if sim.realtime and sim.campaign.routing(u):
+		return false
 	u["path"] = path
 	if not path.is_empty():
 		u["dug"] = 0

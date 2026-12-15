@@ -98,6 +98,7 @@ func _ready() -> void:
 		push_error("규칙 데이터를 읽지 못했습니다.")
 		return
 	# The menu sits on the ancient world, nobody playing.
+	sim.realtime = true
 	sim.new_game("res://data/scenarios/ancient.json", "", 1)
 	map_view.sim = sim
 	map_view.setup(map_data, sim.nations)
@@ -150,6 +151,7 @@ func _ready() -> void:
 
 func _on_start(path: String) -> void:
 	scenario_path = path
+	sim.realtime = true
 	sim.new_game(path, "", 0)
 	picking = true
 	in_game = false
@@ -169,6 +171,7 @@ func _on_start(path: String) -> void:
 
 func _on_nation_chosen(nid: int) -> void:
 	sim.player = nid
+	_rt_reset()
 	picking = false
 	in_game = true
 	ui.autoplay = false
@@ -487,6 +490,13 @@ func _quick_load(prefer_quick := false) -> void:
 	if err != OK:
 		ui.toast("저장 파일을 읽지 못했습니다")
 		return
+	if not sim.realtime and sim.era == "ancient":
+		# a save from the turn-based game goes on in real time from its year
+		sim.realtime = true
+		sim.year0 = sim.year
+		sim.day = 0
+		sim.day_frac = 0.0
+	_rt_reset()
 	picking = false
 	in_game = true
 	ui.autoplay = false
@@ -544,6 +554,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		if key >= KEY_1 and key <= KEY_6:
 			_set_mode(GameUI.MODES[key - KEY_1][0])
 			return
+		if sim.realtime and in_game:
+			match key:
+				KEY_SPACE:
+					ui.toggle_clock()
+					return
+				KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
+					ui.change_speed(1)
+					return
+				KEY_MINUS, KEY_KP_SUBTRACT:
+					ui.change_speed(-1)
+					return
+				KEY_ENTER:
+					return
 		match key:
 			KEY_SPACE, KEY_ENTER:
 				_end_turn_pressed()
@@ -718,7 +741,7 @@ func _center_on(pid: int, close := false, keep := false) -> void:
 		return
 	camera.position = map_data.get_province(pid)["center"]
 	var z := camera.min_zoom() * 3.0
-	if sim.civ != null and sim.civ.on():
+	if sim.civ != null and (sim.civ.on() or sim.realtime):
 		if close:
 			z = maxf(z, 2.2)
 		elif keep:
@@ -775,7 +798,9 @@ func _process_body(delta: float) -> void:
 				ui.hover_province(0, delta)
 			else:
 				ui.hover_province(hp_id, delta)
-	if in_game and ui.autoplay and not ui.has_dialog():
+	if in_game and sim.realtime:
+		_rt_process(delta)
+	elif in_game and ui.autoplay and not ui.has_dialog():
 		_auto_timer += delta
 		var wait := AUTOPLAY_DELAY if sim.player == 0 else (1.0 if ui.auto_fast else 2.4)
 		if _auto_timer >= wait:
@@ -783,6 +808,148 @@ func _process_body(delta: float) -> void:
 			_end_turn()
 	if _bench_active:
 		_step_benchmark(delta)
+
+
+# ================================================================== real time
+
+## Days of the world per second of play, by the speed the player has picked.
+const RT_DAYS_PER_SEC := [0.0, 1.5, 4.0, 10.0, 25.0, 60.0]
+const RT_BUDGET_USEC := 9000      ## the most a frame spends on the world; the rest waits for the next
+const AUTOSAVE_MONTHS := 12
+var _rt_acc := 0.0
+var _rt_month := -1
+var _rt_map_dirty := false
+var _rt_map_t := 0.0
+var _rt_labels_t := 0.0
+var _rt_ui_t := 0.0
+var _rt_fights := {}            ## fights the player was told about
+var _rt_cities := {}            ## the player's cities as last seen
+
+
+func _rt_reset() -> void:
+	_rt_acc = 0.0
+	_rt_month = sim.month_index()
+	_rt_fights.clear()
+	_rt_cities = _my_cities()
+	if not sim.map_changed.is_connected(_rt_on_map):
+		sim.map_changed.connect(_rt_on_map)
+	ui.autoplay = false
+	ui.refresh_clock()
+
+
+func _rt_on_map() -> void:
+	_rt_map_dirty = true
+
+
+func _my_cities() -> Dictionary:
+	var out := {}
+	var me := sim.player_nation()
+	if me == null:
+		return out
+	for pid in sim.provinces_of(me.id):
+		if sim.controller[pid] == me.id and (sim.has_building(pid, "walls") or pid == me.capital):
+			out[pid] = true
+	return out
+
+
+## The days run while the clock is on and nothing is waiting on the player: an
+## open scroll, a big moment or a battle being shown holds time still.
+func _rt_process(delta: float) -> void:
+	var held: bool = ui.has_dialog() or ui.moment_showing() or _busy
+	if ui.autoplay and not held:
+		_rt_acc = minf(_rt_acc + delta * RT_DAYS_PER_SEC[ui.rt_speed], 4.0)
+		var t0 := Time.get_ticks_usec()
+		var stepped := false
+		while _rt_acc >= 1.0:
+			_rt_acc -= 1.0
+			_rt_day()
+			stepped = true
+			if not ui.autoplay or ui.has_dialog() or ui.moment_showing() or Time.get_ticks_usec() - t0 > RT_BUDGET_USEC:
+				break
+		sim.day_frac = clampf(_rt_acc, 0.0, 0.999)
+		if stepped:
+			ui.refresh_clock()
+		unit_layer.queue_redraw()
+	# the map's colours and names follow conquest, a few times a second at most
+	_rt_map_t += delta
+	_rt_labels_t += delta
+	if _rt_map_dirty and _rt_map_t > 0.3:
+		_rt_map_t = 0.0
+		_rt_map_dirty = false
+		map_view.refresh_all()
+		city_layer.queue_redraw()
+		_rt_labels_dirty = true
+	if _rt_labels_dirty and _rt_labels_t > 2.0:
+		_rt_labels_t = 0.0
+		_rt_labels_dirty = false
+		labels.rebuild()
+	# the panels, part by part so no frame carries all of them
+	_rt_ui_t += delta
+	if _rt_ui_parts.size() > 0 and _rt_ui_t > 0.05:
+		_rt_ui_t = 0.0
+		ui.refresh_part(_rt_ui_parts.pop_front())
+
+var _rt_labels_dirty := false
+var _rt_ui_parts := []
+
+
+func _rt_day() -> void:
+	sim.advance_day()
+	# a battle of ours begins: say so once, and stop the clock if the player wants that
+	for f in sim.campaign.fights:
+		var fid := int(f["id"])
+		if _rt_fights.has(fid):
+			continue
+		_rt_fights[fid] = true
+		if sim.player != 0 and (int(f["an"]) == sim.player or int(f["dn"]) == sim.player):
+			Sfx.play("war")
+			if DisplayPrefs.get_int("pause_battle", 0, 0, 1) == 1:
+				ui.autoplay = false
+				ui.toast("%s에서 전투가 시작되어 멈췄습니다" % sim.place_name(int(f["pid"])))
+	if _rt_fights.size() > 200:
+		var live := {}
+		for f in sim.campaign.fights:
+			live[int(f["id"])] = true
+		for k in _rt_fights.keys():
+			if not live.has(k):
+				_rt_fights.erase(k)
+	var mi := sim.month_index()
+	if mi != _rt_month:
+		_rt_month = mi
+		_rt_new_month()
+
+
+## What the old end of a turn did, once a month: lost cities, peace offers,
+## events, a new era, exile, and the autosave.
+func _rt_new_month() -> void:
+	var me := sim.player_nation()
+	var now := _my_cities()
+	for pid in _rt_cities:
+		if not now.has(pid) and me != null:
+			if ui.moment_pending("capital"):
+				break
+			var taker := sim.nation(sim.controller[pid])
+			Sfx.play("loss")
+			ui.triumph("%s 함락당함" % sim.place_name(pid),
+				"%s에게 빼앗겼습니다. 군대를 모아 포위하면 되찾을 수 있습니다" % (taker.name if taker else "적"), false)
+			break
+	_rt_cities = now
+	if sim.month_index() % AUTOSAVE_MONTHS == 0 and sim.player != 0:
+		DirAccess.make_dir_recursive_absolute("user://saves")
+		sim.save_to(AUTOSAVE)
+	for uid in unit_layer.selected_ids.keys():
+		if sim.military.find_unit(uid).is_empty():
+			unit_layer.selected_ids.erase(uid)
+	_rt_ui_parts = ["top", "province", "nation", "alerts", "wars", "tips"]
+	_sync_music()
+	if me != null and me.exiled and not _rt_exiled:
+		ui.show_exiled()
+	_rt_exiled = me != null and me.exiled
+	for offer in sim.pending_peace.duplicate():
+		ui.show_peace_offer(offer)
+	ui.show_next_event()
+
+var _rt_exiled := false
 
 
 ## Over something the selected unit can strike: the attack preview instead of the place card.
@@ -805,6 +972,26 @@ func _civ_hover(pid: int, at_screen := Vector2(-1, -1)) -> bool:
 
 
 # ================================================================== screenshots
+
+## Screenshot only: every land army of ours sets out for the nearest enemy army.
+func _shot_attack(nid: int) -> void:
+	var targets := []
+	for u in sim.units:
+		if sim.diplomacy.at_war_with(nid, int(u["n"])) and not sim.military.is_naval(u):
+			targets.append(int(u["p"]))
+	if targets.is_empty():
+		return
+	for u in sim.military.land_units_of(nid):
+		var best := 0
+		var bd := INF
+		var here: Vector2 = sim.map.get_province(int(u["p"]))["center"]
+		for t in targets:
+			var dd := here.distance_to(sim.map.get_province(int(t))["center"])
+			if dd < bd:
+				bd = dd
+				best = t
+		if best > 0:
+			sim.military.order_move(int(u["id"]), best)
 
 func _save_screenshot(path: String) -> void:
 	var opts := {}
@@ -831,6 +1018,43 @@ func _save_screenshot(path: String) -> void:
 			for i in int(opts.get("turns", "0")):
 				_end_turn(false)
 				ui._clear(ui._dialog_layer)
+			if sim.realtime and opts.has("days"):
+				ui.no_moments = true
+				if opts.has("attack") and n != null:
+					# screenshot only: our armies march on the enemy's nearest held province
+					_shot_attack(n.id)
+				for i in int(opts["days"]):
+					_rt_day()
+					if opts.get("focus", "") == "battle" and i >= 6:
+						var mine_fight := false
+						for f in sim.campaign.fights:
+							if int(f["an"]) == n.id or int(f["dn"]) == n.id:
+								mine_fight = int(f["days"]) >= 2
+						if mine_fight:
+							break
+				print("shot day ", sim.day, " fights ", sim.campaign.fights.size())
+				ui._clear(ui._dialog_layer)
+				ui._moment_pick = {}
+				if ui._moment_view != null and is_instance_valid(ui._moment_view):
+					ui._moment_view.free()
+				ui._moment_view = null
+				sim.day_frac = float(opts.get("frac", "0.5"))
+				if opts.get("focus", "") == "battle" and not sim.campaign.fights.is_empty():
+					var bf: Dictionary = sim.campaign.fights[0]
+					for f in sim.campaign.fights:
+						if int(f["an"]) == n.id or int(f["dn"]) == n.id:
+							bf = f
+							break
+					_center_on(int(bf["pid"]), true)
+					_click(int(bf["pid"]))
+					print("shot battle at ", bf["pid"], " day ", bf["days"])
+				_refresh_map()
+				ui.refresh()
+			if opts.has("clock"):
+				ui.autoplay = String(opts["clock"]) == "run"
+				ui.rt_speed = int(opts.get("speed", "3"))
+				ui._sync_speed()
+				ui.refresh_clock()
 			if opts.has("select"):
 				var sp := String(opts["select"])
 				var spid := int(sp) if sp.is_valid_int() else 0

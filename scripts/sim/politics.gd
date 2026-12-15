@@ -145,6 +145,19 @@ func process_turn() -> void:
 	_check_era_end()
 
 
+## Real time: the ten-year steps that touch the whole world (exiles, the end of the era).
+func world_turn() -> void:
+	for n in sim.nations.nations.values():
+		if n.exiled:
+			_exile_turn(n)
+	_check_era_end()
+
+
+## Real time: one nation's ten-year political step, on its own month.
+func nation_review(n: NationRegistry.Nation) -> void:
+	_nation_turn(n)
+
+
 func _nation_turn(n: NationRegistry.Nation) -> void:
 	for f in ["derail_cooldown", "big_event_cooldown", "response_cooldown"]:
 		n.set(f, maxi(0, int(n.get(f)) - 1))

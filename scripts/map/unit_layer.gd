@@ -56,6 +56,9 @@ func _draw() -> void:
 func _draw_body() -> void:
 	if sim == null or sim.era_rule("war_mode") != "units":
 		return
+	if sim.realtime:
+		_draw_rt()
+		return
 	if sim.civ.on():
 		_draw_civ()
 		return
@@ -1239,7 +1242,7 @@ func _token(at: Vector2, u: Dictionary, n: NationRegistry.Nation, zoom: float) -
 		var maxw := base_r * 3.2
 		if sz.x > maxw:
 			sz *= maxw / sz.x
-		var spent := not ghost and float(u.get("mv", 0.0)) <= 0.0 and int(u["n"]) == fog_nation
+		var spent := not ghost and not sim.realtime and float(u.get("mv", 0.0)) <= 0.0 and int(u["n"]) == fog_nation
 		# mirrored when it faces right (painted facing left)
 		var face := float(_face.get(id, 1.0))
 		draw_set_transform(foot, 0.0, Vector2(face, 1.0))
@@ -1262,6 +1265,13 @@ func _token(at: Vector2, u: Dictionary, n: NationRegistry.Nation, zoom: float) -
 	if was > hp:
 		draw_rect(Rect2(bp + Vector2(bw * clampf(hp / 100.0, 0.0, 1.0), 0), Vector2(bw * clampf((was - hp) / 100.0, 0.0, 1.0), bh)), LOST)
 	draw_rect(Rect2(bp, Vector2(bw * clampf(hp / 100.0, 0.0, 1.0), bh)), _hp_color(hp))
+	if sim.realtime and not ghost:
+		# organization under strength: how much fight is left before it breaks
+		var op := bp + Vector2(0, bh + 1.4 / zoom)
+		var oh := bh * 0.6
+		var of := clampf(float(u.get("org", 0.0)) / maxf(sim.campaign.max_org(u), 1.0), 0.0, 1.0)
+		draw_rect(Rect2(op, Vector2(bw, oh)).grow(0.9 / zoom), Color(0.06, 0.045, 0.03, 0.92))
+		draw_rect(Rect2(op, Vector2(bw * of, oh)), ORG_COL)
 	if ghost:
 		return
 	var lvl := int(u.get("lvl", 0))
@@ -1276,7 +1286,7 @@ func _token(at: Vector2, u: Dictionary, n: NationRegistry.Nation, zoom: float) -
 			top + Vector2(cw, cw * 1.3), top + Vector2(0, cw * 0.3), top + Vector2(-cw, cw * 1.3)])
 		draw_colored_polygon(chev, UiTheme.GOOD)
 		draw_polyline(chev + PackedVector2Array([chev[0]]), Color(0.05, 0.04, 0.02), 1.2 / zoom, true)
-	if int(u.get("dug", 0)) > 0 and not sim.civ.is_naval(u):
+	if int(u.get("dug", 0)) >= (3 if sim.realtime else 1) and not sim.civ.is_naval(u):
 		# fortified: a small palisade mark at the left of the bar
 		var fp := bp + Vector2(-4.0 / zoom, bh * 0.5)
 		draw_rect(Rect2(fp - Vector2(2.2, 2.2) / zoom, Vector2(4.4, 4.4) / zoom), UiTheme.IVORY_DIM)
@@ -1288,3 +1298,168 @@ func _ellipse(c: Vector2, rx: float, ry: float, col: Color) -> void:
 		var a := TAU * i / 24.0
 		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
 	draw_colored_polygon(pts, col)
+
+
+# ------------------------------------------------------------------ real time
+
+const ORG_COL := Color("9fc6d8")     ## organization: a pale steel blue, apart from the health colours
+var _rt_seen := {}                   # unit id -> last drawn position, for facing
+
+
+## The map while the days run: every army stands where its march has got to
+## between provinces, battles burn where they are fought, and walls under siege
+## show how long they will hold.
+func _draw_rt() -> void:
+	var zoom := get_viewport().get_canvas_transform().get_scale().x
+	var view := _view_rect()
+	var seen := _visible_provinces()
+	var now := Time.get_ticks_msec() / 1000.0
+	var fx := DisplayPrefs.effects()
+	var w := float(map_data.width)
+	var shifts := [-w, 0.0, w]
+	var frac := sim.day_frac
+	# sieges: the walls' bar empties as the town starves
+	for pid in sim.campaign.siege_prog:
+		if not seen.is_empty() and not seen.has(int(pid)):
+			continue
+		var need := maxf(float(sim.military.siege_need(int(pid))), 1.0)
+		var hold := clampf(1.0 - float(sim.campaign.siege_prog[pid]) / need, 0.0, 1.0)
+		var c: Vector2 = map_data.get_province(int(pid))["center"]
+		for dx in shifts:
+			var at := c + Vector2(dx, 0)
+			if view.has_point(at):
+				_siege_mark(at, hold, zoom, now, fx)
+	# where the picked armies are going
+	for u in sim.units:
+		if not selected_ids.has(int(u["id"])) or (u["path"] as Array).is_empty():
+			continue
+		var pts := PackedVector2Array([sim.campaign.visual_pos(u, frac)])
+		for q in u["path"]:
+			pts.append(map_data.get_province(int(q))["center"])
+		for dx in shifts:
+			var sh := PackedVector2Array()
+			for p in pts:
+				sh.append(p + Vector2(dx, 0))
+			_dotted(sh, zoom, now)
+			if view.has_point(sh[-1]):
+				_step_tag(sh[-1], "%d일" % int(ceil(sim.campaign.days_to_end(u))), zoom, true)
+	var spots := []
+	for u in sim.units:
+		var pid := int(u["p"])
+		if not seen.is_empty() and not seen.has(pid) and not _friendly(int(u["n"])):
+			continue
+		var n := sim.nation(int(u["n"]))
+		if n == null:
+			continue
+		var uid := int(u["id"])
+		var at0 := sim.campaign.visual_pos(u, frac)
+		var last: Vector2 = _rt_seen.get(uid, at0)
+		if absf(at0.x - last.x) > 0.05 and absf(at0.x - last.x) < w * 0.5:
+			_face[uid] = -1.0 if at0.x > last.x else 1.0
+		_rt_seen[uid] = at0
+		if sim.civ.is_naval(u):
+			at0 += Vector2(0, 9.0 / zoom)
+		if fx > 0 and not (u["path"] as Array).is_empty() and not sim.campaign.in_fight(u):
+			at0.y -= absf(sin(now * 9.0 + float(uid))) * 1.6 / zoom   # marching step
+		for dx in shifts:
+			var at := at0 + Vector2(dx, 0)
+			if view.has_point(at):
+				spots.append([u, n, at, at])
+	if zoom < GROUP_ZOOM:
+		spots = _group(spots, zoom)
+	elif zoom < BYSTANDER_ZOOM and sim.player != 0:
+		var near := []
+		var far := []
+		for e in spots:
+			var on := int((e[0] as Dictionary)["n"])
+			if on == sim.player or sim.diplomacy.at_war_with(sim.player, on):
+				near.append(e)
+			else:
+				far.append(e)
+		spots = near + _group(far, zoom, 2.2)
+	_spread(spots, zoom)
+	spots.sort_custom(func(a, b): return (a[2] as Vector2).y < (b[2] as Vector2).y)
+	for e in spots:
+		if zoom < CHIP_ZOOM:
+			_chip(e[2], e[0], e[1], zoom)
+		else:
+			_token(e[2], e[0], e[1], zoom)
+		if e.size() > 4 and int(e[4]) > 1:
+			_count_badge(e[2], int(e[4]), zoom)
+	# battles on top of everything, so a fight is never lost in a crowd
+	for f in sim.campaign.fights:
+		var fp := int(f["pid"])
+		if not seen.is_empty() and not seen.has(fp) and not _friendly(int(f["an"])) and not _friendly(int(f["dn"])):
+			continue
+		var c2: Vector2 = map_data.get_province(fp)["center"]
+		for dx in shifts:
+			var at2 := c2 + Vector2(dx, 0)
+			if view.has_point(at2):
+				_battle_mark(at2, f, zoom, now, fx)
+
+
+## A battle on the map: two crossed blades in a ring, the attackers' colour on
+## the left and the defenders' on the right, and a bar under it that tips
+## toward whoever is winning. Our side's share is green, the enemy's red.
+func _battle_mark(at: Vector2, f: Dictionary, zoom: float, now: float, fx: int) -> void:
+	var an := sim.nation(int(f["an"]))
+	var dn := sim.nation(int(f["dn"]))
+	var r := 19.0 / zoom
+	var pulse := 1.0 + (0.08 * sin(now * 7.0) if fx > 0 else 0.0)
+	var top := at + Vector2(0, -58.0 / zoom)
+	if fx > 0:
+		draw_circle(top, r * 1.55 * pulse, Color(1.0, 0.45, 0.2, 0.16))
+	draw_circle(top + Vector2(1.0, 1.5) / zoom, r * 1.08, Color(0, 0, 0, 0.5))
+	draw_circle(top, r * 1.08, Color(0.07, 0.05, 0.03))
+	draw_arc(top, r * 0.94, PI * 0.5, PI * 1.5, 20, an.color if an else UiTheme.IVORY, 4.0 / zoom, true)
+	draw_arc(top, r * 0.94, -PI * 0.5, PI * 0.5, 20, dn.color if dn else UiTheme.IVORY, 4.0 / zoom, true)
+	var k := r * 0.5 * pulse
+	var blade := UiTheme.IVORY
+	draw_line(top + Vector2(-k, k), top + Vector2(k, -k), blade, 2.6 / zoom, true)
+	draw_line(top + Vector2(k, k), top + Vector2(-k, -k), blade, 2.6 / zoom, true)
+	draw_line(top + Vector2(-k * 0.75, k * 0.35), top + Vector2(-k * 0.35, k * 0.75), UiTheme.GILT, 2.4 / zoom, true)
+	draw_line(top + Vector2(k * 0.75, k * 0.35), top + Vector2(k * 0.35, k * 0.75), UiTheme.GILT, 2.4 / zoom, true)
+	if fx > 0:
+		# sparks where the blades meet
+		for i in 3:
+			var t := fmod(now * 2.2 + i * 0.33, 1.0)
+			var ang := float(i) * 2.1 + now * 0.7
+			var sp := top + Vector2(cos(ang), sin(ang)) * r * (0.3 + t * 0.9)
+			draw_circle(sp, (1.6 - t) / zoom, Color(1.0, 0.85, 0.4, 1.0 - t))
+	# who is winning: the attackers' share of the bar
+	var bw := 46.0 / zoom
+	var bh := 6.0 / zoom
+	var bp := top + Vector2(-bw * 0.5, r * 1.2)
+	var odds := clampf(float(f.get("odds", 0.5)), 0.0, 1.0)
+	var mine_a := sim.player != 0 and (int(f["an"]) == sim.player or sim.diplomacy.allied(sim.player, int(f["an"])))
+	var mine_d := sim.player != 0 and (int(f["dn"]) == sim.player or sim.diplomacy.allied(sim.player, int(f["dn"])))
+	var ca: Color = UiTheme.GOOD if mine_a else (UiTheme.BAD if mine_d else (an.color if an else UiTheme.IVORY))
+	var cd: Color = UiTheme.GOOD if mine_d else (UiTheme.BAD if mine_a else (dn.color if dn else UiTheme.IVORY))
+	draw_rect(Rect2(bp, Vector2(bw, bh)).grow(1.2 / zoom), Color(0.05, 0.04, 0.03, 0.92))
+	draw_rect(Rect2(bp, Vector2(bw * odds, bh)), ca)
+	draw_rect(Rect2(bp + Vector2(bw * odds, 0), Vector2(bw * (1.0 - odds), bh)), cd)
+	# the day of the battle, on a dark tag above the ring (sizes in map texels at a zoom)
+	draw_set_transform(top + Vector2(0, -r * 1.25), 0.0, Vector2.ONE / zoom)
+	var txt := "%d일째" % (int(f["days"]) + 1)
+	var fs := 13
+	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_rect(Rect2(Vector2(-tw * 0.5 - 5, -fs - 1), Vector2(tw + 10, fs + 6)), Color(0.06, 0.045, 0.03, 0.88))
+	draw_string(font, Vector2(-tw * 0.5, -2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiTheme.IVORY)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Walls under siege: a ring of stones that darkens as the town starves.
+func _siege_mark(at: Vector2, hold: float, zoom: float, now: float, fx: int) -> void:
+	var r := 13.0 / zoom
+	var c := at + Vector2(0, -24.0 / zoom)
+	draw_circle(c, r * 1.1, Color(0.06, 0.045, 0.03, 0.85))
+	draw_arc(c, r * 0.85, -PI * 0.5, -PI * 0.5 + TAU, 28, Color(0.3, 0.25, 0.2), 3.2 / zoom, true)
+	draw_arc(c, r * 0.85, -PI * 0.5, -PI * 0.5 + TAU * hold, 28, Color("e0b14a") if hold > 0.5 else UiTheme.BAD, 3.2 / zoom, true)
+	# a small tower in the middle
+	var tw := r * 0.55
+	draw_rect(Rect2(c + Vector2(-tw * 0.5, -tw * 0.5), Vector2(tw, tw * 1.05)), UiTheme.IVORY_DIM)
+	for i in 3:
+		draw_rect(Rect2(c + Vector2(-tw * 0.5 + i * tw * 0.4, -tw * 0.75), Vector2(tw * 0.22, tw * 0.28)), UiTheme.IVORY_DIM)
+	if fx > 0:
+		var t := fmod(now * 0.6, 1.0)
+		draw_circle(c + Vector2(r * 0.3, -r * (0.6 + t)), (2.5 + t * 3.0) / zoom, Color(0.4, 0.38, 0.35, 0.5 * (1.0 - t)))

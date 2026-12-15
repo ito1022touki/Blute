@@ -241,6 +241,68 @@ func income(n: NationRegistry.Nation, detail := false) -> Dictionary:
 	return out
 
 
+## Construction steps: months in real time (four to an old turn), turns otherwise.
+func build_time(b: Dictionary) -> int:
+	return int(b.get("turns", 1)) * (4 if sim.realtime else 1)
+
+
+## "8개월" in real time, "2턴" in turns.
+func time_text(steps: int) -> String:
+	if not sim.realtime:
+		return "%d턴" % steps
+	if steps >= 24 and steps % 12 == 0:
+		return "%d년" % (steps / 12)
+	return "%d개월" % steps
+
+
+# ------------------------------------------------------------------ real time
+
+const MONTH := 1.0 / 120.0      ## a month is a hundred-and-twentieth of an old ten-year turn
+## In real time wars are fought in months, not decades, so the purse fills faster
+## than a hundred-and-twentieth of a turn's income a month: a year of real time
+## brings 0.6 of an old turn's money, the young men come of age faster still,
+## and learning moves at 0.4 of a turn a year. Costs stay as they were.
+const RT_GOLD := 6.0
+const RT_MANPOWER := 10.0
+const RT_RESEARCH := 4.0
+
+
+## Every month: taxes, upkeep, workshops, young men and research come in a month's worth.
+func process_month() -> void:
+	for n in sim.alive_nations():
+		var inc := income(n)
+		n.gold += (inc["tax"] - inc["upkeep"]) * MONTH * RT_GOLD
+		n.production = minf(n.production + inc["production"] * MONTH * RT_GOLD, 40.0 + inc["production"] * 6.0)
+		var mp_cap: float = 10.0 + inc["manpower"] * 10.0
+		n.manpower = minf(n.manpower + inc["manpower"] * MONTH * RT_MANPOWER, mp_cap)
+		n.last = inc
+		if n.gold < 0.0:
+			n.discontent = minf(100.0, n.discontent + 4.0 / 12.0)
+			if sim.rng.randf() < 1.0 / 6.0:
+				sim.military.desertion(n)
+			if n.gold < -100.0:
+				n.gold = -100.0
+		_research(n, inc["research"] * MONTH * RT_RESEARCH)
+	_construction()
+
+
+## A nation's own yearly review (on its month): nothing yet beyond the AI's.
+func yearly(_n: NationRegistry.Nation) -> void:
+	pass
+
+
+## Once a year: people are born, die, move.
+func process_year() -> void:
+	_growth(0.1)
+
+
+## Every ten years: town shares settle, timed effects wear off.
+func process_decade() -> void:
+	for n in sim.alive_nations():
+		_tick_modifiers(n)
+	sim.cities.process_turn()
+
+
 func process_turn() -> void:
 	for n in sim.alive_nations():
 		_nation_turn(n)
@@ -375,11 +437,11 @@ func build(n: NationRegistry.Nation, pid: int, bid: String) -> bool:
 	n.gold -= float(b["cost_gold"])
 	n.production -= float(b["cost_prod"])
 	sim.build_item[pid] = sim.rules.building_index[bid]
-	sim.build_left[pid] = int(b.get("turns", 1))
+	sim.build_left[pid] = build_time(b)
 	sim.build_by[pid] = n.id
 	if b.get("wonder", false):
 		# a race the whole world hears about
-		sim.notify("%s %s 짓기 시작했습니다 (%d턴)" % [Simulation.jo(n.name, "가"), Simulation.jo(b["name"], "를"), int(b.get("turns", 1))],
+		sim.notify("%s %s 짓기 시작했습니다 (%s)" % [Simulation.jo(n.name, "가"), Simulation.jo(b["name"], "를"), time_text(build_time(b))],
 			"world", [n.id], pid, "wonder_start")
 	return true
 
@@ -420,7 +482,7 @@ func settle(n: NationRegistry.Nation, pid: int) -> bool:
 	n.gold -= c["gold"]
 	n.production -= c["production"]
 	sim.build_item[pid] = -2
-	sim.build_left[pid] = 2
+	sim.build_left[pid] = 6 if sim.realtime else 2
 	sim.build_by[pid] = n.id
 	return true
 
@@ -483,8 +545,8 @@ func _finish_wonder(pid: int, item: int, by: int) -> void:
 					"build", [o.id], q, "wonder_lost")
 
 
-func _growth() -> void:
-	var g := float(sim.era_rule("growth"))
+func _growth(dt := 1.0) -> void:
+	var g := float(sim.era_rule("growth")) * dt
 	for pid in range(1, sim.pop.size()):
 		var o := sim.nations.owner_of[pid]
 		var n: NationRegistry.Nation = sim.nation(o) if o != 0 else null
@@ -499,14 +561,14 @@ func _growth() -> void:
 			rate *= clampf(food_ratio - 0.15, 0.0, 1.3)
 		if sim.controller[pid] != o:
 			rate *= 0.3
-			sim.pop[pid] = p * 0.99      # war on the doorstep: people die or flee
+			sim.pop[pid] = p * pow(0.99, dt)      # war on the doorstep: people die or flee
 			p = sim.pop[pid]
 		if food_ratio < 0.9:
 			# famine
-			sim.pop[pid] = maxf(0.3, p - p * (0.9 - food_ratio) * 0.06)
+			sim.pop[pid] = maxf(0.3, p - p * (0.9 - food_ratio) * 0.06 * dt)
 			continue
 		if p > cap:
-			sim.pop[pid] = maxf(0.3, p - (p - cap) * 0.2)
+			sim.pop[pid] = maxf(0.3, p - (p - cap) * 0.2 * dt)
 		else:
 			sim.pop[pid] = p + p * rate * (1.0 - p / cap)
 
