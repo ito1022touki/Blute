@@ -1253,7 +1253,8 @@ func _rt_preview(pid: int) -> void:
 		for leg in Transport.sea_legs(sim, sim.player, int(lead["p"]), path):
 			var li := int(leg[0])
 			var lf := int(lead["p"]) if li == 0 else int(path[li - 1])
-			unit_layer.preview_sea[li + 1] = [float(leg[1]), bool(leg[2]), Transport.lane_points(sim, lf, int(path[li]))]
+			unit_layer.preview_sea[li + 1] = [float(leg[1]), bool(leg[2]), Transport.lane_points(sim, lf, int(path[li])),
+					Transport.unsafe_crossing(sim, lead, lf, int(path[li]))]
 	unit_layer.preview_fight = not sim.military.enemy_units_at(sim.player, pid).is_empty() \
 			or sim.diplomacy.at_war_with(sim.player, sim.controller[pid])
 	unit_layer.queue_redraw()

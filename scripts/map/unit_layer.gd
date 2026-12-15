@@ -106,12 +106,13 @@ func _draw_sea_leg(a: Vector2, b: Vector2, leg: Array, zoom: float) -> void:
 	draw_line(mid + Vector2(-1, -11) * k, mid + Vector2(-1, 1) * k, Color(0.3, 0.2, 0.1), 1.5 * k)
 	draw_colored_polygon(sail, Color(0.95, 0.93, 0.85))
 	var lifted: bool = leg[1]
-	var txt := "%d일%s" % [roundi(float(leg[0])), "" if lifted else " (배 없음)"]
+	var danger: bool = leg.size() > 3 and bool(leg[3])
+	var txt := "%d일%s" % [roundi(float(leg[0])), " · 적 함대가 막습니다 ▼" if danger else ("" if lifted else " (배 없음)")]
 	var fs := 15
 	var at := mid + Vector2(-font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5 / 1.5, -17) * k
 	draw_set_transform(at, 0.0, Vector2(k, k) / 1.5)
 	draw_string_outline(font, Vector2.ZERO, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.85))
-	draw_string(font, Vector2.ZERO, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, sea if lifted else Color(1.0, 0.75, 0.45))
+	draw_string(font, Vector2.ZERO, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.4, 0.35) if danger else (sea if lifted else Color(1.0, 0.75, 0.45)))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
