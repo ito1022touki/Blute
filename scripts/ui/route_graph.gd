@@ -140,7 +140,7 @@ func _draw() -> void:
 				text_col = UiTheme.IVORY_DIM
 		draw_rect(r, fill)
 		if st == "active":
-			var prog := float(nation.route_progress) / maxf(float(node.get("turns", 1)), 1.0)
+			var prog := sim.politics.route_fraction(nation) if sim != null else 0.0
 			draw_rect(Rect2(r.position, Vector2(r.size.x * prog, r.size.y)), UiTheme.GILT_DARK.darkened(0.2))
 		draw_rect(r, edge, false, 2.0 if st in ["open", "active"] else 1.0)
 		# a stripe and a picture in the colour of what the step does

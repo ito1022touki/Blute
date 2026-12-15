@@ -173,7 +173,8 @@ func _nation_turn(n: NationRegistry.Nation) -> void:
 	n.discontent = clampf(n.discontent + (d_target - n.discontent) * 0.12, 0.0, 100.0)
 	_drift(n)
 	_election(n)
-	_routes(n)
+	if not sim.realtime:
+		_routes(n)    # real time: every month, see route_month()
 	_events(n)
 	_crises(n)
 
@@ -492,7 +493,8 @@ func revival_chance(n: NationRegistry.Nation) -> float:
 
 
 func _exile_turn(n: NationRegistry.Nation) -> void:
-	_routes(n)
+	if not sim.realtime:
+		_routes(n)
 	var chance := revival_chance(n)
 	if sim.rng.randf() > chance:
 		return
@@ -634,6 +636,46 @@ func start_queued_node(n: NationRegistry.Nation) -> bool:
 	return false
 
 
+## Real time counts a 노선 step in months: one old ten-year turn of a step is a year now,
+## so steps take one to three years and the bar moves every month.
+const RT_ROUTE_MONTHS := 12
+
+
+## How many progress steps a 노선 step needs: months in real time, turns otherwise.
+func route_len(node: Dictionary) -> int:
+	var t := int(node.get("turns", 1))
+	if sim.realtime:
+		return maxi(t * RT_ROUTE_MONTHS, 4)
+	return t
+
+
+## 0..1 of the nation's 노선 step under way.
+func route_fraction(n: NationRegistry.Nation) -> float:
+	if n.route_node == "":
+		return 0.0
+	var node: Dictionary = sim.rules.route_node(n.route_set, n.route_node)
+	return clampf(float(n.route_progress) / maxf(float(route_len(node)), 1.0), 0.0, 1.0)
+
+
+## Time left on a 노선 step in the top bar's words ("1년 3개월" in real time).
+func route_left_text(n: NationRegistry.Nation, node: Dictionary) -> String:
+	var left := route_len(node)
+	if String(node.get("id", "")) == n.route_node:
+		left -= n.route_progress
+	left = maxi(left, 0)
+	if sim.realtime:
+		return SkillTreeScreen.months_text(sim, left)
+	return sim.decades_text(left)
+
+
+## Real time, every month: 노선 steps move on. A nation with no step tries to pick one
+## every few months (cheap), the player's queue is checked every month.
+func route_month(n: NationRegistry.Nation, mi: int) -> void:
+	if n.route_node == "" and n.id != sim.player and (mi + n.id) % 4 != 0:
+		return
+	_routes(n)
+
+
 func _routes(n: NationRegistry.Nation) -> void:
 	if n.route_node == "":
 		if available_nodes(n).is_empty():
@@ -648,7 +690,7 @@ func _routes(n: NationRegistry.Nation) -> void:
 		n.route_node = ""
 		return
 	n.route_progress += 1
-	if n.route_progress >= int(node.get("turns", 1)):
+	if n.route_progress >= route_len(node):
 		n.route_done.append(n.route_node)
 		n.route_node = ""
 		n.route_progress = 0

@@ -387,6 +387,10 @@ func _month() -> void:
 			if n.id != player:
 				ai.decade(n)
 			politics.nation_review(n)
+	if realtime:
+		for n in nations.nations.values():
+			if n.is_alive() or n.exiled:
+				politics.route_month(n, mi)
 	Prof.add("sim: m nations", _p)
 	_p = Prof.t()
 	if mi % 12 == 0:

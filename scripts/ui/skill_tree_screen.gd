@@ -219,8 +219,9 @@ func _queue() -> Array:
 func _progress(id: String) -> float:
 	if kind == "research":
 		return nation.research_progress / maxf(sim.economy.tech_cost(nation, id), 1.0)
-	var node: Dictionary = sim.rules.route_node(nation.route_set, id)
-	return float(nation.route_progress) / maxf(float(node.get("turns", 1)), 1.0)
+	if id != nation.route_node:
+		return 0.0
+	return sim.politics.route_fraction(nation)
 
 
 func _time_left(id: String) -> String:
@@ -229,8 +230,7 @@ func _time_left(id: String) -> String:
 		var have := nation.research_progress if id == nation.research_tech else 0.0
 		return months_text(sim, sim.economy.steps_to(sim.economy.tech_cost(nation, id) - have, per))
 	var node: Dictionary = sim.rules.route_node(nation.route_set, id)
-	var left := int(node.get("turns", 1)) - (nation.route_progress if id == nation.route_node else 0)
-	return sim.decades_text(maxi(left, 0))
+	return sim.politics.route_left_text(nation, node)
 
 
 ## Time as the top bar counts it: "5년 2개월" rather than "62개월" (turns stay "턴").

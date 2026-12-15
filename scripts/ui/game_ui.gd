@@ -3947,7 +3947,7 @@ func _tab_routes(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> void:
 	v.add_child(UiTheme.label(rs.get("name", "노선 없음"), "Lead"))
 	if n.route_node != "":
 		var node := sim.rules.route_node(n.route_set, n.route_node)
-		v.add_child(UiTheme.label("진행 중: %s (%s 남음)" % [node.get("name", ""), sim.decades_text(maxi(int(node.get("turns", 1)) - n.route_progress, 0))], "", true))
+		v.add_child(UiTheme.label("진행 중: %s (%s 남음)" % [node.get("name", ""), sim.politics.route_left_text(n, node)], "", true))
 	elif own:
 		var avail: Array = sim.politics.available_nodes(n)
 		var l := UiTheme.label("빛나는 칸을 눌러 다음 노선을 고르세요." if not avail.is_empty() else "이 노선에서 고를 칸이 없습니다.", "", true)
