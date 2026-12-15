@@ -8,7 +8,7 @@ extends VBoxContainer
 var sim: Simulation
 var ui: GameUI
 var sel := 0                 ## the picked army
-var _cards: HBoxContainer
+var _cards: HFlowContainer
 var _orders: HBoxContainer
 var _sig := ""
 
@@ -24,9 +24,11 @@ func setup(s: Simulation, g: GameUI) -> void:
 	_orders.add_theme_constant_override("separation", 4)
 	_orders.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_orders)
-	_cards = HBoxContainer.new()
-	_cards.alignment = BoxContainer.ALIGNMENT_CENTER
-	_cards.add_theme_constant_override("separation", 6)
+	# cards wrap onto a second row when there are more armies than fit
+	_cards = HFlowContainer.new()
+	_cards.alignment = FlowContainer.ALIGNMENT_CENTER
+	_cards.add_theme_constant_override("h_separation", 6)
+	_cards.add_theme_constant_override("v_separation", 4)
 	_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_cards)
 

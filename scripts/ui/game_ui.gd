@@ -523,6 +523,7 @@ func triumph(title: String, sub: String, good: bool) -> void:
 		_place(band, Control.PRESET_TOP_LEFT, int(left), TOP_H + 80, int(left + half * 2.0), TOP_H + 200)
 	else:
 		_place(band, Control.PRESET_CENTER_TOP, -460, TOP_H + 80, 460, TOP_H + 200)
+	band.set_meta("ui_name", "띠")
 	_hud.add_child(band)
 	_triumph_band = band
 	band.pivot_offset = Vector2(half, 60)
@@ -1076,6 +1077,19 @@ var _ruler_pic: TextureRect
 var _console: VBoxContainer
 var _console_frame: Control
 var _console_tab: Control
+var _b_mm: Control          ## the bottom bar's panels, laid side by side by _fit_bottom
+var _b_rc: Control
+var _b_ac: Control
+var _b_nw: Control
+var _b_lm: Control
+var _b_tl: Control
+var _b_tc: Control
+var _b_tr: Control
+var _action_caps: Array = []
+var _b_pic: Control         ## the ruler's portrait, folded away on a narrow window
+var _b_modes: Control       ## the map-mode buttons beside the minimap
+var _b_ftabs: Control       ## the news filter tabs
+var _b_arow: BoxContainer
 var _alert_row: HBoxContainer          ## standing alerts under the top bar
 var _war_strip: VBoxContainer          ## our wars as tug-of-war bars under the date
 var _notice_col: VBoxContainer         ## one-off notices, a column of tokens on the right edge
@@ -1113,6 +1127,8 @@ func show_hud() -> void:
 	# --- top left: banner, date, speed
 	var tl := _framed(false)
 	_place(tl, Control.PRESET_TOP_LEFT, 0, 0, 336, TOP_H)
+	tl.set_meta("ui_name", "왼쪽 위 날짜")
+	_b_tl = tl
 	_hud.add_child(tl)
 	var trow := _hbox(10)
 	tl.add_child(trow)
@@ -1162,18 +1178,24 @@ func show_hud() -> void:
 	_banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.set_meta("ui_name", "깃발")
+	_banner.set_meta("ui_overlay_ok", true)
 	_hud.add_child(_banner)
 	_top_arms = TextureRect.new()
 	_place(_top_arms, Control.PRESET_TOP_LEFT, 17, 14, 51, 48)
 	_top_arms.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_top_arms.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_top_arms.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_arms.set_meta("ui_name", "문장")
+	_top_arms.set_meta("ui_overlay_ok", true)
 	_hud.add_child(_top_arms)
 
 	# --- top centre: the treasury
 	var tc := _framed(false)
 	_place(tc, Control.PRESET_CENTER_TOP, -290, 0, 290, TOP_H - 8)
 	tc.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	tc.set_meta("ui_name", "위 자원 막대")
+	_b_tc = tc
 	_hud.add_child(tc)
 	_top_stats = _hbox(4)
 	_top_stats.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1183,20 +1205,27 @@ func show_hud() -> void:
 	_alert_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_place(_alert_row, Control.PRESET_CENTER_TOP, -300, TOP_H - 2, 300, TOP_H + 42)
 	_alert_row.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_alert_row.set_meta("ui_name", "알림 줄")
+	_alert_row.set_meta("ui_overlay_ok", true)   # the medallions hang over the bar's lower rim
 	_hud.add_child(_alert_row)
 	# our wars hang under the date, each a tug of war that moves as land and battles change hands
 	_war_strip = _vbox(4)
 	_place(_war_strip, Control.PRESET_TOP_LEFT, 8, TOP_H + 14, 248, TOP_H + 136)
+	_war_strip.set_meta("ui_name", "전쟁 띠")
 	_hud.add_child(_war_strip)
 	# one-off notices: a column of tokens on the right edge, newest at the bottom
 	_notice_col = _vbox(6)
 	_notice_col.alignment = BoxContainer.ALIGNMENT_END
 	_place(_notice_col, Control.PRESET_BOTTOM_RIGHT, -54, -BOTTOM_H - 430, -6, -BOTTOM_H - 6)
+	_notice_col.set_meta("ui_name", "알림 기둥")
 	_hud.add_child(_notice_col)
 
 	# --- top right: round buttons and the ruler's portrait
 	var tr := _framed(false)
 	_place(tr, Control.PRESET_TOP_RIGHT, -300, 0, -78, TOP_H)
+	tr.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	tr.set_meta("ui_name", "오른쪽 위")
+	_b_tr = tr
 	_hud.add_child(tr)
 	var rrow := _hbox(6)
 	rrow.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1213,6 +1242,7 @@ func show_hud() -> void:
 		rrow.add_child(b)
 	var pf := _framed(false, false)
 	_place(pf, Control.PRESET_TOP_RIGHT, -76, 0, 0, 96)
+	pf.set_meta("ui_name", "초상")
 	_hud.add_child(pf)
 	_portrait = TextureRect.new()
 	_portrait.custom_minimum_size = Vector2(52, 66)
@@ -1225,6 +1255,8 @@ func show_hud() -> void:
 	# --- left: the big menu
 	var lm := _framed(true)
 	_place(lm, Control.PRESET_TOP_LEFT, 0, 206, MENU_W, 206)
+	lm.set_meta("ui_name", "왼쪽 메뉴")
+	_b_lm = lm
 	_hud.add_child(lm)
 	var col := _vbox(6)
 	lm.add_child(col)
@@ -1267,6 +1299,7 @@ func show_hud() -> void:
 	_nation_panel = PanelContainer.new()
 	_nation_panel.add_theme_stylebox_override("panel", UiFrames.panel(false, true, 0.97))
 	_place(_nation_panel, Control.PRESET_TOP_LEFT, MENU_W + 6, TOP_H + 8, MENU_W + 6 + LEDGER_W, 600)
+	_nation_panel.set_meta("ui_name", "나라 창")
 	_hud.add_child(_nation_panel)
 	var ledger := _vbox(4)
 	_nation_panel.add_child(ledger)
@@ -1298,6 +1331,7 @@ func show_hud() -> void:
 	_prov_panel = PanelContainer.new()
 	_prov_panel.add_theme_stylebox_override("panel", UiFrames.panel(false, true, 0.97))
 	_place(_prov_panel, Control.PRESET_TOP_RIGHT, -PROV_W - 60, TOP_H + 40, -60, TOP_H + 40)
+	_prov_panel.set_meta("ui_name", "땅 창")
 	_hud.add_child(_prov_panel)
 	var ps := ScrollContainer.new()
 	ps.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1310,11 +1344,13 @@ func show_hud() -> void:
 	# --- bottom left: minimap and map modes
 	var mm := _framed(false)
 	_place(mm, Control.PRESET_BOTTOM_LEFT, 0, -BOTTOM_H, 268, 0)
+	mm.set_meta("ui_name", "미니맵")
+	_b_mm = mm
 	_hud.add_child(mm)
 	var mrow := _hbox(6)
 	mm.add_child(mrow)
 	_minimap = UiMinimap.new()
-	_minimap.custom_minimum_size = Vector2(160, 0)
+	_minimap.custom_minimum_size = Vector2(140, 0)
 	_minimap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_minimap.setup(sim, _map_data, _camera)
 	mrow.add_child(_minimap)
@@ -1324,6 +1360,7 @@ func show_hud() -> void:
 	mg.add_theme_constant_override("v_separation", 3)
 	mg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mrow.add_child(mg)
+	_b_modes = mg
 	_mode_btns.clear()
 	var icons := {MapView.Mode.POLITICAL: "nation", MapView.Mode.IDEOLOGY: "politics", MapView.Mode.DIPLOMACY: "diplomacy",
 		MapView.Mode.POPULATION: "population", MapView.Mode.TERRAIN: "farm", MapView.Mode.PROVINCE: "city", MapView.Mode.MILITARY: "war"}
@@ -1344,6 +1381,8 @@ func show_hud() -> void:
 	# --- bottom: the ruler's card
 	var rc := _framed(false)
 	_place(rc, Control.PRESET_BOTTOM_LEFT, 274, -BOTTOM_H + 24, 694, 0)
+	rc.set_meta("ui_name", "군주 카드")
+	_b_rc = rc
 	_hud.add_child(rc)
 	var rrow2 := _hbox(10)
 	rc.add_child(rrow2)
@@ -1351,6 +1390,7 @@ func show_hud() -> void:
 	pic_frame.add_theme_stylebox_override("panel", UiFrames.panel(false, false, 1.0))
 	pic_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	rrow2.add_child(pic_frame)
+	_b_pic = pic_frame
 	_ruler_pic = TextureRect.new()
 	_ruler_pic.custom_minimum_size = Vector2(80, 96)
 	_ruler_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -1363,9 +1403,14 @@ func show_hud() -> void:
 	# --- bottom: the main actions
 	var ac := _framed(false)
 	_place(ac, Control.PRESET_BOTTOM_LEFT, 700, -BOTTOM_H + 44, 1046, 0)
+	ac.set_meta("ui_name", "행동 버튼")
+	_b_ac = ac
+	_action_caps.clear()
 	_hud.add_child(ac)
 	var arow := _hbox(10)
 	arow.alignment = BoxContainer.ALIGNMENT_CENTER
+	arow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_b_arow = arow
 	ac.add_child(arow)
 	for a in [["production", "건설", "수도의 카드를 열어 건물을 짓습니다", "build"],
 			["helmet", "징병", "수도의 카드를 열어 부대를 모읍니다", "build"],
@@ -1397,11 +1442,13 @@ func show_hud() -> void:
 		cap.add_theme_color_override("font_color", UiTheme.IVORY)
 		cap.add_theme_font_size_override("font_size", 15)
 		cell.add_child(cap)
+		_action_caps.append(cap)
 		arow.add_child(cell)
 
 	# --- bottom: the command console (what needs doing, what is under way)
 	var cc := _framed(false)
 	_place(cc, Control.PRESET_BOTTOM_LEFT, 1052, -BOTTOM_H + 24, 1316, 0)
+	cc.set_meta("ui_name", "명령 창")
 	_hud.add_child(cc)
 	_console = _vbox(4)
 	cc.add_child(_console)
@@ -1413,6 +1460,8 @@ func show_hud() -> void:
 	tab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tab.add_theme_stylebox_override("normal", UiFrames.panel(true, false, 1.0))
 	_place(tab, Control.PRESET_BOTTOM_LEFT, 1120, -BOTTOM_H + 2, 1248, -BOTTOM_H + 34)
+	tab.set_meta("ui_name", "명령 탭")
+	tab.set_meta("ui_overlay_ok", true)
 	_hud.add_child(tab)
 	_attention = _console
 	_console_frame = cc
@@ -1424,16 +1473,20 @@ func show_hud() -> void:
 	# --- bottom right: news
 	var nw := _framed(false)
 	_place(nw, Control.PRESET_BOTTOM_RIGHT, -278, -BOTTOM_H, 0, 0)
+	nw.set_meta("ui_name", "소식 창")
+	_b_nw = nw
 	_hud.add_child(nw)
 	var nv := _vbox(5)
 	nw.add_child(nv)
 	var ftabs := _hbox(2)
 	nv.add_child(ftabs)
+	_b_ftabs = ftabs
 	for f in [["", "chronicle", "모든 소식"], ["war", "war", "전쟁"], ["diplomacy", "diplomacy", "외교"],
 			["politics", "politics", "정치"], ["build", "production", "건설"], ["tech", "research", "기술"], ["city", "city", "도시"]]:
 		var b := Button.new()
 		b.icon = UiIcons.tex(f[1], 16, UiTheme.cat(f[1]))
 		b.custom_minimum_size = Vector2(30, 26)
+		b.add_theme_constant_override("icon_max_width", 16)
 		b.toggle_mode = true
 		b.button_pressed = f[0] == _news_filter
 		b.focus_mode = Control.FOCUS_NONE
@@ -1458,6 +1511,8 @@ func show_hud() -> void:
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(_toast, Control.PRESET_CENTER_TOP, -320, TOP_H + 40, 320, TOP_H + 80)
 	_toast.visible = false
+	_toast.set_meta("ui_name", "토스트")
+	_toast.set_meta("ui_overlay_ok", true)
 	_hud.add_child(_toast)
 	_rebuild_log()
 	# the player's armies, above the bottom bar
@@ -1466,6 +1521,7 @@ func show_hud() -> void:
 	_place(army_bar, Control.PRESET_CENTER_BOTTOM, -430, -BOTTOM_H - 150, 430, -BOTTOM_H - 2)
 	army_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	army_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	army_bar.set_meta("ui_name", "군 막대")
 	_hud.add_child(army_bar)
 	refresh()
 
@@ -1669,6 +1725,9 @@ func refresh() -> void:
 	var _pt := Prof.t()
 	_refresh_top()
 	Prof.add("  ui: top bar", _pt)
+	if not _fit_queued:
+		_fit_queued = true
+		_fit_later.call_deferred()
 	_pt = Prof.t()
 	refresh_province()
 	Prof.add("  ui: province card", _pt)
@@ -4275,13 +4334,188 @@ func _note_sound(l: Dictionary) -> void:
 ## The bottom bar is laid out for a screen 1600 wide. When the player draws
 ## the interface larger, the command console would slide under the news, so
 ## it steps aside; what it says also shows in the alerts under the treasury.
+## Lays the bottom bar's panels side by side to fit the window: minimap,
+## ruler, actions, command console, news. Each gets at least what its contents
+## need; when the window (or a large interface scale) leaves too little room,
+## the ruler's card narrows, then the action captions go (their tooltips
+## stay), then the console folds away, and the news takes what is left.
+var _fit_queued := false
+
+
+func _fit_later() -> void:
+	_fit_queued = false
+	_fit_bottom()
+
+
 func _fit_bottom() -> void:
-	if _console_frame == null or not is_instance_valid(_console_frame):
+	if _b_mm == null or not is_instance_valid(_b_mm) or _b_ac == null or not is_instance_valid(_b_ac):
 		return
-	var room := get_viewport().get_visible_rect().size.x >= 1590.0
-	_console_frame.visible = room
-	if _console_tab != null and is_instance_valid(_console_tab):
-		_console_tab.visible = room
+	var w := get_viewport().get_visible_rect().size.x
+	const GAP := 6.0
+	var NEWS_MIN := maxf(230.0, _b_nw.get_combined_minimum_size().x) if _b_nw != null and is_instance_valid(_b_nw) else 250.0
+	const CC_W := 264.0
+	for cap in _action_caps:
+		if is_instance_valid(cap):
+			(cap as Control).visible = true
+	for part in [_b_pic, _b_modes, _b_ftabs, _b_rc]:
+		if part != null and is_instance_valid(part):
+			(part as Control).visible = true
+	if _b_arow != null and is_instance_valid(_b_arow):
+		_b_arow.add_theme_constant_override("separation", 10)
+	var mmw := maxf(268.0, _b_mm.get_combined_minimum_size().x)
+	var rcmin := _b_rc.get_combined_minimum_size().x
+	var rcw := maxf(420.0, rcmin)
+	var acw := _b_ac.get_combined_minimum_size().x
+	var show_cc := _console_frame != null and is_instance_valid(_console_frame)
+	var need := mmw + rcw + acw + NEWS_MIN + GAP * 3 + ((CC_W + GAP) if show_cc else 0.0)
+	if need > w:
+		var cut := minf(need - w, rcw - rcmin)
+		rcw -= cut
+		need -= cut
+	if need > w and show_cc:
+		show_cc = false
+		need -= CC_W + GAP
+	if need > w:
+		for cap in _action_caps:
+			if is_instance_valid(cap):
+				(cap as Control).visible = false
+		var nacw := _b_ac.get_combined_minimum_size().x
+		need -= acw - nacw
+		acw = nacw
+	# still too narrow (a big interface scale): fold more, least needed first
+	var folds := [[_b_ftabs, _b_nw], [_b_pic, _b_rc], [_b_modes, _b_mm]]
+	for f in folds:
+		if need <= w:
+			break
+		var part: Control = f[0]
+		var holder: Control = f[1]
+		if part == null or not is_instance_valid(part) or holder == null or not is_instance_valid(holder):
+			continue
+		var before := holder.get_combined_minimum_size().x
+		part.visible = false
+		var saved := before - holder.get_combined_minimum_size().x
+		need -= saved
+		if holder == _b_nw:
+			NEWS_MIN = maxf(200.0, NEWS_MIN - saved)
+		elif holder == _b_rc:
+			rcmin = _b_rc.get_combined_minimum_size().x
+			rcw = rcmin
+		elif holder == _b_mm:
+			mmw = maxf(160.0, mmw - saved)
+	if need > w and _b_arow != null and is_instance_valid(_b_arow):
+		_b_arow.add_theme_constant_override("separation", 3)
+		var nacw2 := _b_ac.get_combined_minimum_size().x
+		need -= acw - nacw2
+		acw = nacw2
+	# last: the ruler's card goes (the portrait at the top right still opens the court).
+	# Measured again here, from what the folded panels now really need.
+	var nw_need := _b_nw.get_combined_minimum_size().x if _b_nw != null and is_instance_valid(_b_nw) else NEWS_MIN
+	var need2 := mmw + rcw + acw + nw_need + GAP * 3 + ((CC_W + GAP) if show_cc else 0.0)
+	var show_rc := need2 <= w
+	_b_rc.visible = show_rc
+	if "--uicheck=1" in OS.get_cmdline_user_args():
+		print("UIFIT w=%d mm=%d rc=%d(min %d) ac=%d cc=%s nw=%d need2=%d" % [w, mmw, rcw, rcmin, acw, show_cc, nw_need, need2])
+	var x := 0.0
+	for p in [[_b_mm, mmw], [_b_rc, rcw], [_b_ac, acw]]:
+		var c: Control = p[0]
+		if not c.visible:
+			continue
+		c.offset_left = x
+		c.offset_right = x + float(p[1])
+		c.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		x += float(p[1]) + GAP
+	if _console_frame != null and is_instance_valid(_console_frame):
+		_console_frame.visible = show_cc
+		if show_cc:
+			_console_frame.offset_left = x
+			_console_frame.offset_right = x + CC_W
+			_console_frame.grow_vertical = Control.GROW_DIRECTION_BEGIN
+			x += CC_W + GAP
+		if _console_tab != null and is_instance_valid(_console_tab):
+			_console_tab.visible = show_cc
+			_console_tab.offset_left = _console_frame.offset_left + (CC_W - 128.0) * 0.5
+			_console_tab.offset_right = _console_tab.offset_left + 128.0
+	if _b_nw != null and is_instance_valid(_b_nw):
+		_b_nw.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		_b_nw.offset_left = x
+		_b_nw.offset_right = maxf(w, x + NEWS_MIN)
+		_b_nw.offset_top = -BOTTOM_H
+		_b_nw.offset_bottom = 0
+		_b_nw.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_fit_top(w)
+	_fit_side(w)
+
+
+## The treasury between the date (left) and the round buttons (right): centred
+## when there is room, pushed aside or drawn tighter when there is not.
+func _fit_top(w: float) -> void:
+	if _b_tc == null or not is_instance_valid(_b_tc) or _top_stats == null:
+		return
+	var gl := _b_tl.offset_left + maxf(_b_tl.offset_right - _b_tl.offset_left, _b_tl.get_combined_minimum_size().x) + 6.0
+	var trw := maxf(_b_tr.offset_right - _b_tr.offset_left, _b_tr.get_combined_minimum_size().x)
+	var gr := w - 78.0 - trw - 6.0
+	var tw := _b_tc.get_combined_minimum_size().x
+	if tw > gr - gl:
+		for c in _top_stats.get_children():
+			if c is MarginContainer:
+				c.add_theme_constant_override("margin_left", 2)
+				c.add_theme_constant_override("margin_right", 2)
+		tw = _b_tc.get_combined_minimum_size().x
+	tw = maxf(tw, minf(580.0, gr - gl))
+	var left := w * 0.5 - tw * 0.5
+	left = clampf(left, gl, maxf(gl, gr - tw))
+	_b_tc.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_b_tc.offset_left = left
+	_b_tc.offset_right = left + tw
+	_b_tc.grow_horizontal = Control.GROW_DIRECTION_END
+	if _alert_row != null and is_instance_valid(_alert_row):
+		_alert_row.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		_alert_row.offset_left = left + tw * 0.5 - 300.0
+		_alert_row.offset_right = left + tw * 0.5 + 300.0
+
+
+## The big menu on the left and the armies above the bottom bar: on a short
+## window the menu's buttons get thinner so the menu ends above the minimap,
+## and the army cards keep clear of the menu.
+func _fit_side(w: float) -> void:
+	var h := get_viewport().get_visible_rect().size.y
+	if _b_lm != null and is_instance_valid(_b_lm):
+		# on a short window the menu rises to just under the wars
+		var top := 206.0
+		if _war_strip != null and is_instance_valid(_war_strip):
+			var ws := _war_strip.get_combined_minimum_size().y
+			_war_strip.offset_bottom = _war_strip.offset_top + ws
+			if h < 820.0:
+				top = clampf(_war_strip.offset_top + ws + 8.0, TOP_H + 10.0, 206.0)
+		_b_lm.offset_top = top
+		var room := h - BOTTOM_H - 10.0 - _b_lm.offset_top
+		for bh in [46.0, 40.0, 34.0]:
+			for b in _drawer_btns:
+				if is_instance_valid(b):
+					(b as Button).custom_minimum_size.y = bh
+					(b as Button).add_theme_constant_override("icon_max_width", int(bh - 8.0))
+			if _b_lm.get_combined_minimum_size().y <= room:
+				break
+		_b_lm.offset_bottom = _b_lm.offset_top
+		_b_lm.size.y = 0
+	if _notice_col != null and is_instance_valid(_notice_col):
+		# no higher than just under the portrait: the oldest tokens give way
+		var nroom := h - BOTTOM_H - 6.0 - 104.0
+		_notice_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_notice_col.offset_top = -BOTTOM_H - 6.0 - minf(430.0, nroom)
+		var kids := _notice_col.get_children()
+		var k := 0
+		while _notice_col.get_combined_minimum_size().y > nroom and k < kids.size() - 1:
+			(kids[k] as Control).visible = false
+			k += 1
+	if army_bar != null and is_instance_valid(army_bar):
+		var menu_bottom := (_b_lm.offset_top + _b_lm.get_combined_minimum_size().y) if _b_lm != null and is_instance_valid(_b_lm) else 0.0
+		var bar_top := h - BOTTOM_H - 150.0
+		var half := 430.0
+		if menu_bottom > bar_top:
+			half = minf(half, w * 0.5 - MENU_W - 10.0)
+		army_bar.offset_left = -half
+		army_bar.offset_right = half
 
 
 # ================================================================== alerts and notices
@@ -4446,7 +4680,9 @@ func _refresh_notices() -> void:
 	while _notices.size() > 8:
 		_notices.pop_front()
 	_clear(_notice_col)
-	for n in _notices:
+	# as many as fit between the portrait and the bottom bar, newest kept
+	var fit := maxi(2, int((get_viewport().get_visible_rect().size.y - BOTTOM_H - 110.0) / 52.0))
+	for n in _notices.slice(maxi(0, _notices.size() - fit)):
 		var l: Dictionary = n["line"]
 		var cnt := int(n["count"])
 		var tip := "%s\n%s" % [l.get("year", ""), l.get("text", "")]
@@ -4556,7 +4792,7 @@ func _rebuild_log() -> void:
 		tl.clip_text = true
 		tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tl.custom_minimum_size = Vector2(200, 0)
+		tl.custom_minimum_size = Vector2(150, 0)
 		h.add_child(tl)
 		_notes.add_child(card)
 

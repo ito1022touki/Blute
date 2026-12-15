@@ -1479,6 +1479,15 @@ func _save_screenshot(path: String) -> void:
 		for i in 4:
 			await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+	if opts.has("uicheck"):
+		var vs := get_viewport().get_visible_rect().size
+		print("UICHECK size %dx%d scale %.2f" % [int(vs.x), int(vs.y), get_tree().root.content_scale_factor])
+		for line in UiAudit.run(ui._hud):
+			print("UICHECK ", line)
+		print("UICHECK end")
+		if opts.has("uidump"):
+			for nm in String(opts["uidump"]).split(","):
+				UiAudit.dump(ui._hud, nm)
 	get_viewport().get_texture().get_image().save_png(path)
 	print("screenshot saved: ", path)
 	if "--census" in OS.get_cmdline_user_args():

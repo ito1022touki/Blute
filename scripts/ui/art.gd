@@ -51,8 +51,26 @@ static func icon(kind: String, px: int) -> Texture2D:
 		if s >= px or s == ICON_SIZES[-1]:
 			var t := _load("%sicons/%s_%d.png" % [ROOT, name, s])
 			if t != null:
-				return t
+				return _sized(t, px, "%s|%d" % [name, s])
 	return null
+
+
+## The painted icon keeps its finer pixels for a scaled-up screen, but tells
+## buttons and boxes it is px across: a 64-pixel sheet cell asked for at 16
+## must not make its button four times as large.
+static func _sized(t: Texture2D, px: int, tag: String) -> Texture2D:
+	if t.get_width() == px and t.get_height() == px:
+		return t
+	var key := "sized|%s|%d" % [tag, px]
+	if _cache.has(key):
+		return _cache[key]
+	var img := t.get_image()
+	if img == null:
+		return t
+	var it := ImageTexture.create_from_image(img)
+	it.set_size_override(Vector2i(px, px))
+	_cache[key] = it
+	return it
 
 
 static func ui(part: String) -> Texture2D:
