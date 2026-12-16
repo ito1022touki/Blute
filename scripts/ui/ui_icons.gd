@@ -376,6 +376,53 @@ static func tex(kind: String, px: int, col: Color) -> Texture2D:
 	return t
 
 
+## A war flag for a nation, 3:2, on unit counters: the same field colour,
+## metal, division and charge as its coat of arms (arms()), laid out on cloth,
+## so the flag and the arms read as one realm's. w x h in pixels.
+static func flag(tag: String, col: Color, w: int, h: int) -> Texture2D:
+	var key := "flag|%s|%d|%d|%s" % [tag, w, h, col.to_html(false)]
+	if _cache.has(key):
+		return _cache[key]
+	var hs := absi(tag.hash())
+	var field := "#" + col.to_html(false)
+	var metal := "#e9d38c" if (hs >> 3) % 2 == 0 else "#efece4"
+	var div := ""
+	match hs % 5:
+		0: div = "<rect x=\"0\" y=\"0\" width=\"20\" height=\"40\" fill=\"%s\"/>" % metal          # hoist band
+		1: div = "<rect x=\"0\" y=\"15\" width=\"60\" height=\"10\" fill=\"%s\"/>" % metal         # fess
+		2: div = "<path d=\"M0 0 L60 40 L60 30 L12 0 Z\" fill=\"%s\"/>" % metal                        # bend
+		3: div = "<rect x=\"0\" y=\"0\" width=\"60\" height=\"11\" fill=\"%s\"/>" % metal         # chief
+		_: div = ""
+	# the charge, as in arms(): drawn in the field's middle, in metal edged dark
+	var charges := [
+		"<path d=\"M30 9 l4 9 h9 l-7 6 l3 9 l-9 -6 l-9 6 l3 -9 l-7 -6 h9 z\"/>",
+		"<circle cx=\"30\" cy=\"20\" r=\"8\"/>",
+		"<path d=\"M35 9 a12 12 0 1 0 0 22 a9 9 0 1 1 0 -22 z\"/>",
+		"<path d=\"M19 28 l4 -15 l7 7 l7 -7 l4 15 z\"/>",
+		"<path d=\"M30 7 l11 13 l-11 13 l-11 -13 z\"/>",
+		"<path d=\"M21 10 l18 20 M39 10 l-18 20\" stroke-width=\"5\"/>",
+		"<path d=\"M30 7 v26 M19 17 h22\" stroke-width=\"6\"/>",
+		"<path d=\"M17 20 q13 -13 26 0 q-5 4 -5 10 h-16 q0 -6 -5 -10 z\"/>",
+	]
+	var ch: String = charges[(hs >> 5) % charges.size()]
+	# a charge on a metal band would vanish: it takes the field colour there
+	var on_metal := hs % 5 == 1
+	var svg := """<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40" viewBox="0 0 60 40">
+<rect x="0" y="0" width="60" height="40" fill="%s"/>%s
+<g fill="%s" stroke="%s" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">%s</g>
+<rect x="0" y="0" width="60" height="20" fill="#ffffff" opacity=".08"/>
+<rect x="0.75" y="0.75" width="58.5" height="38.5" fill="none" stroke="#120d08" stroke-width="1.5"/>
+</svg>""" % [field, div, field if on_metal else metal, INK, ch]
+	var img := Image.new()
+	var t: Texture2D = null
+	if img.load_svg_from_string(svg, float(w) / 60.0) == OK:
+		if img.get_height() != h:
+			img.resize(w, h, Image.INTERPOLATE_LANCZOS)
+		t = ImageTexture.create_from_image(img)
+	_cache[key] = t
+	return t
+
+
 ## A coat of arms for a nation: its colour as the field, a division and a charge
 ## picked from its tag so each nation keeps the same arms in every game.
 static func arms(tag: String, col: Color, px: int) -> Texture2D:

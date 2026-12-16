@@ -1069,7 +1069,7 @@ func _stack(spots: Array, least := 3, all_land := false) -> Array:
 ## Ours are edged in gold; one picked is lit.
 func _counter(at: Vector2, u: Dictionary, n: NationRegistry.Nation, count: int, zoom: float) -> void:
 	draw_set_transform(at, 0.0, Vector2.ONE / zoom)
-	var w := 66.0
+	var w := 86.0
 	var h := 26.0
 	var r := Rect2(Vector2(-w * 0.5, -h * 0.5), Vector2(w, h))
 	var mine := int(u["n"]) == sim.player
@@ -1081,10 +1081,21 @@ func _counter(at: Vector2, u: Dictionary, n: NationRegistry.Nation, count: int, 
 	if picked:
 		draw_rect(r.grow(3.4), Color(1.0, 0.88, 0.5, 0.45), false, 2.0)
 	# the plate in the realm's colour, as on a war map
-	draw_rect(r, n.color.darkened(0.25))
+	draw_rect(r, n.color.darkened(0.62))
+	draw_rect(Rect2(r.position.x, r.end.y - 3.0, w, 3.0), n.color)      # the realm's colour, a stripe along the foot
 	draw_rect(Rect2(r.position, Vector2(w, h * 0.45)), Color(1, 1, 1, 0.08))
+	# the realm's war flag at the hoist, as on a war-game counter (UiIcons.flag:
+	# the same colours and charge as its arms). Made at twice the size it is drawn,
+	# so it stays crisp on a sharp screen.
+	var fr := Rect2(r.position + Vector2(4, 3), Vector2(30, 20))
+	draw_rect(fr.grow(1.2), Color(0.92, 0.86, 0.7))
+	var ft := UiIcons.flag(n.tag, n.color, 60, 40)
+	if ft != null:
+		draw_texture_rect(ft, fr, false)
+	else:
+		draw_rect(fr, n.color)
 	# the kind of troops as a map symbol: X foot, / horse, dot bows, ring engines
-	var sb := Rect2(r.position + Vector2(4, 5), Vector2(24, h - 10))
+	var sb := Rect2(r.position + Vector2(38, 4), Vector2(22, h - 11))
 	draw_rect(sb, Color(0.96, 0.93, 0.85))
 	draw_rect(sb, Color(0.1, 0.07, 0.05), false, 1.4)
 	var ink := Color(0.1, 0.07, 0.05)
@@ -1104,7 +1115,7 @@ func _counter(at: Vector2, u: Dictionary, n: NationRegistry.Nation, count: int, 
 	var fs := 16
 	var txt := str(count)
 	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var tx := r.position.x + 30.0 + (w - 32.0 - tw) * 0.5
+	var tx := r.position.x + 60.0 + (w - 62.0 - tw) * 0.5
 	draw_string_outline(font, Vector2(tx, 6.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 3, Color(0, 0, 0, 0.7))
 	draw_string(font, Vector2(tx, 6.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiTheme.IVORY)
 	if not (u["path"] as Array).is_empty():
@@ -1688,7 +1699,7 @@ func _draw_rt() -> void:
 			if cut.has(int((e[0] as Dictionary)["id"])):
 				_cut_ring(e[2], zoom, now)
 			_counter(e[2], e[0], e[1], int(e[4]) if e.size() > 4 else 1, zoom)
-			_hit(e, Rect2(-35, -16, 70, 40), zoom)
+			_hit(e, Rect2(-45, -16, 90, 40), zoom)
 		spots = []
 	for e in spots:
 		if cut.has(int((e[0] as Dictionary)["id"])):

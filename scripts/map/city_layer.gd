@@ -284,7 +284,7 @@ func _army_marks(z: float, t: Transform2D) -> Array:
 		if z < UnitLayer.CHIP_ZOOM:
 			r = Rect2(cp - Vector2(11, 11), Vector2(22, 22))
 		elif DisplayPrefs.counters():
-			r = Rect2(cp - Vector2(35, 14), Vector2(70, 36))
+			r = Rect2(cp - Vector2(45, 14), Vector2(90, 36))
 		else:
 			var px := clampf(24.0 * z, 30.0, 60.0)
 			r = Rect2(cp + Vector2(-px * 0.55, -px), Vector2(px * 1.1, px * 1.22 + 14.0))
