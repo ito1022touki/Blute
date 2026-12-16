@@ -70,6 +70,8 @@ var rng := RandomNumberGenerator.new()
 var pop := PackedFloat32Array()        ## thousands of people
 var pop_cap := PackedFloat32Array()    ## base carrying capacity (thousands)
 var urban := PackedFloat32Array()      ## thousands living in the province's towns (part of pop)
+var projects := {}           ## nid -> national project for spare production (NationProjects)
+var project_bank := {}       ## nid -> drill experience not yet given out
 var fertility := PackedFloat32Array()  ## food per farming thousand, see Economy.fertility
 var controller := PackedInt32Array()   ## who holds it now (differs from owner when occupied)
 var buildings := PackedInt32Array()    ## bit mask, bit = Rules.buildings index
@@ -240,6 +242,8 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 	build_owed.resize(n_prov)
 	build_order = []
 	build_queue = {}
+	projects = {}
+	project_bank = {}
 	core = PackedInt32Array()
 	core.resize(n_prov)
 	siege = PackedInt32Array()
@@ -899,7 +903,7 @@ func to_dict() -> Dictionary:
 		"pop": Array(pop), "pop_cap": Array(pop_cap), "urban": Array(urban), "fertility": Array(fertility),
 		"founded": cities.founded, "city_share": cities.list.map(func(c): return snappedf(float(c.get("share", 1.0)), 0.0001)), "controller": Array(controller),
 		"buildings": Array(buildings), "build_item": Array(build_item), "build_left": Array(build_left),
-		"build_by": Array(build_by), "works": CityWorks.to_dict(self), "core": Array(core), "siege": Array(siege),
+		"build_by": Array(build_by), "works": CityWorks.to_dict(self), "projects": NationProjects.to_dict(self), "core": Array(core), "siege": Array(siege),
 		"units": units, "next_unit_id": next_unit_id, "recruit_queue": recruit_queue,
 		"wars": wars, "next_war_id": next_war_id, "truces": truces, "relations": relations,
 		"alliances": alliances, "log": log_lines, "pending_events": pending_events, "events_seen": events_seen,
@@ -972,6 +976,7 @@ func load_from(path: String) -> Error:
 	build_left = PackedInt32Array(d["build_left"])
 	build_by = PackedInt32Array(d["build_by"])
 	CityWorks.load_dict(self, d.get("works", {}))
+	NationProjects.load_dict(self, d.get("projects", {}))
 	core = PackedInt32Array(d["core"])
 	siege = PackedInt32Array(d["siege"])
 	units = _int_keys_units(d["units"])

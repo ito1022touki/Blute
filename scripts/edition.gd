@@ -8,7 +8,7 @@ const NAME := "정식판"
 const FREE := false
 
 
-## "판 1.1.1 정식판": the build line for the title screen and problem reports.
+## "판 1.2.0 정식판": the build line for the title screen and problem reports.
 static func build_line() -> String:
 	return "판 %s %s" % [String(ProjectSettings.get_setting("application/config/version", "")), NAME]
 

@@ -369,10 +369,17 @@ func process_month_part(part: int) -> void:
 		var inc := income(n)
 		Prof.add("ec: income", _pi)
 		n.gold += (inc["tax"] - inc["upkeep"]) * MONTH * RT_GOLD
-		n.production = minf(n.production + inc["production"] * MONTH * RT_GOLD, 40.0 + inc["production"] * 6.0)
+		var p_add: float = inc["production"] * MONTH * RT_GOLD
+		var p_more: float = n.production + p_add
+		n.production = minf(p_more, 40.0 + inc["production"] * 6.0)
+		# only this month's production can spill: a stock already above the limit
+		# (the realm shrank) is cut as before, not poured into the project
+		var spill: float = clampf(p_more - n.production, 0.0, p_add)
 		var mp_cap: float = 10.0 + inc["manpower"] * 10.0
 		n.manpower = minf(n.manpower + inc["manpower"] * MONTH * RT_MANPOWER, mp_cap)
 		n.last = inc
+		if spill > 0.0:
+			NationProjects.spend(sim, n, spill)      # what the full stock cannot hold builds something
 		if n.gold < 0.0:
 			n.discontent = minf(100.0, n.discontent + 4.0 / 12.0)
 			if sim.rng.randf() < 1.0 / 6.0:

@@ -5,6 +5,10 @@
 
 ## 지금 판 (2026-12-16 갱신)
 
+- **1.2.0**: scripts/sim/nation_projects.gd. 생산 한도(40 + 생산×6)를 넘는 그달 생산이 나라 사업으로 감
+  (economy.gd process_month_part). 저장 키 "projects" {pick, bank}. AI는 늘 "알아서". tests/test_nation_projects.gd
+- 1.1.1: 부대 숫자판 왼쪽에 군기 (UiIcons.flag, 문장과 같은 색·무늬).
+
 - **1.1.0** (전선 전쟁이 다시 기본, 설정 "전쟁: 전선/묶음"). 1.1에서 새로 붙은 층:
   - scripts/sim/hoi_combat.gd: 공격·방어·돌파, 막은 공격 10%·못 막은 공격 40% 명중, 돌파 = 공격 ×0.8 + 충격 ×1.5 + 측면.
     campaign.gd `_blows`, `_drop_spent`(조직력 바닥난 사단 혼자 이탈). tests/test_hoi_combat.gd

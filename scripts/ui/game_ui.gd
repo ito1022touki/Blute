@@ -4406,6 +4406,32 @@ func _tab_overview(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 	if n.big_event_cooldown > 0:
 		v.add_child(UiTheme.label("큰 위기를 겪은 지 얼마 안 되어 %s 동안은 잠잠합니다." % sim.decades_text(n.big_event_cooldown), "Caption", true))
 	if own and not n.exiled:
+		# national project: where the production the stock cannot hold goes (NationProjects)
+		v.add_child(HSeparator.new())
+		v.add_child(UiTheme.label("나라 사업", "Lead"))
+		v.add_child(UiTheme.label("생산이 가득 차서 쌓아 둘 수 없는 만큼이 이 사업에 들어갑니다. 버려지는 생산이 없습니다.", "Caption", true))
+		var cur := NationProjects.of(sim, n.id)
+		var prow := HFlowContainer.new()
+		prow.add_theme_constant_override("h_separation", 6)
+		prow.add_theme_constant_override("v_separation", 6)
+		v.add_child(prow)
+		for pidk in NationProjects.LIST:
+			var pk: String = pidk
+			var pb := UiTheme.button(("● " if pk == cur else "") + String(NationProjects.NAMES[pk]))
+			pb.tooltip_text = String(NationProjects.DESCS[pk])
+			pb.focus_mode = Control.FOCUS_NONE
+			if pk == cur:
+				pb.add_theme_color_override("font_color", UiTheme.GILT)
+			pb.pressed.connect(func():
+				NationProjects.choose(sim, n.id, pk)
+				toast("나라 사업: %s" % NationProjects.NAMES[pk])
+				refresh())
+			prow.add_child(pb)
+		if n.last.has("project"):
+			var did := String(n.last.get("project_did", ""))
+			v.add_child(UiTheme.label("지난번: 남은 생산 %.1f → %s%s" % [float(n.last.get("project_spill", 0.0)), NationProjects.NAMES.get(String(n.last["project"]), ""), (" (%s)" % did) if did != "" else ""], "Caption", true))
+		else:
+			v.add_child(UiTheme.label("아직 남는 생산이 없습니다. 생산이 가득 차면 사업이 시작됩니다.", "Caption", true))
 		v.add_child(HSeparator.new())
 		v.add_child(UiTheme.label("대응책", "Lead"))
 		if n.response_cooldown > 0:
