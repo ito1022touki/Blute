@@ -7,6 +7,9 @@
 
 - **1.2.0**: scripts/sim/nation_projects.gd. 생산 한도(40 + 생산×6)를 넘는 그달 생산이 나라 사업으로 감
   (economy.gd process_month_part). 저장 키 "projects" {pick, bank}. AI는 늘 "알아서". tests/test_nation_projects.gd
+- 1.2.1: 후퇴선 수정 (fronts.gd set_fallback: 공격 중 사단 halt, atk 지움; _place_on_line: fb면 적 땅 위 사단도 이동;
+  _order: 전선 없는 군도 그린 후퇴선 지킴). tests/test_fallback.gd. 나라 사업 "도시 키우기" (sim.project_city, sim.city_growth,
+  cities.target_share "나라 사업으로 키움", 최대 +25%p).
 - 1.1.1: 부대 숫자판 왼쪽에 군기 (UiIcons.flag, 문장과 같은 색·무늬).
 
 - **1.1.0** (전선 전쟁이 다시 기본, 설정 "전쟁: 전선/묶음"). 1.1에서 새로 붙은 층:

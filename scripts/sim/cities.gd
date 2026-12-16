@@ -245,6 +245,10 @@ func target_share(pid: int, n: NationRegistry.Nation) -> Array:
 		if pid == n.capital:
 			parts.append(["수도", base * 0.8])
 			share += base * 0.8
+		var gr := float(sim.city_growth.get(pid, 0.0))
+		if gr > 0.0:
+			parts.append(["나라 사업으로 키움", gr])
+			share += gr
 		var fb := CityFounding.urban_bonus(sim, pid)
 		if fb > 0.0:
 			parts.append(["새로 세운 도시", base * fb])

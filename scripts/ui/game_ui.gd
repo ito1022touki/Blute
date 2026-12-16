@@ -4417,7 +4417,12 @@ func _tab_overview(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 		v.add_child(prow)
 		for pidk in NationProjects.LIST:
 			var pk: String = pidk
-			var pb := UiTheme.button(("● " if pk == cur else "") + String(NationProjects.NAMES[pk]))
+			var plabel := String(NationProjects.NAMES[pk])
+			if pk == "grow":
+				var gc := NationProjects.grow_city(sim, n.id)
+				if gc > 0:
+					plabel += ": " + sim.cities.town_name(gc)
+			var pb := UiTheme.button(("● " if pk == cur else "") + plabel)
 			pb.tooltip_text = String(NationProjects.DESCS[pk])
 			pb.focus_mode = Control.FOCUS_NONE
 			if pk == cur:

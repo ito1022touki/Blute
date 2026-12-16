@@ -7,18 +7,24 @@ extends RefCounted
 ##   scholars  학당 후원  the realm's research moves on
 ##   drill     군사 훈련  divisions gain experience, the least seasoned first
 ##   rites     제사와 축제 stability, and the army's grumbling eases
+##   grow      도시 키우기 one chosen city draws people: its towns' share rises
+##             for good (sim.city_growth) and settlers move in now
 ##   auto      알아서     each month the one most needed (hunger, unrest, war, else learning)
 ## The computer's realms always use "auto". Saved as sim.projects {nid: id}.
 
-const LIST := ["auto", "reclaim", "scholars", "drill", "rites"]
-const NAMES := {"auto": "알아서", "reclaim": "개간", "scholars": "학당 후원", "drill": "군사 훈련", "rites": "제사와 축제"}
+const LIST := ["auto", "reclaim", "scholars", "drill", "rites", "grow"]
+const NAMES := {"auto": "알아서", "reclaim": "개간", "scholars": "학당 후원", "drill": "군사 훈련", "rites": "제사와 축제", "grow": "도시 키우기"}
 const DESCS := {
 	"auto": "그달 가장 필요한 사업에 씁니다. 굶으면 개간, 흔들리면 제사, 전쟁 중이면 훈련, 그 밖에는 학당.",
 	"reclaim": "식량이 가장 모자란 땅을 일굽니다. 그 땅의 비옥도가 오릅니다 (지형의 1.6배까지).",
 	"scholars": "남는 생산으로 학자를 먹입니다. 생산 2가 연구 1이 됩니다.",
 	"drill": "사단을 훈련합니다. 경험이 가장 적은 사단부터 경험을 얻어 승급합니다.",
 	"rites": "제사와 축제를 엽니다. 안정이 오르고 군 불만이 줄어듭니다.",
+	"grow": "고른 도시 하나를 키웁니다. 사람들이 옮겨 와 도시가 커지고, 도시로 모이는 비율이 영영 오릅니다. 위대한 도시로 가는 길입니다. 도시 화면에서 고릅니다.",
 }
+const GROW_SHARE := 0.0005    ## lasting urban share per point of production
+const GROW_SHARE_MAX := 0.25
+const GROW_K := 0.05          ## thousands who move into the town now, per point
 const FERT_PER := 0.004       ## fertility per point of production
 const FERT_MAX := 1.6         ## times the terrain's own
 const RES_PER := 0.5
@@ -67,6 +73,8 @@ static func spend(sim: Simulation, n, spill: float) -> String:
 			said = "연구 +%.1f" % (spill * RES_PER)
 		"drill":
 			said = _drill(sim, n, spill)
+		"grow":
+			said = _grow(sim, n, spill)
 		"rites":
 			n.stability = minf(100.0, n.stability + spill * STAB_PER)
 			n.discontent = maxf(0.0, n.discontent - spill * DISC_PER)
@@ -75,6 +83,31 @@ static func spend(sim: Simulation, n, spill: float) -> String:
 	n.last["project_spill"] = snappedf(spill, 0.1)
 	n.last["project_did"] = said
 	return said
+
+
+## The city the realm grows (its capital if none was chosen or the chosen is lost).
+static func grow_city(sim: Simulation, nid: int) -> int:
+	var pid := int(sim.project_city.get(nid, 0))
+	if pid > 0 and pid < sim.controller.size() and sim.nations.owner_of[pid] == nid:
+		return pid
+	var n := sim.nation(nid)
+	return n.capital if n != null and n.capital > 0 and sim.nations.owner_of[n.capital] == nid else -1
+
+
+static func choose_city(sim: Simulation, nid: int, pid: int) -> void:
+	sim.project_city[nid] = pid
+	sim.projects[nid] = "grow"
+
+
+static func _grow(sim: Simulation, n, spill: float) -> String:
+	var pid := grow_city(sim, n.id)
+	if pid <= 0:
+		sim.economy._research(n, spill * RES_PER)
+		return "연구 +%.1f (키울 도시 없음)" % (spill * RES_PER)
+	sim.city_growth[pid] = minf(float(sim.city_growth.get(pid, 0.0)) + spill * GROW_SHARE, GROW_SHARE_MAX)
+	var moved := spill * GROW_K
+	sim.urban[pid] = minf(sim.urban[pid] + moved, sim.pop[pid] * 0.9)
+	return "%s +%d명" % [sim.cities.town_name(pid), int(round(moved * 1000.0))]
 
 
 static func _reclaim(sim: Simulation, n, spill: float) -> String:
@@ -121,14 +154,28 @@ static func to_dict(sim: Simulation) -> Dictionary:
 	var bank := {}
 	for k in sim.project_bank:
 		bank[str(k)] = snappedf(float(sim.project_bank[k]), 0.01)
-	return {"pick": pick, "bank": bank}
+	var city := {}
+	for k in sim.project_city:
+		city[str(k)] = int(sim.project_city[k])
+	var grown := {}
+	for k in sim.city_growth:
+		grown[str(k)] = snappedf(float(sim.city_growth[k]), 0.0001)
+	return {"pick": pick, "bank": bank, "city": city, "grown": grown}
 
 
 ## An old save has no projects: every realm starts on "auto".
 static func load_dict(sim: Simulation, d: Dictionary) -> void:
 	sim.projects = {}
 	sim.project_bank = {}
+	sim.project_city = {}
+	sim.city_growth = {}
 	for k in d.get("pick", {}):
 		sim.projects[int(k)] = String(d["pick"][k])
 	for k in d.get("bank", {}):
 		sim.project_bank[int(k)] = float(d["bank"][k])
+	sim.project_city = {}
+	for k in d.get("city", {}):
+		sim.project_city[int(k)] = int(d["city"][k])
+	sim.city_growth = {}
+	for k in d.get("grown", {}):
+		sim.city_growth[int(k)] = float(d["grown"][k])

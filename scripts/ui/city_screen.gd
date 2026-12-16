@@ -146,6 +146,18 @@ static func fill(ui, pid: int, root: VBoxContainer) -> void:
 				"이름은 땅과 우리 민족에 따라 정해집니다.%s" % (("\n\n" + fwhy) if fwhy != "" else ""), fwhy == "", func():
 					CityFounding.found(sim, sim.player_nation(), pid)
 					redo.call()))
+	# --- the national project can grow this city (NationProjects "grow")
+	if ours:
+		var growing := NationProjects.of(sim, me.id) == "grow" and NationProjects.grow_city(sim, me.id) == pid
+		var gsh := float(sim.city_growth.get(pid, 0.0))
+		if growing:
+			root.add_child(_ink("나라 사업으로 키우는 중: 남는 생산이 이 도시로 사람을 모읍니다 (도시화 +%d%%, 최대 +%d%%)" % [int(round(gsh * 100.0)), int(NationProjects.GROW_SHARE_MAX * 100.0)], 14, INK_GOOD))
+		else:
+			if gsh > 0.0:
+				root.add_child(_ink("예전 나라 사업으로 도시화 +%d%%" % int(round(gsh * 100.0)), 13, INK_DIM))
+			root.add_child(_btn("이 도시를 나라 사업으로 키우기", "나라 사업을 '도시 키우기'로 바꾸고 이 도시를 고릅니다.\n생산이 가득 차서 남는 만큼이 이 도시로 사람을 모읍니다.", true, func():
+				NationProjects.choose_city(sim, sim.player_nation().id, pid)
+				redo.call()))
 	# --- what is being built, buying, the queue
 	root.add_child(_head("공사"))
 	var item := sim.build_item[pid]

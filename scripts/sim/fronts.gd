@@ -540,9 +540,21 @@ func set_fallback(a: Dictionary, on: bool) -> void:
 	a["fb"] = on
 	if on:
 		a["go"] = false
+		# falling back means now: attacks are called off and the men walk back,
+		# also those standing on land they took
+		for u in units_in(a):
+			if sim.campaign.in_fight(u) and int(u["p"]) != _fight_pid(u):
+				sim.campaign.halt(u)
+			u.erase("atk")
 	for u in units_in(a):
 		u.erase("fsu")
 	_order(a)
+
+
+## The province a division is fighting for (its own when it is defending).
+func _fight_pid(u: Dictionary) -> int:
+	var path: Array = u["path"]
+	return int(path[0]) if not path.is_empty() else int(u["p"])
 
 
 # ------------------------------------------------------------------ the day
@@ -599,7 +611,12 @@ func _order(a: Dictionary) -> void:
 	var nid := int(a["n"])
 	var vs := int(a["vs"])
 	var us := units_in(a)
-	if us.is_empty() or vs == 0:
+	if us.is_empty():
+		return
+	if vs == 0:
+		# no front: a painted fallback line is still held
+		if bool(a["fb"]) and not (a.get("fbl", []) as Array).is_empty():
+			_place_on_line(a, us, army_fallback(a))
 		return
 	for u in us:
 		if u.has("atk") and (u["path"] as Array).is_empty() and not sim.campaign.in_fight(u):
@@ -755,10 +772,12 @@ func _place_on_line(a: Dictionary, us: Array, line: Array) -> void:
 	var worn := []
 	var fit := 0
 	for u in us:
+		if bool(a["fb"]):
+			u.erase("atk")           # falling back: no one stays behind to strike
 		if not _ready(u) or u.has("atk"):
 			continue
-		if _hostile(nid, sim.controller[int(u["p"])], 0) and (u["path"] as Array).is_empty():
-			continue      # standing on enemy land it took: it lays siege there until the town falls
+		if _hostile(nid, sim.controller[int(u["p"])], 0) and (u["path"] as Array).is_empty() and not bool(a["fb"]):
+			continue      # standing on enemy land it took: it lays siege there until the town falls (not when falling back)
 		if ai and ArmyAI.weak(sim, u):
 			worn.append(u)
 			continue

@@ -97,6 +97,18 @@ func _initialize() -> void:
 	await process_frame
 	check(sim.has_building(pid, String(sim.rules.buildings[item]["id"])) and rom.gold < g0, "bought: the building stands, gold spent")
 	check(CityWorks.queue_of(sim, pid).is_empty() and sim.build_item[pid] >= 0, "the queued one started")
+	# grow this city with the national project
+	ui._clear(ui._dialog_layer)
+	CityScreen.open(ui, pid)
+	await process_frame
+	scr = find_screen(ui._dialog_layer)
+	var gb = buttons(scr, []).filter(func(b): return String((b as Button).text).contains("나라 사업으로 키우기"))
+	check(gb.size() == 1, "the screen offers to grow the city")
+	(gb[0] as Button).pressed.emit()
+	await process_frame
+	check(NationProjects.of(sim, rom.id) == "grow" and NationProjects.grow_city(sim, rom.id) == pid, "pressing it sets the project on this city")
+	scr = find_screen(ui._dialog_layer)
+	check(" | ".join(texts(scr, [])).contains("키우는 중"), "and the screen says it is being grown")
 	# a province with no town: the screen offers a new city
 	var bare := -1
 	for p in sim.provinces_of(rom.id):

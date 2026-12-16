@@ -62,6 +62,32 @@ func _init() -> void:
 	sim.economy.process_month_part(me.id % Simulation.DAYS_PER_MONTH)
 	check(float(me.last.get("project_spill", 0.0)) <= add + 0.2, "a stock far over the limit spills no more than a month's production")
 	check(xp1 > xp0, "군사 훈련 gave experience (%d -> %d)" % [xp0, xp1])
+	# grow: a chosen city draws people, for good
+	var gpid := -1
+	for pid in sim.provinces_of(me.id):
+		if pid != me.capital and not sim.cities.cities_in(pid).is_empty() and sim.pop[pid] > 20.0:
+			gpid = pid
+			break
+	check(gpid > 0, "a city of ours besides the capital")
+	check(NationProjects.grow_city(sim, me.id) == me.capital, "with none chosen, the capital is the one grown")
+	NationProjects.choose_city(sim, me.id, gpid)
+	check(NationProjects.of(sim, me.id) == "grow" and NationProjects.grow_city(sim, me.id) == gpid, "choosing a city sets 도시 키우기 on it")
+	var u0: float = sim.urban[gpid]
+	var t0 := float(sim.cities.target_share(gpid, me)[0])
+	for i in 12:
+		_month(sim, me)
+	check(sim.urban[gpid] > u0, "people moved in (%.1f -> %.1f thousand)" % [u0, sim.urban[gpid]])
+	var t1 := float(sim.cities.target_share(gpid, me)[0])
+	check(t1 > t0, "its towns' share rises for good (%.3f -> %.3f)" % [t0, t1])
+	var named := false
+	for p in sim.cities.target_share(gpid, me)[1]:
+		if String(p[0]) == "나라 사업으로 키움":
+			named = true
+	check(named, "the city's growth says why")
+	sim.city_growth[gpid] = 9.0
+	_month(sim, me)
+	check(float(sim.city_growth[gpid]) <= NationProjects.GROW_SHARE_MAX, "the lasting share has a ceiling")
+	sim.city_growth[gpid] = 0.05
 	# auto picks what is needed
 	NationProjects.choose(sim, me.id, "auto")
 	me.stability = 20.0
@@ -82,6 +108,7 @@ func _init() -> void:
 	var s2 := Simulation.new()
 	s2.setup()
 	check(s2.load_from("user://np.json") == OK and NationProjects.of(s2, me.id) == "drill", "the choice is kept")
+	check(NationProjects.grow_city(s2, me.id) == gpid and is_equal_approx(float(s2.city_growth.get(gpid, 0.0)), 0.05), "the grown city and its share are kept")
 	var d := sim.to_dict()
 	d.erase("projects")
 	var f := FileAccess.open("user://np_old.json", FileAccess.WRITE)

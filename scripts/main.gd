@@ -2836,6 +2836,10 @@ func _army_pick_at(pid: int) -> void:
 	if a.is_empty():
 		return
 	if kind == "fallback":
+		if int(a["vs"]) == 0:
+			ui.toast("%s에는 전선이 없어 '한 칸 뒤'를 알 수 없습니다. 후퇴선을 내 땅 위로 끌어서 그려 주세요" % a["name"])
+			_army_pick = "fallback"
+			return
 		_push_undo(a)
 		a.erase("fbl")
 		sim.fronts.set_fallback(a, true)

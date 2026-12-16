@@ -60,3 +60,4 @@ test_people_traits.gd
 test_city_founding.gd
 test_city_screen.gd
 test_nation_projects.gd
+test_fallback.gd

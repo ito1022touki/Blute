@@ -72,6 +72,8 @@ var pop_cap := PackedFloat32Array()    ## base carrying capacity (thousands)
 var urban := PackedFloat32Array()      ## thousands living in the province's towns (part of pop)
 var projects := {}           ## nid -> national project for spare production (NationProjects)
 var project_bank := {}       ## nid -> drill experience not yet given out
+var project_city := {}       ## nid -> the city its "도시 키우기" grows
+var city_growth := {}        ## pid -> lasting urban share a realm's project added
 var fertility := PackedFloat32Array()  ## food per farming thousand, see Economy.fertility
 var controller := PackedInt32Array()   ## who holds it now (differs from owner when occupied)
 var buildings := PackedInt32Array()    ## bit mask, bit = Rules.buildings index
@@ -244,6 +246,8 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 	build_queue = {}
 	projects = {}
 	project_bank = {}
+	project_city = {}
+	city_growth = {}
 	core = PackedInt32Array()
 	core.resize(n_prov)
 	siege = PackedInt32Array()
