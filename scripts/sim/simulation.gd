@@ -817,6 +817,9 @@ func check_conditions(n: NationRegistry.Nation, cond: Dictionary) -> bool:
 			"turn_min":
 				if turn < int(v):
 					return false
+			"min_year":
+				if year < float(v):
+					return false
 			"exiled":
 				if n.exiled != bool(v):
 					return false

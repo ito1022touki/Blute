@@ -102,7 +102,15 @@
      "note": "일본 열도의 여러 작은 나라"
     }
    ],
-   "later": [],
+   "later": [
+    {
+     "name": "야마토",
+     "year": 250,
+     "from": "WAA",
+     "rel": "regime",
+     "note": "기나이의 대왕 아래 하나로 묶인 왜"
+    }
+   ],
    "culture": [
     "east_asia"
    ]

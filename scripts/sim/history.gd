@@ -55,6 +55,12 @@ const TRANSFORMS := [
 	 "name": "고구려", "name_en": "Goguryeo", "ruler": "주몽", "age": 22, "trait": "",
 	 "keep": "고조선의 이름을 지킨다",
 	 "bonus": {"id": "hist_goguryeo", "name": "기마 전사의 나라", "turns": 0, "stats": {"manpower": 0.2, "combat": 0.1}}},
+	{"id": "hist_yamato", "tag": "WAA", "succession": "regime", "year": 250, "cond": {"min_provinces": 24},
+	 "title": "야마토의 대왕",
+	 "desc": "기나이의 왕이 열도의 여러 나라 위에 섰습니다. 그를 대왕으로 받들면 작은 나라들의 왜는 하나의 왕권, 야마토가 됩니다.",
+	 "name": "야마토", "name_en": "Yamato", "ruler": "스진", "age": 40, "trait": "",
+	 "keep": "작은 나라들의 연합으로 남는다",
+	 "bonus": {"id": "hist_yamato", "name": "야마토 왕권", "turns": 0, "stats": {"tax": 0.1, "manpower": 0.15, "stability": 1}}},
 	{"id": "hist_sasanian", "tag": "PAR", "year": 200, "cond": {},
 	 "title": "페르시아의 부활",
 	 "desc": "파르스의 한 가문이 아르사케스 왕실에 맞섰습니다. 옛 페르시아의 이름을 다시 내건 그들을 따르면 새 제국이 열립니다.",
@@ -146,8 +152,9 @@ func _def(tid: String) -> Dictionary:
 ## The realm takes its new name, ruler and strengths. Borders stay as they are.
 func transform(n: NationRegistry.Nation, tid: String) -> void:
 	var t := _def(tid)
-	if t.is_empty():
+	if t.is_empty() or n.name == String(t["name"]):
 		return
+	done[tid] = true       # a 노선 step can bring it early: then the turning point does not come again
 	var old := n.name
 	n.name = String(t["name"])
 	sim.ethnicity.record_rename(n.id, old, String(t.get("succession", "dynasty")))

@@ -1,0 +1,3013 @@
+{
+ "_comment": "Nation route sets, one per realm, merged over routes.json by Rules.load (same rules as there). Generated from tools/gen_routes_nations.py.",
+ "sets": {
+  "WAA": {
+   "name": "왜의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "wa_rice",
+     "name": "벼농사의 확산",
+     "desc": "바다 건너온 논농사가 섬 곳곳으로 퍼진다.",
+     "turns": 2,
+     "effects": {
+      "pop_growth": 0.04,
+      "modifier": {
+       "id": "wa_rice",
+       "name": "논농사",
+       "turns": 0,
+       "stats": {
+        "food": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "wa_iron",
+     "name": "바다 건너 쇠",
+     "desc": "변한과 가야에서 덩이쇠를 사 온다.",
+     "turns": 2,
+     "effects": {
+      "tech": "iron",
+      "relations_tag": {
+       "JIN": 15
+      },
+      "modifier": {
+       "id": "wa_iron",
+       "name": "덩이쇠 교역",
+       "turns": 0,
+       "stats": {
+        "production": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "wa_naguni",
+     "name": "노국의 금인",
+     "desc": "후한 황제에게 사신을 보내 금 도장을 받는다.",
+     "turns": 1,
+     "effects": {
+      "stability": 6,
+      "relations_tag": {
+       "HAN": 20
+      },
+      "modifier": {
+       "id": "wa_naguni",
+       "name": "한이 내린 금인",
+       "turns": 0,
+       "stats": {
+        "stability": 1
+       }
+      }
+     },
+     "requires_all": [
+      "wa_rice"
+     ]
+    },
+    {
+     "id": "wa_taran",
+     "name": "왜국대란",
+     "desc": "작은 나라들이 서로 다툰다. 힘으로 열도를 누르려 한다.",
+     "turns": 2,
+     "effects": {
+      "claims": "neighbors",
+      "units": 2,
+      "stability": -5,
+      "war_exhaustion": 5
+     },
+     "requires_all": [
+      "wa_iron"
+     ],
+     "excludes": [
+      "wa_himiko"
+     ],
+     "branch": true
+    },
+    {
+     "id": "wa_himiko",
+     "name": "히미코를 왕으로",
+     "desc": "여러 나라가 무녀 히미코를 함께 왕으로 세워 다툼을 끝낸다.",
+     "turns": 2,
+     "effects": {
+      "stability": 10,
+      "support": {
+       "theocracy": 12
+      },
+      "modifier": {
+       "id": "wa_himiko",
+       "name": "귀도의 여왕",
+       "turns": 0,
+       "stats": {
+        "stability": 2
+       }
+      }
+     },
+     "requires_all": [
+      "wa_naguni"
+     ],
+     "excludes": [
+      "wa_taran"
+     ],
+     "branch": true
+    },
+    {
+     "id": "wa_wei",
+     "name": "대륙에 사신을",
+     "desc": "대륙의 왕조에 조공하고 '친위왜왕'의 칭호를 받는다.",
+     "turns": 1,
+     "effects": {
+      "gold": 20,
+      "relations_tag": {
+       "HAN": 25
+      },
+      "modifier": {
+       "id": "wa_wei",
+       "name": "친위왜왕",
+       "turns": 0,
+       "stats": {
+        "tax": 0.08
+       }
+      }
+     },
+     "requires_any": [
+      "wa_himiko",
+      "wa_taran"
+     ]
+    },
+    {
+     "id": "wa_kofun",
+     "name": "거대한 무덤",
+     "desc": "앞은 네모, 뒤는 둥근 큰 무덤을 쌓아 왕의 힘을 보인다.",
+     "turns": 3,
+     "effects": {
+      "stability": 5,
+      "modifier": {
+       "id": "wa_kofun",
+       "name": "고분의 위세",
+       "turns": 0,
+       "stats": {
+        "stability": 1,
+        "manpower": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "wa_wei"
+     ]
+    },
+    {
+     "id": "wa_toraijin",
+     "name": "도래인을 받아들이다",
+     "desc": "반도에서 건너온 장인과 학자를 받아들인다.",
+     "turns": 2,
+     "effects": {
+      "tech": "writing",
+      "modifier": {
+       "id": "wa_toraijin",
+       "name": "도래인의 솜씨",
+       "turns": 0,
+       "stats": {
+        "research": 0.08,
+        "production": 0.1
+       }
+      }
+     },
+     "requires_any": [
+      "wa_iron",
+      "wa_naguni"
+     ]
+    },
+    {
+     "id": "wa_ships",
+     "name": "큰 배를 짓다",
+     "desc": "바다를 건너 싸우고 장사할 배를 짓는다.",
+     "turns": 2,
+     "effects": {
+      "build": "harbor",
+      "modifier": {
+       "id": "wa_ships",
+       "name": "바닷길",
+       "turns": 0,
+       "stats": {
+        "trade": 0.04,
+        "tax": 0.05
+       }
+      }
+     },
+     "requires_all": [
+      "wa_toraijin"
+     ]
+    },
+    {
+     "id": "wa_overseas",
+     "name": "바다 건너 출병",
+     "desc": "바다 건너 반도의 싸움에 끼어든다.",
+     "turns": 2,
+     "effects": {
+      "units": 3,
+      "claims": [
+       "JIN"
+      ],
+      "relations_tag": {
+       "JIN": -20,
+       "GJS": -15
+      }
+     },
+     "requires_all": [
+      "wa_ships"
+     ],
+     "excludes": [
+      "wa_peace"
+     ],
+     "branch": true
+    },
+    {
+     "id": "wa_peace",
+     "name": "반도와의 화친",
+     "desc": "반도의 나라와 혼인을 맺고 교역을 넓힌다.",
+     "turns": 1,
+     "effects": {
+      "relations_tag": {
+       "JIN": 30
+      },
+      "ally_tag": "JIN",
+      "modifier": {
+       "id": "wa_peace",
+       "name": "반도와의 화친",
+       "turns": 0,
+       "stats": {
+        "trade": 0.04
+       }
+      }
+     },
+     "requires_all": [
+      "wa_ships"
+     ],
+     "excludes": [
+      "wa_overseas"
+     ],
+     "branch": true
+    },
+    {
+     "id": "wa_yamato",
+     "name": "야마토 왕권",
+     "desc": "기나이의 왕이 여러 나라를 하나로 묶는다. 나라는 야마토가 된다.",
+     "turns": 3,
+     "effects": {
+      "transform": "hist_yamato",
+      "support": {
+       "monarchy": 12
+      },
+      "stability": 6
+     },
+     "requires_all": [
+      "wa_kofun"
+     ],
+     "conditions": {
+      "min_provinces": 24,
+      "min_year": 200
+     }
+    },
+    {
+     "id": "wa_five",
+     "name": "왜의 다섯 왕",
+     "desc": "남조에 거듭 사신을 보내 장군의 칭호를 받는다.",
+     "turns": 2,
+     "effects": {
+      "relations_tag": {
+       "HAN": 15
+      },
+      "modifier": {
+       "id": "wa_five",
+       "name": "다섯 왕의 칭호",
+       "turns": 0,
+       "stats": {
+        "combat": 0.05,
+        "tax": 0.05
+       }
+      }
+     },
+     "requires_all": [
+      "wa_yamato"
+     ]
+    }
+   ]
+  },
+  "SEL": {
+   "name": "셀레우코스의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "sel_satrap",
+     "name": "총독 체제 정비",
+     "desc": "넓은 땅을 총독들에게 나누어 다스린다.",
+     "turns": 2,
+     "effects": {
+      "stability": 6,
+      "modifier": {
+       "id": "sel_satrap",
+       "name": "총독 체제",
+       "turns": 0,
+       "stats": {
+        "tax": 0.08
+       }
+      }
+     }
+    },
+    {
+     "id": "sel_anabasis",
+     "name": "안티오코스의 원정",
+     "desc": "동방과 서방으로 대왕의 원정에 나선다.",
+     "turns": 2,
+     "effects": {
+      "units": 3,
+      "claims": "neighbors"
+     },
+     "requires_all": [
+      "sel_satrap"
+     ],
+     "excludes": [
+      "sel_apamea"
+     ],
+     "branch": true
+    },
+    {
+     "id": "sel_apamea",
+     "name": "아파메이아의 화약",
+     "desc": "로마와 강화하고 타우루스 너머를 내준다.",
+     "turns": 1,
+     "effects": {
+      "stability": 8,
+      "gold": -15,
+      "relations_tag": {
+       "ROM": 20
+      }
+     },
+     "requires_all": [
+      "sel_satrap"
+     ],
+     "excludes": [
+      "sel_anabasis"
+     ],
+     "branch": true
+    },
+    {
+     "id": "sel_poleis",
+     "name": "그리스 도시 세우기",
+     "desc": "새 도시마다 그리스 사람들을 불러 모은다.",
+     "turns": 2,
+     "effects": {
+      "pop_growth": 0.04,
+      "modifier": {
+       "id": "sel_poleis",
+       "name": "헬레니즘 도시",
+       "turns": 0,
+       "stats": {
+        "growth": 0.1,
+        "research": 0.05
+       }
+      }
+     }
+    },
+    {
+     "id": "sel_antioch",
+     "name": "안티오키아 확장",
+     "desc": "도읍을 넓히고 물길을 끌어온다.",
+     "turns": 2,
+     "effects": {
+      "build": "aqueduct",
+      "modifier": {
+       "id": "sel_antioch",
+       "name": "동방의 여왕",
+       "turns": 0,
+       "stats": {
+        "tax": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "sel_poleis"
+     ]
+    },
+    {
+     "id": "sel_elephants",
+     "name": "전투 코끼리 부대",
+     "desc": "인도에서 온 코끼리로 군을 꾸린다.",
+     "turns": 2,
+     "effects": {
+      "units": 2,
+      "modifier": {
+       "id": "sel_elephants",
+       "name": "코끼리 부대",
+       "turns": 0,
+       "stats": {
+        "combat": 0.08
+       }
+      }
+     },
+     "requires_any": [
+      "sel_anabasis",
+      "sel_satrap"
+     ]
+    },
+    {
+     "id": "sel_temples",
+     "name": "성전의 재물을 거두다",
+     "desc": "신전의 보물로 군비를 메운다.",
+     "turns": 1,
+     "effects": {
+      "gold": 25,
+      "discontent": 12,
+      "stability": -5
+     },
+     "requires_all": [
+      "sel_antioch"
+     ],
+     "excludes": [
+      "sel_gods"
+     ],
+     "branch": true
+    },
+    {
+     "id": "sel_gods",
+     "name": "여러 신을 받들다",
+     "desc": "땅마다의 신을 존중해 민심을 얻는다.",
+     "turns": 2,
+     "effects": {
+      "stability": 8,
+      "modifier": {
+       "id": "sel_gods",
+       "name": "신들의 평화",
+       "turns": 0,
+       "stats": {
+        "stability": 1
+       }
+      }
+     },
+     "requires_all": [
+      "sel_antioch"
+     ],
+     "excludes": [
+      "sel_temples"
+     ],
+     "branch": true
+    },
+    {
+     "id": "sel_east",
+     "name": "동방 총독령 되찾기",
+     "desc": "떨어져 나간 동방의 땅을 다시 요구한다.",
+     "turns": 2,
+     "effects": {
+      "claims": [
+       "PAR",
+       "BAC"
+      ],
+      "units": 2
+     },
+     "requires_any": [
+      "sel_elephants",
+      "sel_gods"
+     ]
+    },
+    {
+     "id": "sel_road",
+     "name": "왕의 길 재건",
+     "desc": "옛 페르시아의 큰 길을 다시 닦는다.",
+     "turns": 2,
+     "effects": {
+      "build": "road",
+      "modifier": {
+       "id": "sel_road",
+       "name": "왕의 길",
+       "turns": 0,
+       "stats": {
+        "trade": 0.04,
+        "tax": 0.05
+       }
+      }
+     },
+     "requires_any": [
+      "sel_east",
+      "sel_temples"
+     ]
+    }
+   ]
+  },
+  "MRY": {
+   "name": "마우리아의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "mry_arth",
+     "name": "아르타샤스트라",
+     "desc": "재상의 책에 따라 세금과 관리를 다스린다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "mry_arth",
+       "name": "아르타샤스트라",
+       "turns": 0,
+       "stats": {
+        "tax": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "mry_spies",
+     "name": "첩자의 그물",
+     "desc": "나라 곳곳에 눈과 귀를 둔다.",
+     "turns": 1,
+     "effects": {
+      "stability": 5,
+      "modifier": {
+       "id": "mry_spies",
+       "name": "첩자의 그물",
+       "turns": 0,
+       "stats": {
+        "defense": 0.15
+       }
+      }
+     },
+     "requires_all": [
+      "mry_arth"
+     ]
+    },
+    {
+     "id": "mry_kalinga",
+     "name": "칼링가 원정",
+     "desc": "동쪽 바닷가의 칼링가를 친다.",
+     "turns": 2,
+     "effects": {
+      "units": 3,
+      "claims": [
+       "KAL"
+      ],
+      "discontent": 10
+     },
+     "requires_all": [
+      "mry_arth"
+     ],
+     "excludes": [
+      "mry_dhamma"
+     ],
+     "branch": true
+    },
+    {
+     "id": "mry_dhamma",
+     "name": "다르마의 통치",
+     "desc": "전쟁을 뉘우치고 법으로 다스리겠다고 새긴다.",
+     "turns": 2,
+     "effects": {
+      "stability": 12,
+      "support": {
+       "theocracy": 8
+      },
+      "modifier": {
+       "id": "mry_dhamma",
+       "name": "다르마",
+       "turns": 0,
+       "stats": {
+        "stability": 2
+       }
+      }
+     },
+     "requires_all": [
+      "mry_arth"
+     ],
+     "excludes": [
+      "mry_kalinga"
+     ],
+     "branch": true
+    },
+    {
+     "id": "mry_pillars",
+     "name": "칙령 석주",
+     "desc": "왕의 말씀을 돌기둥에 새겨 곳곳에 세운다.",
+     "turns": 2,
+     "effects": {
+      "build": "temple",
+      "modifier": {
+       "id": "mry_pillars",
+       "name": "칙령 석주",
+       "turns": 0,
+       "stats": {
+        "research": 0.05
+       }
+      }
+     },
+     "requires_all": [
+      "mry_dhamma"
+     ]
+    },
+    {
+     "id": "mry_road",
+     "name": "북쪽 큰길",
+     "desc": "갠지스에서 서북까지 큰길을 닦는다.",
+     "turns": 2,
+     "effects": {
+      "build": "road",
+      "modifier": {
+       "id": "mry_road",
+       "name": "북쪽 큰길",
+       "turns": 0,
+       "stats": {
+        "trade": 0.04,
+        "tax": 0.05
+       }
+      }
+     }
+    },
+    {
+     "id": "mry_elephants",
+     "name": "코끼리 군단",
+     "desc": "수천 마리 코끼리로 군을 꾸린다.",
+     "turns": 2,
+     "effects": {
+      "units": 2,
+      "modifier": {
+       "id": "mry_elephants",
+       "name": "코끼리 군단",
+       "turns": 0,
+       "stats": {
+        "combat": 0.08
+       }
+      }
+     },
+     "requires_any": [
+      "mry_kalinga",
+      "mry_spies"
+     ]
+    },
+    {
+     "id": "mry_stupa",
+     "name": "불탑을 세우다",
+     "desc": "부처의 사리를 나누어 탑을 세운다.",
+     "turns": 2,
+     "effects": {
+      "stability": 6,
+      "modifier": {
+       "id": "mry_stupa",
+       "name": "불탑",
+       "turns": 0,
+       "stats": {
+        "growth": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "mry_pillars"
+     ]
+    },
+    {
+     "id": "mry_sangha",
+     "name": "승가를 보살피다",
+     "desc": "승려들의 공동체를 후원한다.",
+     "turns": 1,
+     "effects": {
+      "support": {
+       "theocracy": 10
+      },
+      "discontent": -10
+     },
+     "requires_all": [
+      "mry_stupa"
+     ]
+    },
+    {
+     "id": "mry_generals",
+     "name": "장군들의 충성",
+     "desc": "군의 녹봉을 올려 장군들을 붙잡는다.",
+     "turns": 1,
+     "effects": {
+      "manpower": 20,
+      "modifier": {
+       "id": "mry_generals",
+       "name": "장군들의 충성",
+       "turns": 0,
+       "stats": {
+        "discipline": 0.03
+       }
+      }
+     },
+     "requires_any": [
+      "mry_elephants",
+      "mry_sangha"
+     ]
+    }
+   ]
+  },
+  "XIO": {
+   "name": "흉노의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "xio_modu",
+     "name": "울리는 화살",
+     "desc": "묵특의 명적으로 군을 하나로 묶는다.",
+     "turns": 1,
+     "effects": {
+      "stability": 5,
+      "modifier": {
+       "id": "xio_modu",
+       "name": "울리는 화살",
+       "turns": 0,
+       "stats": {
+        "discipline": 0.03,
+        "combat": 0.05
+       }
+      }
+     }
+    },
+    {
+     "id": "xio_24",
+     "name": "스물네 장",
+     "desc": "좌우 현왕과 스물네 장으로 초원을 나눈다.",
+     "turns": 2,
+     "effects": {
+      "stability": 8,
+      "modifier": {
+       "id": "xio_24",
+       "name": "스물네 장",
+       "turns": 0,
+       "stats": {
+        "manpower": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "xio_modu"
+     ]
+    },
+    {
+     "id": "xio_baideng",
+     "name": "백등산 포위",
+     "desc": "한의 황제를 산 위에 가둔다.",
+     "turns": 2,
+     "effects": {
+      "units": 3,
+      "claims": [
+       "HAN"
+      ]
+     },
+     "requires_all": [
+      "xio_modu"
+     ],
+     "excludes": [
+      "xio_heqin"
+     ],
+     "branch": true
+    },
+    {
+     "id": "xio_heqin",
+     "name": "화친을 받다",
+     "desc": "한의 공주와 비단, 곡식을 해마다 받는다.",
+     "turns": 1,
+     "effects": {
+      "gold": 25,
+      "relations_tag": {
+       "HAN": 20
+      },
+      "modifier": {
+       "id": "xio_heqin",
+       "name": "화친의 공물",
+       "turns": 0,
+       "stats": {
+        "tax": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "xio_modu"
+     ],
+     "excludes": [
+      "xio_baideng"
+     ],
+     "branch": true
+    },
+    {
+     "id": "xio_yuezhi",
+     "name": "월지를 몰아내다",
+     "desc": "서쪽의 월지를 쳐서 하서를 차지한다.",
+     "turns": 2,
+     "effects": {
+      "claims": [
+       "YUE"
+      ],
+      "units": 2
+     },
+     "requires_all": [
+      "xio_24"
+     ]
+    },
+    {
+     "id": "xio_west",
+     "name": "서역을 거느리다",
+     "desc": "오아시스 나라들에게서 세금을 거둔다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "xio_west",
+       "name": "동복도위",
+       "turns": 0,
+       "stats": {
+        "trade": 0.04,
+        "tax": 0.08
+       }
+      }
+     },
+     "requires_any": [
+      "xio_yuezhi"
+     ]
+    },
+    {
+     "id": "xio_herds",
+     "name": "말 떼를 늘리다",
+     "desc": "목초지를 나누어 말과 양을 불린다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "xio_herds",
+       "name": "큰 말 떼",
+       "turns": 0,
+       "stats": {
+        "manpower": 0.15,
+        "food": 0.08
+       }
+      }
+     },
+     "requires_any": [
+      "xio_24",
+      "xio_heqin"
+     ]
+    },
+    {
+     "id": "xio_south",
+     "name": "남쪽으로 귀부",
+     "desc": "남쪽 무리가 한에 붙어 살길을 찾는다.",
+     "turns": 1,
+     "effects": {
+      "stability": 10,
+      "relations_tag": {
+       "HAN": 30
+      },
+      "support": {
+       "monarchy": 8
+      }
+     },
+     "requires_any": [
+      "xio_herds",
+      "xio_west"
+     ],
+     "excludes": [
+      "xio_north"
+     ],
+     "branch": true,
+     "conditions": {
+      "max_stability": 45
+     }
+    },
+    {
+     "id": "xio_north",
+     "name": "북쪽 초원을 지키다",
+     "desc": "한에 굽히지 않고 고비 북쪽을 지킨다.",
+     "turns": 2,
+     "effects": {
+      "units": 2,
+      "modifier": {
+       "id": "xio_north",
+       "name": "초원의 기개",
+       "turns": 0,
+       "stats": {
+        "combat": 0.05
+       }
+      }
+     },
+     "requires_any": [
+      "xio_herds",
+      "xio_west"
+     ],
+     "excludes": [
+      "xio_south"
+     ],
+     "branch": true
+    },
+    {
+     "id": "xio_chanyu",
+     "name": "하늘의 아들 선우",
+     "desc": "탱리고도선우의 이름으로 모든 활 쏘는 백성을 다스린다.",
+     "turns": 2,
+     "effects": {
+      "stability": 6,
+      "support": {
+       "tribal": 10
+      },
+      "modifier": {
+       "id": "xio_chanyu",
+       "name": "탱리고도선우",
+       "turns": 0,
+       "stats": {
+        "stability": 1
+       }
+      }
+     },
+     "requires_any": [
+      "xio_west",
+      "xio_north",
+      "xio_south"
+     ]
+    }
+   ]
+  },
+  "PTO": {
+   "name": "프톨레마이오스의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "pto_pharos",
+     "name": "등대의 항구",
+     "desc": "알렉산드리아 항구를 넓히고 등불을 밝힌다.",
+     "turns": 2,
+     "effects": {
+      "build": "harbor",
+      "modifier": {
+       "id": "pto_pharos",
+       "name": "알렉산드리아 항구",
+       "turns": 0,
+       "stats": {
+        "trade": 0.04
+       }
+      }
+     }
+    },
+    {
+     "id": "pto_museum",
+     "name": "무세이온",
+     "desc": "학자들을 불러 모아 책을 모은다.",
+     "turns": 2,
+     "effects": {
+      "build": "library",
+      "modifier": {
+       "id": "pto_museum",
+       "name": "무세이온",
+       "turns": 0,
+       "stats": {
+        "research": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "pto_grain",
+     "name": "나일의 곡식",
+     "desc": "범람한 강가의 밀을 거두어 바다 건너 판다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "pto_grain",
+       "name": "나일의 곡식",
+       "turns": 0,
+       "stats": {
+        "food": 0.15,
+        "tax": 0.05
+       }
+      }
+     }
+    },
+    {
+     "id": "pto_priests",
+     "name": "이집트 사제와 손잡다",
+     "desc": "사제들의 회의에 땅과 특권을 돌려준다.",
+     "turns": 1,
+     "effects": {
+      "stability": 8,
+      "support": {
+       "theocracy": 8
+      }
+     },
+     "requires_any": [
+      "pto_grain",
+      "pto_museum"
+     ],
+     "excludes": [
+      "pto_greek"
+     ],
+     "branch": true
+    },
+    {
+     "id": "pto_greek",
+     "name": "그리스인의 궁정",
+     "desc": "궁정과 군을 그리스 사람만으로 채운다.",
+     "turns": 1,
+     "effects": {
+      "discontent": 10,
+      "modifier": {
+       "id": "pto_greek",
+       "name": "그리스인의 궁정",
+       "turns": 0,
+       "stats": {
+        "manpower": 0.1
+       }
+      }
+     },
+     "requires_any": [
+      "pto_grain",
+      "pto_museum"
+     ],
+     "excludes": [
+      "pto_priests"
+     ],
+     "branch": true
+    },
+    {
+     "id": "pto_native",
+     "name": "이집트인 병사",
+     "desc": "이집트 사람들에게도 창을 쥐어 준다.",
+     "turns": 2,
+     "effects": {
+      "units": 2,
+      "modifier": {
+       "id": "pto_native",
+       "name": "이집트인 병사",
+       "turns": 0,
+       "stats": {
+        "manpower": 0.2
+       }
+      }
+     },
+     "requires_all": [
+      "pto_priests"
+     ]
+    },
+    {
+     "id": "pto_navy",
+     "name": "큰 함대",
+     "desc": "파로스 앞바다에 큰 배들을 띄운다.",
+     "turns": 2,
+     "effects": {
+      "units": 2,
+      "modifier": {
+       "id": "pto_navy",
+       "name": "큰 함대",
+       "turns": 0,
+       "stats": {
+        "defense": 0.15
+       }
+      }
+     },
+     "requires_all": [
+      "pto_pharos"
+     ]
+    },
+    {
+     "id": "pto_red",
+     "name": "홍해 교역",
+     "desc": "홍해의 항구로 인도의 향료를 들여온다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "pto_red",
+       "name": "홍해 교역",
+       "turns": 0,
+       "stats": {
+        "trade": 0.04,
+        "tax": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "pto_grain"
+     ]
+    },
+    {
+     "id": "pto_rome",
+     "name": "로마의 벗",
+     "desc": "원로원에 선물을 보내 로마의 벗이 된다.",
+     "turns": 1,
+     "effects": {
+      "stability": 5,
+      "relations_tag": {
+       "ROM": 25
+      }
+     },
+     "requires_any": [
+      "pto_navy",
+      "pto_museum"
+     ]
+    },
+    {
+     "id": "pto_queen",
+     "name": "여왕의 꿈",
+     "desc": "옛 왕국의 땅을 다시 요구한다.",
+     "turns": 2,
+     "effects": {
+      "claims": "neighbors",
+      "modifier": {
+       "id": "pto_queen",
+       "name": "여왕의 꿈",
+       "turns": 0,
+       "stats": {
+        "combat": 0.05
+       }
+      }
+     },
+     "requires_all": [
+      "pto_rome",
+      "pto_red"
+     ]
+    }
+   ]
+  },
+  "CAR": {
+   "name": "카르타고의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "car_barca",
+     "name": "바르카 가문의 히스파니아",
+     "desc": "은광과 병사가 있는 히스파니아로 나아간다.",
+     "turns": 2,
+     "effects": {
+      "units": 2,
+      "claims": [
+       "CLT",
+       "LUS"
+      ]
+     }
+    },
+    {
+     "id": "car_sufete",
+     "name": "수페스의 개혁",
+     "desc": "한니발이 관리의 부정을 쳐내고 세금을 바로잡는다.",
+     "turns": 2,
+     "effects": {
+      "stability": 8,
+      "modifier": {
+       "id": "car_sufete",
+       "name": "수페스의 개혁",
+       "turns": 0,
+       "stats": {
+        "tax": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "car_pay",
+     "name": "배상금을 갚다",
+     "desc": "로마에 진 빚을 일찍 갚아 평화를 산다.",
+     "turns": 1,
+     "effects": {
+      "gold": -20,
+      "stability": 5,
+      "relations_tag": {
+       "ROM": 25
+      }
+     },
+     "requires_all": [
+      "car_sufete"
+     ],
+     "excludes": [
+      "car_revenge"
+     ],
+     "branch": true
+    },
+    {
+     "id": "car_revenge",
+     "name": "복수를 준비하다",
+     "desc": "몰래 군을 기르고 로마를 노린다.",
+     "turns": 2,
+     "effects": {
+      "units": 3,
+      "claims": [
+       "ROM"
+      ],
+      "modifier": {
+       "id": "car_revenge",
+       "name": "복수의 맹세",
+       "turns": 0,
+       "stats": {
+        "manpower": 0.1
+       }
+      }
+     },
+     "requires_any": [
+      "car_sufete",
+      "car_barca"
+     ],
+     "excludes": [
+      "car_pay"
+     ],
+     "branch": true
+    },
+    {
+     "id": "car_cothon",
+     "name": "원형 군항",
+     "desc": "둥근 군항에 배들을 숨긴다.",
+     "turns": 2,
+     "effects": {
+      "build": "harbor",
+      "modifier": {
+       "id": "car_cothon",
+       "name": "코톤",
+       "turns": 0,
+       "stats": {
+        "trade": 0.04
+       }
+      }
+     }
+    },
+    {
+     "id": "car_mago",
+     "name": "마고의 농서",
+     "desc": "큰 농장의 법을 책으로 엮는다.",
+     "turns": 2,
+     "effects": {
+      "tech": "agriculture",
+      "modifier": {
+       "id": "car_mago",
+       "name": "마고의 농서",
+       "turns": 0,
+       "stats": {
+        "food": 0.1,
+        "tax": 0.05
+       }
+      }
+     }
+    },
+    {
+     "id": "car_merc",
+     "name": "용병을 사다",
+     "desc": "리비아와 발레아레스의 용병을 부른다.",
+     "turns": 1,
+     "effects": {
+      "units": 3,
+      "gold": -15
+     },
+     "requires_any": [
+      "car_barca",
+      "car_revenge"
+     ]
+    },
+    {
+     "id": "car_numidia",
+     "name": "누미디아와 화해",
+     "desc": "이웃 누미디아와 국경을 정한다.",
+     "turns": 1,
+     "effects": {
+      "relations_tag": {
+       "NUM": 30
+      }
+     },
+     "requires_any": [
+      "car_pay",
+      "car_mago"
+     ]
+    },
+    {
+     "id": "car_trade",
+     "name": "서지중해의 상인",
+     "desc": "바다 건너 모든 항구에 상관을 둔다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "car_trade",
+       "name": "서지중해의 상인",
+       "turns": 0,
+       "stats": {
+        "tax": 0.15
+       }
+      }
+     },
+     "requires_any": [
+      "car_cothon",
+      "car_mago"
+     ]
+    },
+    {
+     "id": "car_walls",
+     "name": "삼중 성벽",
+     "desc": "도읍을 세 겹의 성벽으로 두른다.",
+     "turns": 3,
+     "effects": {
+      "build": "walls",
+      "modifier": {
+       "id": "car_walls",
+       "name": "삼중 성벽",
+       "turns": 0,
+       "stats": {
+        "defense": 0.25
+       }
+      }
+     },
+     "requires_any": [
+      "car_revenge",
+      "car_numidia"
+     ]
+    }
+   ]
+  },
+  "PAR": {
+   "name": "파르티아의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "par_arsaces",
+     "name": "아르사케스 왕가",
+     "desc": "초원에서 온 왕가가 이란의 왕좌에 앉는다.",
+     "turns": 2,
+     "effects": {
+      "stability": 8,
+      "support": {
+       "monarchy": 10
+      }
+     }
+    },
+    {
+     "id": "par_archers",
+     "name": "말 위의 궁수",
+     "desc": "달아나며 쏘는 기마 궁수를 기른다.",
+     "turns": 2,
+     "effects": {
+      "units": 2,
+      "modifier": {
+       "id": "par_archers",
+       "name": "말 위의 궁수",
+       "turns": 0,
+       "stats": {
+        "combat": 0.08
+       }
+      }
+     }
+    },
+    {
+     "id": "par_mithridates",
+     "name": "미트리다테스의 정복",
+     "desc": "메디아와 메소포타미아로 나아간다.",
+     "turns": 2,
+     "effects": {
+      "units": 2,
+      "claims": [
+       "SEL",
+       "BAC"
+      ]
+     },
+     "requires_all": [
+      "par_archers"
+     ]
+    },
+    {
+     "id": "par_greek",
+     "name": "그리스인의 벗",
+     "desc": "동전에 '그리스인의 벗'이라 새겨 도시들을 달랜다.",
+     "turns": 1,
+     "effects": {
+      "relations_neighbors": 10,
+      "modifier": {
+       "id": "par_greek",
+       "name": "그리스인의 벗",
+       "turns": 0,
+       "stats": {
+        "trade": 0.04
+       }
+      }
+     },
+     "requires_all": [
+      "par_arsaces"
+     ]
+    },
+    {
+     "id": "par_ctesiphon",
+     "name": "크테시폰",
+     "desc": "티그리스 강가에 겨울 도읍을 둔다.",
+     "turns": 2,
+     "effects": {
+      "build": "market",
+      "modifier": {
+       "id": "par_ctesiphon",
+       "name": "크테시폰",
+       "turns": 0,
+       "stats": {
+        "tax": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "par_mithridates"
+     ]
+    },
+    {
+     "id": "par_silk",
+     "name": "비단길의 길목",
+     "desc": "동서를 오가는 상인에게서 세를 거둔다.",
+     "turns": 2,
+     "effects": {
+      "tech": "silk_roads",
+      "modifier": {
+       "id": "par_silk",
+       "name": "비단길의 길목",
+       "turns": 0,
+       "stats": {
+        "trade": 0.04,
+        "tax": 0.05
+       }
+      }
+     },
+     "requires_any": [
+      "par_ctesiphon",
+      "par_greek"
+     ]
+    },
+    {
+     "id": "par_houses",
+     "name": "일곱 가문과 나누다",
+     "desc": "큰 귀족 가문들에게 땅과 군을 나눈다.",
+     "turns": 1,
+     "effects": {
+      "stability": 6,
+      "discontent": -10,
+      "modifier": {
+       "id": "par_houses",
+       "name": "일곱 가문",
+       "turns": 0,
+       "stats": {
+        "manpower": 0.15
+       }
+      }
+     },
+     "requires_all": [
+      "par_arsaces"
+     ],
+     "excludes": [
+      "par_crown"
+     ],
+     "branch": true
+    },
+    {
+     "id": "par_crown",
+     "name": "왕권을 세우다",
+     "desc": "귀족들을 누르고 왕이 직접 다스린다.",
+     "turns": 1,
+     "effects": {
+      "support": {
+       "monarchy": 12
+      },
+      "discontent": 12,
+      "modifier": {
+       "id": "par_crown",
+       "name": "왕의 손",
+       "turns": 0,
+       "stats": {
+        "tax": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "par_arsaces"
+     ],
+     "excludes": [
+      "par_houses"
+     ],
+     "branch": true
+    },
+    {
+     "id": "par_cataphract",
+     "name": "쇠비늘 기병",
+     "desc": "말과 사람 모두 쇠비늘을 입힌다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "par_cataphract",
+       "name": "카타프락트",
+       "turns": 0,
+       "stats": {
+        "combat": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "par_archers"
+     ],
+     "requires_any": [
+      "par_houses",
+      "par_crown"
+     ]
+    },
+    {
+     "id": "par_armenia",
+     "name": "아르메니아의 왕좌",
+     "desc": "형제를 아르메니아의 왕으로 세운다.",
+     "turns": 2,
+     "effects": {
+      "claims": [
+       "ARM"
+      ],
+      "relations_tag": {
+       "ARM": 20
+      }
+     },
+     "requires_all": [
+      "par_cataphract"
+     ]
+    }
+   ]
+  },
+  "MAC": {
+   "name": "마케도니아의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "mac_phalanx",
+     "name": "팔랑크스 재정비",
+     "desc": "긴 창의 밀집 대형을 다시 훈련한다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "mac_phalanx",
+       "name": "팔랑크스",
+       "turns": 0,
+       "stats": {
+        "combat": 0.05,
+        "defense": 0.15
+       }
+      }
+     }
+    },
+    {
+     "id": "mac_philip",
+     "name": "필리포스의 야망",
+     "desc": "그리스와 에게해를 다시 손에 넣으려 한다.",
+     "turns": 2,
+     "effects": {
+      "units": 2,
+      "claims": "neighbors"
+     },
+     "requires_all": [
+      "mac_phalanx"
+     ],
+     "excludes": [
+      "mac_quiet"
+     ],
+     "branch": true
+    },
+    {
+     "id": "mac_quiet",
+     "name": "로마와 거리를 두다",
+     "desc": "서쪽의 강자를 자극하지 않는다.",
+     "turns": 1,
+     "effects": {
+      "stability": 6,
+      "relations_tag": {
+       "ROM": 20
+      }
+     },
+     "requires_all": [
+      "mac_phalanx"
+     ],
+     "excludes": [
+      "mac_philip"
+     ],
+     "branch": true
+    },
+    {
+     "id": "mac_mines",
+     "name": "판가이온 광산",
+     "desc": "금은 광산을 다시 연다.",
+     "turns": 2,
+     "effects": {
+      "gold": 20,
+      "modifier": {
+       "id": "mac_mines",
+       "name": "판가이온 광산",
+       "turns": 0,
+       "stats": {
+        "tax": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "mac_league",
+     "name": "그리스 동맹",
+     "desc": "그리스 도시들과 동맹을 맺는다.",
+     "turns": 1,
+     "effects": {
+      "relations_neighbors": 12
+     },
+     "requires_any": [
+      "mac_philip"
+     ]
+    },
+    {
+     "id": "mac_hellas",
+     "name": "그리스를 거느리다",
+     "desc": "아카이아와 아이톨리아를 요구한다.",
+     "turns": 2,
+     "effects": {
+      "claims": [
+       "ACH",
+       "AET"
+      ]
+     },
+     "requires_all": [
+      "mac_league"
+     ]
+    },
+    {
+     "id": "mac_pella",
+     "name": "펠라의 궁정",
+     "desc": "학자와 시인을 궁정에 부른다.",
+     "turns": 2,
+     "effects": {
+      "build": "library",
+      "modifier": {
+       "id": "mac_pella",
+       "name": "펠라의 궁정",
+       "turns": 0,
+       "stats": {
+        "research": 0.05
+       }
+      }
+     },
+     "requires_any": [
+      "mac_quiet",
+      "mac_mines"
+     ]
+    },
+    {
+     "id": "mac_fleet",
+     "name": "에게해 함대",
+     "desc": "섬들을 지킬 함대를 짓는다.",
+     "turns": 2,
+     "effects": {
+      "build": "harbor",
+      "units": 2
+     },
+     "requires_all": [
+      "mac_mines"
+     ]
+    },
+    {
+     "id": "mac_heir",
+     "name": "알렉산드로스의 후계",
+     "desc": "대왕의 나라라는 이름을 다시 내건다.",
+     "turns": 2,
+     "effects": {
+      "stability": 8,
+      "support": {
+       "monarchy": 10
+      },
+      "modifier": {
+       "id": "mac_heir",
+       "name": "대왕의 후계",
+       "turns": 0,
+       "stats": {
+        "manpower": 0.1
+       }
+      }
+     },
+     "requires_any": [
+      "mac_hellas",
+      "mac_pella"
+     ]
+    }
+   ]
+  },
+  "BUY": {
+   "name": "부여의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "buy_four",
+     "name": "사출도",
+     "desc": "마가, 우가, 저가, 구가가 네 길을 나누어 맡는다.",
+     "turns": 2,
+     "effects": {
+      "stability": 8,
+      "modifier": {
+       "id": "buy_four",
+       "name": "사출도",
+       "turns": 0,
+       "stats": {
+        "manpower": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "buy_horse",
+     "name": "이름난 말",
+     "desc": "부여의 말은 멀리까지 이름이 났다.",
+     "turns": 2,
+     "effects": {
+      "tech": "horseback",
+      "modifier": {
+       "id": "buy_horse",
+       "name": "이름난 말",
+       "turns": 0,
+       "stats": {
+        "combat": 0.05
+       }
+      }
+     }
+    },
+    {
+     "id": "buy_yeonggo",
+     "name": "영고",
+     "desc": "섣달에 하늘에 제사 지내고 죄수를 풀어 준다.",
+     "turns": 1,
+     "effects": {
+      "stability": 6,
+      "discontent": -10,
+      "support": {
+       "theocracy": 6
+      }
+     },
+     "requires_all": [
+      "buy_four"
+     ]
+    },
+    {
+     "id": "buy_han",
+     "name": "한과 손잡다",
+     "desc": "남쪽의 한과 사신을 주고받는다.",
+     "turns": 1,
+     "effects": {
+      "gold": 15,
+      "relations_tag": {
+       "HAN": 25
+      }
+     },
+     "requires_all": [
+      "buy_four"
+     ],
+     "excludes": [
+      "buy_alone"
+     ],
+     "branch": true
+    },
+    {
+     "id": "buy_alone",
+     "name": "스스로 서다",
+     "desc": "누구에게도 기대지 않고 성을 굳힌다.",
+     "turns": 2,
+     "effects": {
+      "units": 2,
+      "modifier": {
+       "id": "buy_alone",
+       "name": "홀로 선 나라",
+       "turns": 0,
+       "stats": {
+        "defense": 0.2
+       }
+      }
+     },
+     "requires_all": [
+      "buy_four"
+     ],
+     "excludes": [
+      "buy_han"
+     ],
+     "branch": true
+    },
+    {
+     "id": "buy_iron",
+     "name": "쇠 무기",
+     "desc": "쇠로 창과 갑옷을 만든다.",
+     "turns": 2,
+     "effects": {
+      "tech": "iron",
+      "modifier": {
+       "id": "buy_iron",
+       "name": "쇠 무기",
+       "turns": 0,
+       "stats": {
+        "production": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "buy_south",
+     "name": "남쪽으로 간 무리",
+     "desc": "남쪽으로 떠난 무리와 끈을 이어 둔다.",
+     "turns": 1,
+     "effects": {
+      "pop_growth": 0.03,
+      "relations_tag": {
+       "GJS": 20
+      }
+     },
+     "requires_any": [
+      "buy_yeonggo"
+     ]
+    },
+    {
+     "id": "buy_east",
+     "name": "동쪽 바닷가로",
+     "desc": "동쪽 바닷가까지 땅을 넓힌다.",
+     "turns": 2,
+     "effects": {
+      "claims": "neighbors"
+     },
+     "requires_all": [
+      "buy_iron"
+     ]
+    },
+    {
+     "id": "buy_king",
+     "name": "왕권 강화",
+     "desc": "흉년의 책임을 왕에게 묻는 옛 법을 고친다.",
+     "turns": 2,
+     "effects": {
+      "support": {
+       "monarchy": 12
+      },
+      "discontent": 10,
+      "modifier": {
+       "id": "buy_king",
+       "name": "왕권",
+       "turns": 0,
+       "stats": {
+        "tax": 0.08
+       }
+      }
+     },
+     "requires_any": [
+      "buy_han",
+      "buy_alone"
+     ]
+    }
+   ]
+  },
+  "JIN": {
+   "name": "진국의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "jin_rice",
+     "name": "저수지와 벼",
+     "desc": "둑을 쌓아 물을 모으고 벼를 심는다.",
+     "turns": 2,
+     "effects": {
+      "pop_growth": 0.03,
+      "modifier": {
+       "id": "jin_rice",
+       "name": "저수지",
+       "turns": 0,
+       "stats": {
+        "food": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "jin_sodo",
+     "name": "소도",
+     "desc": "큰 나무에 방울과 북을 달아 신성한 땅을 둔다.",
+     "turns": 1,
+     "effects": {
+      "stability": 8,
+      "support": {
+       "theocracy": 6
+      }
+     }
+    },
+    {
+     "id": "jin_iron",
+     "name": "변진의 쇠",
+     "desc": "쇠를 캐어 낙랑과 왜에 판다.",
+     "turns": 2,
+     "effects": {
+      "tech": "iron",
+      "modifier": {
+       "id": "jin_iron",
+       "name": "변진의 쇠",
+       "turns": 0,
+       "stats": {
+        "tax": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "jin_trade",
+     "name": "바다 건너 교역",
+     "desc": "낙랑과 왜를 잇는 바닷길을 쥔다.",
+     "turns": 2,
+     "effects": {
+      "relations_tag": {
+       "WAA": 20,
+       "HAN": 10
+      },
+      "modifier": {
+       "id": "jin_trade",
+       "name": "바닷길",
+       "turns": 0,
+       "stats": {
+        "trade": 0.04
+       }
+      }
+     },
+     "requires_all": [
+      "jin_iron"
+     ]
+    },
+    {
+     "id": "jin_mokji",
+     "name": "목지국의 진왕",
+     "desc": "목지국의 왕이 여러 나라를 대표한다.",
+     "turns": 2,
+     "effects": {
+      "stability": 6,
+      "support": {
+       "monarchy": 8
+      }
+     },
+     "requires_any": [
+      "jin_sodo",
+      "jin_rice"
+     ]
+    },
+    {
+     "id": "jin_refugee",
+     "name": "북쪽 유민",
+     "desc": "고조선의 왕과 유민이 남쪽으로 내려온다.",
+     "turns": 1,
+     "effects": {
+      "pop_growth": 0.04,
+      "manpower": 20,
+      "discontent": 10
+     },
+     "requires_all": [
+      "jin_mokji"
+     ]
+    },
+    {
+     "id": "jin_unite",
+     "name": "삼한을 묶다",
+     "desc": "작은 나라들을 힘으로 하나로 묶는다.",
+     "turns": 2,
+     "effects": {
+      "units": 2,
+      "claims": "neighbors"
+     },
+     "requires_any": [
+      "jin_refugee",
+      "jin_trade"
+     ],
+     "excludes": [
+      "jin_league"
+     ],
+     "branch": true
+    },
+    {
+     "id": "jin_league",
+     "name": "느슨한 연맹",
+     "desc": "나라마다 제 왕을 두고 함께 지킨다.",
+     "turns": 1,
+     "effects": {
+      "stability": 8,
+      "relations_neighbors": 10
+     },
+     "requires_any": [
+      "jin_refugee",
+      "jin_trade"
+     ],
+     "excludes": [
+      "jin_unite"
+     ],
+     "branch": true
+    },
+    {
+     "id": "jin_walls",
+     "name": "흙으로 쌓은 성",
+     "desc": "나라마다 흙성을 쌓는다.",
+     "turns": 2,
+     "effects": {
+      "build": "walls",
+      "modifier": {
+       "id": "jin_walls",
+       "name": "흙성",
+       "turns": 0,
+       "stats": {
+        "defense": 0.15
+       }
+      }
+     },
+     "requires_any": [
+      "jin_unite",
+      "jin_league"
+     ]
+    }
+   ]
+  },
+  "NYU": {
+   "name": "남월의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "nyu_zhao",
+     "name": "조타의 나라",
+     "desc": "북에서 온 장수가 남쪽 바닷가에 나라를 세운다.",
+     "turns": 2,
+     "effects": {
+      "stability": 8,
+      "support": {
+       "monarchy": 8
+      }
+     }
+    },
+    {
+     "id": "nyu_emperor",
+     "name": "황제를 칭하다",
+     "desc": "스스로 무제라 부르고 이웃을 거느린다.",
+     "turns": 2,
+     "effects": {
+      "claims": [
+       "MYU",
+       "AUL"
+      ],
+      "relations_tag": {
+       "HAN": -20
+      }
+     },
+     "requires_all": [
+      "nyu_zhao"
+     ],
+     "excludes": [
+      "nyu_vassal"
+     ],
+     "branch": true
+    },
+    {
+     "id": "nyu_vassal",
+     "name": "한의 번국",
+     "desc": "한의 신하가 되어 평화를 지킨다.",
+     "turns": 1,
+     "effects": {
+      "stability": 6,
+      "gold": 15,
+      "relations_tag": {
+       "HAN": 30
+      }
+     },
+     "requires_all": [
+      "nyu_zhao"
+     ],
+     "excludes": [
+      "nyu_emperor"
+     ],
+     "branch": true
+    },
+    {
+     "id": "nyu_panyu",
+     "name": "번우 항구",
+     "desc": "남쪽 바다의 큰 항구를 연다.",
+     "turns": 2,
+     "effects": {
+      "build": "harbor",
+      "modifier": {
+       "id": "nyu_panyu",
+       "name": "번우 항구",
+       "turns": 0,
+       "stats": {
+        "trade": 0.04
+       }
+      }
+     }
+    },
+    {
+     "id": "nyu_mix",
+     "name": "월인과 한인",
+     "desc": "월의 풍습을 따르며 두 백성을 하나로 묶는다.",
+     "turns": 2,
+     "effects": {
+      "discontent": -10,
+      "pop_growth": 0.03
+     },
+     "requires_all": [
+      "nyu_zhao"
+     ]
+    },
+    {
+     "id": "nyu_rice",
+     "name": "두 번 거두는 벼",
+     "desc": "따뜻한 땅에서 한 해에 두 번 거둔다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "nyu_rice",
+       "name": "두벌농사",
+       "turns": 0,
+       "stats": {
+        "food": 0.15
+       }
+      }
+     }
+    },
+    {
+     "id": "nyu_navy",
+     "name": "누선",
+     "desc": "다락이 있는 큰 배를 짓는다.",
+     "turns": 2,
+     "effects": {
+      "units": 2,
+      "modifier": {
+       "id": "nyu_navy",
+       "name": "누선",
+       "turns": 0,
+       "stats": {
+        "defense": 0.15
+       }
+      }
+     },
+     "requires_all": [
+      "nyu_panyu"
+     ]
+    },
+    {
+     "id": "nyu_south",
+     "name": "남쪽 바닷가로",
+     "desc": "어우락의 땅을 요구한다.",
+     "turns": 2,
+     "effects": {
+      "claims": [
+       "AUL"
+      ],
+      "units": 2
+     },
+     "requires_any": [
+      "nyu_emperor",
+      "nyu_navy"
+     ]
+    },
+    {
+     "id": "nyu_pearl",
+     "name": "진주와 상아",
+     "desc": "바다와 숲의 보물을 거두어 판다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "nyu_pearl",
+       "name": "진주와 상아",
+       "turns": 0,
+       "stats": {
+        "tax": 0.1
+       }
+      }
+     },
+     "requires_any": [
+      "nyu_panyu",
+      "nyu_rice"
+     ]
+    }
+   ]
+  },
+  "SAT": {
+   "name": "사타바하나의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "sat_ports",
+     "name": "서쪽 바닷가 항구",
+     "desc": "서쪽 항구로 로마 상인을 맞는다.",
+     "turns": 2,
+     "effects": {
+      "build": "harbor",
+      "modifier": {
+       "id": "sat_ports",
+       "name": "서해안 항구",
+       "turns": 0,
+       "stats": {
+        "trade": 0.04
+       }
+      }
+     }
+    },
+    {
+     "id": "sat_brahmins",
+     "name": "브라만 후원",
+     "desc": "제사를 크게 지내고 브라만에게 땅을 준다.",
+     "turns": 1,
+     "effects": {
+      "stability": 6,
+      "support": {
+       "theocracy": 8
+      }
+     }
+    },
+    {
+     "id": "sat_caves",
+     "name": "불교 석굴",
+     "desc": "바위를 깎아 승려들의 집과 법당을 만든다.",
+     "turns": 2,
+     "effects": {
+      "discontent": -10,
+      "modifier": {
+       "id": "sat_caves",
+       "name": "석굴 사원",
+       "turns": 0,
+       "stats": {
+        "research": 0.05,
+        "stability": 1
+       }
+      }
+     }
+    },
+    {
+     "id": "sat_deccan",
+     "name": "데칸 고원",
+     "desc": "고원의 여러 부족을 거느린다.",
+     "turns": 2,
+     "effects": {
+      "units": 2,
+      "claims": "neighbors"
+     }
+    },
+    {
+     "id": "sat_gautami",
+     "name": "가우타미푸트라의 반격",
+     "desc": "서북에서 내려온 사카를 몰아낸다.",
+     "turns": 2,
+     "effects": {
+      "units": 3,
+      "modifier": {
+       "id": "sat_gautami",
+       "name": "왕 중의 왕",
+       "turns": 0,
+       "stats": {
+        "combat": 0.08
+       }
+      }
+     },
+     "requires_all": [
+      "sat_deccan"
+     ]
+    },
+    {
+     "id": "sat_coins",
+     "name": "왕의 동전",
+     "desc": "왕의 얼굴을 새긴 동전을 찍는다.",
+     "turns": 2,
+     "effects": {
+      "tech": "currency",
+      "modifier": {
+       "id": "sat_coins",
+       "name": "왕의 동전",
+       "turns": 0,
+       "stats": {
+        "tax": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "sat_amaravati",
+     "name": "아마라바티",
+     "desc": "강가에 큰 탑과 도시를 세운다.",
+     "turns": 2,
+     "effects": {
+      "build": "temple",
+      "modifier": {
+       "id": "sat_amaravati",
+       "name": "아마라바티",
+       "turns": 0,
+       "stats": {
+        "growth": 0.1
+       }
+      }
+     },
+     "requires_any": [
+      "sat_caves"
+     ]
+    },
+    {
+     "id": "sat_queen",
+     "name": "왕비의 섭정",
+     "desc": "어린 왕을 대신해 왕비가 나라를 다스린다.",
+     "turns": 1,
+     "effects": {
+      "stability": 8
+     },
+     "requires_any": [
+      "sat_brahmins"
+     ]
+    },
+    {
+     "id": "sat_gold",
+     "name": "로마의 금화",
+     "desc": "후추를 팔고 금화를 받는다.",
+     "turns": 1,
+     "effects": {
+      "gold": 25,
+      "modifier": {
+       "id": "sat_gold",
+       "name": "로마의 금화",
+       "turns": 0,
+       "stats": {
+        "tax": 0.05
+       }
+      }
+     },
+     "requires_all": [
+      "sat_ports"
+     ]
+    }
+   ]
+  },
+  "ARM": {
+   "name": "아르메니아의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "arm_artaxias",
+     "name": "아르탁시아스 왕조",
+     "desc": "셀레우코스에서 떨어져 나와 왕국을 세운다.",
+     "turns": 2,
+     "effects": {
+      "stability": 8,
+      "support": {
+       "monarchy": 8
+      }
+     }
+    },
+    {
+     "id": "arm_artashat",
+     "name": "아르타샤트",
+     "desc": "아락스 강가에 새 도읍을 쌓는다.",
+     "turns": 2,
+     "effects": {
+      "build": "walls",
+      "modifier": {
+       "id": "arm_artashat",
+       "name": "아르타샤트",
+       "turns": 0,
+       "stats": {
+        "defense": 0.15
+       }
+      }
+     }
+    },
+    {
+     "id": "arm_tigranes",
+     "name": "티그라네스 대왕",
+     "desc": "바다에서 바다까지 나라를 넓힌다.",
+     "turns": 2,
+     "effects": {
+      "units": 3,
+      "claims": "neighbors"
+     },
+     "requires_all": [
+      "arm_artaxias"
+     ],
+     "excludes": [
+      "arm_buffer"
+     ],
+     "branch": true
+    },
+    {
+     "id": "arm_buffer",
+     "name": "두 제국 사이",
+     "desc": "로마와 파르티아 사이에서 줄을 탄다.",
+     "turns": 1,
+     "effects": {
+      "stability": 8,
+      "relations_tag": {
+       "ROM": 15,
+       "PAR": 15
+      }
+     },
+     "requires_all": [
+      "arm_artaxias"
+     ],
+     "excludes": [
+      "arm_tigranes"
+     ],
+     "branch": true
+    },
+    {
+     "id": "arm_tigranocerta",
+     "name": "티그라노케르타",
+     "desc": "정복한 땅의 사람들을 옮겨 새 도시를 채운다.",
+     "turns": 2,
+     "effects": {
+      "pop_growth": 0.03,
+      "modifier": {
+       "id": "arm_tigranocerta",
+       "name": "티그라노케르타",
+       "turns": 0,
+       "stats": {
+        "tax": 0.1
+       }
+      }
+     },
+     "requires_all": [
+      "arm_tigranes"
+     ]
+    },
+    {
+     "id": "arm_mountains",
+     "name": "산의 요새",
+     "desc": "높은 산의 골짜기마다 요새를 둔다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "arm_mountains",
+       "name": "산의 요새",
+       "turns": 0,
+       "stats": {
+        "defense": 0.25
+       }
+      }
+     },
+     "requires_all": [
+      "arm_artashat"
+     ]
+    },
+    {
+     "id": "arm_cavalry",
+     "name": "아르메니아 기병",
+     "desc": "산악 귀족들의 기병을 모은다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "arm_cavalry",
+       "name": "아르메니아 기병",
+       "turns": 0,
+       "stats": {
+        "combat": 0.05,
+        "manpower": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "arm_trade",
+     "name": "상인의 길",
+     "desc": "흑해와 메소포타미아를 잇는 길을 지킨다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "arm_trade",
+       "name": "상인의 길",
+       "turns": 0,
+       "stats": {
+        "trade": 0.04,
+        "tax": 0.05
+       }
+      }
+     },
+     "requires_any": [
+      "arm_buffer",
+      "arm_tigranocerta"
+     ]
+    }
+   ]
+  },
+  "DAC": {
+   "name": "다키아의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "dac_burebista",
+     "name": "부레비스타의 통일",
+     "desc": "흩어진 다키아 부족을 하나로 묶는다.",
+     "turns": 2,
+     "effects": {
+      "stability": 8,
+      "claims": "neighbors"
+     }
+    },
+    {
+     "id": "dac_zalmoxis",
+     "name": "잘목시스 신앙",
+     "desc": "대사제와 함께 백성의 마음을 모은다.",
+     "turns": 1,
+     "effects": {
+      "discontent": -10,
+      "support": {
+       "theocracy": 8
+      }
+     }
+    },
+    {
+     "id": "dac_gold",
+     "name": "산의 금",
+     "desc": "카르파티아 산의 금을 캔다.",
+     "turns": 2,
+     "effects": {
+      "gold": 25,
+      "modifier": {
+       "id": "dac_gold",
+       "name": "산의 금",
+       "turns": 0,
+       "stats": {
+        "tax": 0.08
+       }
+      }
+     }
+    },
+    {
+     "id": "dac_fortress",
+     "name": "사르미제게투사",
+     "desc": "산꼭대기 도읍을 돌로 두른다.",
+     "turns": 2,
+     "effects": {
+      "build": "walls",
+      "modifier": {
+       "id": "dac_fortress",
+       "name": "산의 도읍",
+       "turns": 0,
+       "stats": {
+        "defense": 0.2
+       }
+      }
+     },
+     "requires_all": [
+      "dac_burebista"
+     ]
+    },
+    {
+     "id": "dac_falx",
+     "name": "굽은 칼",
+     "desc": "두 손으로 쥐는 굽은 칼을 벼린다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "dac_falx",
+       "name": "팔크스",
+       "turns": 0,
+       "stats": {
+        "combat": 0.08
+       }
+      }
+     }
+    },
+    {
+     "id": "dac_decebalus",
+     "name": "데케발루스의 싸움",
+     "desc": "강 건너 로마에 맞선다.",
+     "turns": 2,
+     "effects": {
+      "units": 3,
+      "claims": [
+       "ROM"
+      ]
+     },
+     "requires_all": [
+      "dac_fortress"
+     ],
+     "excludes": [
+      "dac_client"
+     ],
+     "branch": true
+    },
+    {
+     "id": "dac_client",
+     "name": "로마의 손님 왕",
+     "desc": "로마의 돈과 장인을 받고 평화를 지킨다.",
+     "turns": 1,
+     "effects": {
+      "gold": 15,
+      "relations_tag": {
+       "ROM": 25
+      }
+     },
+     "requires_all": [
+      "dac_fortress"
+     ],
+     "excludes": [
+      "dac_decebalus"
+     ],
+     "branch": true
+    },
+    {
+     "id": "dac_bastarnae",
+     "name": "이웃 부족과 손잡다",
+     "desc": "바스타르나이와 사르마티아와 손을 잡는다.",
+     "turns": 1,
+     "effects": {
+      "units": 2,
+      "relations_neighbors": 10
+     },
+     "requires_any": [
+      "dac_zalmoxis",
+      "dac_falx"
+     ]
+    }
+   ]
+  },
+  "BAC": {
+   "name": "박트리아의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "bac_cities",
+     "name": "천 개 도시의 나라",
+     "desc": "옥수스 강가에 그리스 도시를 늘린다.",
+     "turns": 2,
+     "effects": {
+      "pop_growth": 0.04,
+      "modifier": {
+       "id": "bac_cities",
+       "name": "천 개 도시",
+       "turns": 0,
+       "stats": {
+        "growth": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "bac_treaty",
+     "name": "에우티데모스의 화약",
+     "desc": "셀레우코스 왕과 화약을 맺고 왕으로 인정받는다.",
+     "turns": 1,
+     "effects": {
+      "stability": 6,
+      "relations_tag": {
+       "SEL": 20
+      }
+     }
+    },
+    {
+     "id": "bac_india",
+     "name": "인도로 내려가다",
+     "desc": "힌두쿠시를 넘어 인도로 나아간다.",
+     "turns": 2,
+     "effects": {
+      "units": 2,
+      "claims": [
+       "MRY"
+      ]
+     },
+     "requires_any": [
+      "bac_treaty",
+      "bac_cavalry"
+     ],
+     "excludes": [
+      "bac_hold"
+     ],
+     "branch": true
+    },
+    {
+     "id": "bac_hold",
+     "name": "힌두쿠시를 지키다",
+     "desc": "산을 넘지 않고 고향을 굳힌다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "bac_hold",
+       "name": "산의 방벽",
+       "turns": 0,
+       "stats": {
+        "defense": 0.2
+       }
+      }
+     },
+     "requires_any": [
+      "bac_treaty",
+      "bac_cavalry"
+     ],
+     "excludes": [
+      "bac_india"
+     ],
+     "branch": true
+    },
+    {
+     "id": "bac_coins",
+     "name": "두 언어의 동전",
+     "desc": "그리스 글과 인도 글을 함께 새긴 동전을 찍는다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "bac_coins",
+       "name": "두 언어의 동전",
+       "turns": 0,
+       "stats": {
+        "trade": 0.04,
+        "tax": 0.05
+       }
+      }
+     }
+    },
+    {
+     "id": "bac_aikhanoum",
+     "name": "강가의 그리스 도시",
+     "desc": "극장과 학교가 있는 도시를 세운다.",
+     "turns": 2,
+     "effects": {
+      "build": "library",
+      "modifier": {
+       "id": "bac_aikhanoum",
+       "name": "강가의 학교",
+       "turns": 0,
+       "stats": {
+        "research": 0.05
+       }
+      }
+     },
+     "requires_all": [
+      "bac_cities"
+     ]
+    },
+    {
+     "id": "bac_cavalry",
+     "name": "박트리아 기병",
+     "desc": "초원과 맞선 기병을 기른다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "bac_cavalry",
+       "name": "박트리아 기병",
+       "turns": 0,
+       "stats": {
+        "combat": 0.05,
+        "manpower": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "bac_menander",
+     "name": "왕과 승려의 문답",
+     "desc": "인도의 승려와 법을 논하고 불법을 받든다.",
+     "turns": 2,
+     "effects": {
+      "stability": 6,
+      "support": {
+       "theocracy": 6
+      }
+     },
+     "requires_all": [
+      "bac_india"
+     ]
+    }
+   ]
+  },
+  "NUM": {
+   "name": "누미디아의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "num_masinissa",
+     "name": "마시니사의 통일",
+     "desc": "동서 누미디아를 한 왕 아래 묶는다.",
+     "turns": 2,
+     "effects": {
+      "stability": 8,
+      "support": {
+       "monarchy": 8
+      }
+     }
+    },
+    {
+     "id": "num_riders",
+     "name": "누미디아 기병",
+     "desc": "안장 없이 말을 모는 기병을 기른다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "num_riders",
+       "name": "누미디아 기병",
+       "turns": 0,
+       "stats": {
+        "combat": 0.05,
+        "manpower": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "num_fields",
+     "name": "밀밭과 정착",
+     "desc": "떠돌던 사람들을 마을에 앉혀 밀을 심게 한다.",
+     "turns": 2,
+     "effects": {
+      "pop_growth": 0.03,
+      "modifier": {
+       "id": "num_fields",
+       "name": "밀밭",
+       "turns": 0,
+       "stats": {
+        "food": 0.1
+       }
+      }
+     }
+    },
+    {
+     "id": "num_rome",
+     "name": "로마의 동맹",
+     "desc": "로마와 손잡고 카르타고를 견제한다.",
+     "turns": 1,
+     "effects": {
+      "relations_tag": {
+       "ROM": 30
+      }
+     },
+     "requires_all": [
+      "num_masinissa"
+     ],
+     "excludes": [
+      "num_jugurtha"
+     ],
+     "branch": true
+    },
+    {
+     "id": "num_jugurtha",
+     "name": "유구르타의 길",
+     "desc": "로마에 굽히지 않고 이웃을 친다.",
+     "turns": 2,
+     "effects": {
+      "units": 3,
+      "claims": "neighbors"
+     },
+     "requires_all": [
+      "num_masinissa"
+     ],
+     "excludes": [
+      "num_rome"
+     ],
+     "branch": true
+    },
+    {
+     "id": "num_cirta",
+     "name": "키르타",
+     "desc": "도읍 키르타를 성벽으로 두른다.",
+     "turns": 2,
+     "effects": {
+      "build": "walls",
+      "modifier": {
+       "id": "num_cirta",
+       "name": "키르타",
+       "turns": 0,
+       "stats": {
+        "tax": 0.05
+       }
+      }
+     },
+     "requires_any": [
+      "num_fields"
+     ]
+    },
+    {
+     "id": "num_carthage",
+     "name": "카르타고 땅을 넘보다",
+     "desc": "옛 국경 너머 카르타고의 땅을 요구한다.",
+     "turns": 2,
+     "effects": {
+      "claims": [
+       "CAR"
+      ]
+     },
+     "requires_any": [
+      "num_rome",
+      "num_jugurtha"
+     ]
+    }
+   ]
+  },
+  "BRI": {
+   "name": "브리타니아의 길",
+   "tier": "major",
+   "nodes": [
+    {
+     "id": "bri_hillforts",
+     "name": "언덕 요새",
+     "desc": "언덕마다 흙벽과 도랑을 두른다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "bri_hillforts",
+       "name": "언덕 요새",
+       "turns": 0,
+       "stats": {
+        "defense": 0.2
+       }
+      }
+     }
+    },
+    {
+     "id": "bri_druids",
+     "name": "드루이드",
+     "desc": "드루이드가 부족들 사이의 다툼을 가른다.",
+     "turns": 1,
+     "effects": {
+      "stability": 6,
+      "support": {
+       "theocracy": 8
+      }
+     }
+    },
+    {
+     "id": "bri_tin",
+     "name": "주석 교역",
+     "desc": "남서쪽 바닷가의 주석을 대륙에 판다.",
+     "turns": 2,
+     "effects": {
+      "gold": 15,
+      "modifier": {
+       "id": "bri_tin",
+       "name": "주석 교역",
+       "turns": 0,
+       "stats": {
+        "trade": 0.04
+       }
+      }
+     }
+    },
+    {
+     "id": "bri_chariots",
+     "name": "전차 전사",
+     "desc": "두 바퀴 전차를 모는 전사를 기른다.",
+     "turns": 2,
+     "effects": {
+      "modifier": {
+       "id": "bri_chariots",
+       "name": "전차 전사",
+       "turns": 0,
+       "stats": {
+        "combat": 0.05
+       }
+      }
+     }
+    },
+    {
+     "id": "bri_kings",
+     "name": "부족의 왕",
+     "desc": "큰 부족의 우두머리가 왕이 된다.",
+     "turns": 2,
+     "effects": {
+      "support": {
+       "monarchy": 10
+      }
+     },
+     "requires_any": [
+      "bri_druids",
+      "bri_tin"
+     ]
+    },
+    {
+     "id": "bri_resist",
+     "name": "끝까지 맞서다",
+     "desc": "바다 건너 온 침략자에 맞서 싸운다.",
+     "turns": 2,
+     "effects": {
+      "units": 3,
+      "modifier": {
+       "id": "bri_resist",
+       "name": "저항",
+       "turns": 0,
+       "stats": {
+        "defense": 0.15
+       }
+      }
+     },
+     "requires_any": [
+      "bri_kings",
+      "bri_chariots"
+     ],
+     "excludes": [
+      "bri_client"
+     ],
+     "branch": true
+    },
+    {
+     "id": "bri_client",
+     "name": "로마의 손님 왕",
+     "desc": "로마의 벗이 되어 왕좌를 지킨다.",
+     "turns": 1,
+     "effects": {
+      "gold": 20,
+      "relations_tag": {
+       "ROM": 25
+      }
+     },
+     "requires_any": [
+      "bri_kings",
+      "bri_chariots"
+     ],
+     "excludes": [
+      "bri_resist"
+     ],
+     "branch": true
+    },
+    {
+     "id": "bri_uprising",
+     "name": "여왕의 봉기",
+     "desc": "모욕당한 여왕을 따라 부족들이 일어난다.",
+     "turns": 2,
+     "effects": {
+      "units": 2,
+      "discontent": -10
+     },
+     "requires_all": [
+      "bri_resist"
+     ]
+    }
+   ]
+  }
+ }
+}

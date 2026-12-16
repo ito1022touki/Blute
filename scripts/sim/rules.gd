@@ -51,7 +51,12 @@ func load_all() -> Error:
 	tech_cats = tj.get("categories", {})
 	for i in techs.size():
 		tech_index[techs[i]["id"]] = i
-	var r = read_json(DIR + "routes.json")["sets"]
+	var r: Dictionary = read_json(DIR + "routes.json")["sets"]
+	# nation route sets live in their own file; one there replaces one of the same key
+	if FileAccess.file_exists(DIR + "routes_nations.json"):
+		var more = read_json(DIR + "routes_nations.json")
+		if typeof(more) == TYPE_DICTIONARY:
+			r.merge(more.get("sets", {}), true)
 	for key in r:
 		var s: Dictionary = r[key]
 		var by_id := {}

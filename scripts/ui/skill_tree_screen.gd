@@ -453,6 +453,9 @@ func _tip_for(id: String) -> String:
 		var fx := UiText.effects(node.get("effects", {}), sim)
 		if fx != "":
 			lines.append(fx)
+		var cond := _cond_text(node.get("conditions", {}))
+		if cond != "":
+			lines.append("조건: " + cond)
 	match st:
 		"open":
 			lines.append("\n누르면 바로 고릅니다." if kind == "research" or nation.route_node == "" else "\n누르면 지금 노선이 끝난 뒤 시작하도록 예약합니다.")
@@ -463,6 +466,25 @@ func _tip_for(id: String) -> String:
 		"done":
 			lines.append("\n이미 마쳤습니다.")
 	return "\n".join(lines)
+
+
+## A 노선 step's conditions in words: "땅 24곳 이상, 서기 200년부터".
+func _cond_text(cond: Dictionary) -> String:
+	var out := []
+	for k in cond:
+		var v = cond[k]
+		match k:
+			"min_provinces": out.append("땅 %d곳 이상" % int(v))
+			"min_year": out.append(("서기 %d년부터" % int(v)) if float(v) > 0.0 else ("기원전 %d년부터" % int(-float(v))))
+			"min_stability": out.append("안정 %d 이상" % int(v))
+			"max_stability": out.append("안정 %d 이하" % int(v))
+			"at_war": out.append("전쟁 중" if bool(v) else "평화로울 때")
+			"has_tech": out.append("기술 %s" % String(sim.rules.tech(String(v)).get("name", v)))
+			"neighbor_tag":
+				var o := sim.nation_by_tag(String(v))
+				out.append("%s와 이웃" % (o.name if o != null else String(v)))
+			"ideology": out.append("정체 %s" % ", ".join((v as Array).map(func(i): return sim.rules.ideology_name(String(i)))))
+	return ", ".join(out)
 
 
 func _make_custom_tooltip(for_text: String) -> Object:
