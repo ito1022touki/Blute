@@ -231,8 +231,10 @@ func _on_nation_chosen(nid: int) -> void:
 	if n != null:
 		sim.apply_difficulty(nid, ui.difficulty_level())
 		sim.player_auto_build = DisplayPrefs.auto_build()
-		sim.player_auto_army = DisplayPrefs.simple()
+		sim.player_auto_army = DisplayPrefs.simple() and not WarStacks.on()
 		sim.player_auto_pick = DisplayPrefs.auto_pick()
+		if WarStacks.on():
+			WarStacks.drop_player_armies(sim)
 		if n.research_tech == "":
 			var opts := sim.economy.available_techs(n)
 			if not opts.is_empty():
@@ -581,8 +583,10 @@ func _quick_load(prefer_quick := false) -> void:
 		sim.day_frac = 0.0
 	_rt_reset()
 	sim.player_auto_build = DisplayPrefs.auto_build()
-	sim.player_auto_army = DisplayPrefs.simple()
+	sim.player_auto_army = DisplayPrefs.simple() and not WarStacks.on()
 	sim.player_auto_pick = DisplayPrefs.auto_pick()
+	if WarStacks.on():
+		WarStacks.drop_player_armies(sim)
 	picking = false
 	in_game = true
 	ui.autoplay = false
@@ -810,7 +814,6 @@ func _order_move(pid: int) -> void:
 	if sim.civ.on():
 		_civ_order(pid)
 		return
-	var ok := 0
 	var left_army := 0
 	for uid in unit_layer.selected_ids:
 		var mu := sim.military.find_unit(int(uid))
@@ -819,8 +822,8 @@ func _order_move(pid: int) -> void:
 			if ui.army_bar == null or ui.army_bar.sel != int(mu["ar"]):
 				sim.fronts.leave(mu)
 				left_army += 1
-		if sim.military.order_move(uid, pid):
-			ok += 1
+	# sent together, they march together at the slowest one's pace
+	var ok := sim.military.order_group(unit_layer.selected_ids.keys(), pid)
 	if left_army > 0:
 		ui.toast("직접 명령을 받은 사단 %d개는 군에서 빠집니다" % left_army)
 	unit_layer.queue_redraw()
@@ -2306,7 +2309,19 @@ func _click_units(screen: Vector2) -> bool:
 		ui.army_bar._sig = ""
 		ui.army_bar.refresh()
 		return true
-	if _l_double:
+	if WarStacks.on():
+		# stack war: a click on any of our figures picks the whole stack of that province
+		var pids := {}
+		for i in ids:
+			pids[int(sim.military.find_unit(i)["p"])] = true
+		ids = []
+		for p in pids:
+			for u in _my_units_at(int(p)):
+				if not sim.military.is_naval(u):
+					ids.append(int(u["id"]))
+		if ids.is_empty():
+			return false
+	elif _l_double:
 		# the whole army of the division clicked
 		var ar := int(sim.military.find_unit(ids[0]).get("ar", 0))
 		if ar > 0 and not sim.fronts.army(ar).is_empty():
@@ -2332,7 +2347,9 @@ func _click_units(screen: Vector2) -> bool:
 		armies[int(sim.military.find_unit(i).get("ar", 0))] = true
 	if armies.size() == 1 and int(armies.keys()[0]) > 0:
 		ui.army_bar.sel = int(armies.keys()[0])
-	if sel.size() == 1:
+	if WarStacks.on():
+		ui.toast("부대 %d개를 골랐습니다. 지도를 오른쪽 클릭하면 그리로 갑니다 (적의 땅이면 공격)" % sel.size())
+	elif sel.size() == 1:
 		var one := sim.military.find_unit(int(sel.keys()[0]))
 		ui.toast("%s 하나를 골랐습니다. 오른쪽 클릭으로 보냅니다" % String(sim.military.unit_def(one).get("name", "사단")))
 	else:
@@ -2609,6 +2626,8 @@ func _drag_finish(mb: InputEventMouseButton) -> void:
 			if armies.size() == 1 and int(armies.keys()[0]) > 0:
 				ui.army_bar.sel = int(armies.keys()[0])
 				ui.toast("%s 사단 %d개를 골랐습니다" % [sim.fronts.army(int(armies.keys()[0]))["name"], unit_layer.selected_ids.size()])
+			elif WarStacks.on():
+				ui.toast("부대 %d개를 골랐습니다. 오른쪽 클릭으로 함께 보냅니다" % unit_layer.selected_ids.size())
 			else:
 				ui.toast("사단 %d개를 골랐습니다. Ctrl+1~9로 군에 넣고, 오른쪽 클릭으로 보냅니다" % unit_layer.selected_ids.size())
 			ui.army_bar._sig = ""
@@ -2714,6 +2733,17 @@ func _army_command(kind: String, aid: int) -> void:
 		ui.army_bar.refresh()
 		return
 	match kind:
+		"stack":
+			# stack war: aid is the province; pick every land unit of ours there and look at it
+			unit_layer.selected_ids.clear()
+			for u in _my_units_at(aid):
+				if not sim.military.is_naval(u):
+					unit_layer.selected_ids[int(u["id"])] = true
+			unit_layer.queue_redraw()
+			_center_on(aid, false, true)
+			ui.army_bar._sig = ""
+			ui.army_bar.refresh()
+			return
 		"select":
 			unit_layer.selected_ids.clear()
 			if not a.is_empty():
@@ -2841,6 +2871,11 @@ func _army_pick_at(pid: int) -> void:
 func _army_hotkey(i: int) -> void:
 	var me := sim.player_nation()
 	if me == null:
+		return
+	if WarStacks.on():
+		var st := WarStacks.stacks(sim, me.id)
+		if i < st.size():
+			_army_command("stack", int(st[i]["pid"]))
 		return
 	var mine := sim.fronts.armies_of(me.id)
 	var ids := []

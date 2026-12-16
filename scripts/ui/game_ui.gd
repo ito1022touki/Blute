@@ -6239,7 +6239,21 @@ func _sound_panel() -> Control:
 		func(v: int):
 			DisplayPrefs.set_int("simple_view", v)
 			if sim != null:
-				sim.player_auto_army = v == 1
+				sim.player_auto_army = v == 1 and not WarStacks.on()
+			refresh()))
+	box.add_child(_choice_row("전쟁", "묶음은 한 땅의 우리 부대를 군 하나로 보고, 고른 뒤 오른쪽 클릭으로 보내면 전투와 공성은 저절로 치러집니다. 자세히는 전선, 공세 화살표, 편제, 장군 명령까지 직접 다룹니다.",
+		[[0, "묶음"], [1, "자세히"]], DisplayPrefs.get_int("war_style", 0, 0, 1),
+		{0: "고르고, 오른쪽 클릭으로 보내기. 전투는 자동", 1: "전선, 공세 화살표, 후퇴선, 편제, 장군 명령"},
+		func(v: int):
+			DisplayPrefs.set_int("war_style", v)
+			if sim != null:
+				sim.player_auto_army = DisplayPrefs.simple() and v == 1
+				if v == 0:
+					WarStacks.drop_player_armies(sim)
+			if army_bar != null:
+				army_bar._sig = ""
+				army_bar.sel = 0
+				army_bar.refresh()
 			refresh()))
 	box.add_child(_choice_row("도시 건물", "우리 도시가 해마다 알맞은 건물을 스스로 짓게 할지 정합니다. 직접 지어도 됩니다.",
 		[[1, "자동"], [0, "직접"]], DisplayPrefs.get_int("auto_build", 1, 0, 1),

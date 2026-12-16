@@ -63,6 +63,9 @@ func refresh() -> void:
 	if sim == null or sim.player == 0:
 		visible = false
 		return
+	if WarStacks.on():
+		WarStacks.fill(self)       # stack war: one card per stack, no orders
+		return
 	var mine := sim.fronts.armies_of(sim.player)
 	var picked := ui.selected_unit_ids()
 	var ps := picked.duplicate()

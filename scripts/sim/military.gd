@@ -654,6 +654,31 @@ func order_move(uid: int, target: int) -> bool:
 	return not path.is_empty()
 
 
+## Several units sent as one stack (the player's right-click on a stack): each
+## gets the order, and those that go share a group number so they march at the
+## slowest one's pace and arrive together (Campaign._group_leg_days). Returns
+## how many set out. The number is one past the highest in use, so a loaded
+## game hands out the same numbers as one that ran on.
+func order_group(uids: Array, target: int) -> int:
+	var ok := 0
+	var g := 0
+	if uids.size() > 1:
+		for v in sim.units:
+			g = maxi(g, int(v.get("grp", 0)))
+		g += 1
+	for uid in uids:
+		var u := find_unit(int(uid))
+		if u.is_empty():
+			continue
+		if order_move(int(uid), target):
+			ok += 1
+			if g > 0:
+				u["grp"] = g
+			else:
+				u.erase("grp")
+	return ok
+
+
 func resolve_movement() -> void:
 	if sim.era_rule("war_mode") == "fronts":
 		resolve_fronts()

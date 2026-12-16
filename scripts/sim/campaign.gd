@@ -235,7 +235,7 @@ func tick_day() -> void:
 				continue
 			u["legto"] = to
 			u["leg"] = 0.0
-			u["legn"] = leg_days(u, int(u["p"]), to)
+			u["legn"] = _group_leg_days(u, int(u["p"]), to)
 		u["leg"] = float(u["leg"]) + 1.0
 		if float(u["leg"]) >= float(u["legn"]):
 			if _arrive(u):
@@ -250,6 +250,24 @@ func tick_day() -> void:
 		m()._remove_dead()
 		sim.units_changed.emit()
 		Prof.add("cp: units_changed", _pf)
+
+
+## A stack ordered together (same "grp", see Military.order_group) keeps
+## together: every member takes the slowest member's days for the same step,
+## so the cavalry does not ride ahead into a battle alone.
+func _group_leg_days(u: Dictionary, from: int, to: int) -> float:
+	var days := leg_days(u, from, to)
+	var g := int(u.get("grp", 0))
+	if g == 0:
+		return days
+	for v in m().units_at(from):
+		if v == u or int(v.get("grp", 0)) != g or int(v["n"]) != int(u["n"]):
+			continue
+		var vp: Array = v["path"]
+		if vp.is_empty() or int(vp[0]) != to:
+			continue
+		days = maxf(days, leg_days(v, from, to))
+	return days
 
 
 ## The unit reached the end of a step. Returns true when anything changed.
