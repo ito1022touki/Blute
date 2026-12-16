@@ -2797,6 +2797,11 @@ func _fill_province() -> void:
 		var tip := _parts_tip("도시가 향하는 비율 %d%% (지금 %d%%)\n조금씩 다가갑니다." % [int(float(ts[0]) * 100.0), int(share * 100.0)], ts[1], "%+.2f")
 		town.tooltip_text = tip
 		town.mouse_filter = Control.MOUSE_FILTER_STOP
+	if owner != null:
+		var csb := UiTheme.icon_button("build", "도시 화면", 18, "GhostButton")
+		csb.tooltip_text = "이 도시의 식량·생산·금, 성장, 공사와 대기열, 지을 것을 한 화면에서 봅니다."
+		csb.pressed.connect(func(): CityScreen.open(self, pid))
+		_prov_box.add_child(csb)
 	var others := sim.cities.cities_in(pid)
 	if others.size() > 1:
 		var names := []
