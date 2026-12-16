@@ -66,6 +66,7 @@ var done_cards: DoneCards              ## finished-work cards (progress_chip / d
 
 var selected_pid := 0
 var settle_picker: SettlePicker    ## several provinces to settle at once (settle_picker.gd)
+var build_picker: BuildPicker      ## 건설: pick a building, then the provinces (build_picker.gd)
 var army_bar: ArmyBar
 var fleet_bar = null            ## the player's fleets (fleet_bar.gd)
 ## the units picked on the map (unit id -> true), set by the main scene
@@ -611,6 +612,12 @@ func thinking(on: bool) -> void:
 		_place(_thinking, Control.PRESET_CENTER_TOP, -170, TOP_H + 112, 170, TOP_H + 146)
 		_hud.add_child(_thinking)
 	_thinking.visible = true
+
+
+func build_pick() -> BuildPicker:
+	if build_picker == null:
+		build_picker = BuildPicker.new(self)
+	return build_picker
 
 
 func settle_pick() -> SettlePicker:
@@ -1705,7 +1712,7 @@ func show_hud() -> void:
 	arow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_b_arow = arow
 	ac.add_child(arow)
-	for a in [["production", "건설", "수도의 카드를 열어 건물을 짓습니다", "build"],
+	for a in [["production", "건설", "건설 (B): 건물을 고르고 지도에서 지을 곳을 모두 누릅니다", "건설"],
 			["helmet", "징병", "수도의 카드를 열어 부대를 모읍니다", "build"],
 			["politics", "대응책", "나라를 다스리는 대응책 (정치)", "정치"],
 			["diplomacy", "사절 파견", "다른 나라와 조약을 맺거나 선물합니다", "외교"],
@@ -1722,7 +1729,9 @@ func show_hud() -> void:
 		var which: String = a[1]
 		_action_btns[a[1]] = b
 		b.pressed.connect(func():
-			if target == "build":
+			if target == "건설":
+				build_pick().toggle_open()
+			elif target == "build":
 				_prov_open = "모병" if which == "징병" else "짓기"
 				var me := sim.player_nation()
 				if me != null and me.capital > 0:
@@ -2076,6 +2085,8 @@ func refresh() -> void:
 	Prof.add("  ui: alerts", _pt)
 	if settle_picker != null:
 		settle_picker.refresh()
+	if build_picker != null and build_picker.open:
+		build_picker.refresh()
 	_pt = Prof.t()
 	_refresh_wars()
 	_refresh_notices()
@@ -2921,6 +2932,8 @@ func _fill_province() -> void:
 		wtiles.add_theme_constant_override("v_separation", 6)
 		for b in sim.rules.buildings:
 			var bid: String = b["id"]
+			if not sim.economy.fits_land(pid, b):
+				continue          # no harbor offered inland
 			var why := sim.economy.can_build(me, pid, bid)
 			if b.get("wonder", false):
 				if why == "수도나 위대한 도시에만 세울 수 있습니다" or why.ends_with("연구가 필요합니다") or why == "이 시대의 건물이 아닙니다":
@@ -4409,7 +4422,7 @@ func _tab_overview(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 		# national project: where the production the stock cannot hold goes (NationProjects)
 		v.add_child(HSeparator.new())
 		v.add_child(UiTheme.label("나라 사업", "Lead"))
-		v.add_child(UiTheme.label("생산이 가득 차서 쌓아 둘 수 없는 만큼이 이 사업에 들어갑니다. 버려지는 생산이 없습니다.", "Caption", true))
+		v.add_child(UiTheme.label("생산이 가득 차서 쌓아 둘 수 없는 만큼, 그리고 매달 먼저 떼는 몫이 이 사업에 들어갑니다.", "Caption", true))
 		var cur := NationProjects.of(sim, n.id)
 		var prow := HFlowContainer.new()
 		prow.add_theme_constant_override("h_separation", 6)
@@ -4432,9 +4445,26 @@ func _tab_overview(v: VBoxContainer, n: NationRegistry.Nation, own: bool) -> voi
 				toast("나라 사업: %s" % NationProjects.NAMES[pk])
 				refresh())
 			prow.add_child(pb)
+		# 사업 몫: a realm that uses all its production can still give some first
+		var srow := HBoxContainer.new()
+		srow.add_theme_constant_override("separation", 6)
+		srow.add_child(UiTheme.label("매달 먼저 떼는 몫", "Caption"))
+		var cur_s := NationProjects.share(sim, n.id)
+		for sv in NationProjects.SHARES:
+			var sh: float = sv
+			var sb := UiTheme.button(("● " if is_equal_approx(sh, cur_s) else "") + ("없음" if sh <= 0.0 else "%d%%" % int(round(sh * 100.0))))
+			sb.focus_mode = Control.FOCUS_NONE
+			sb.tooltip_text = "생산이 넘치지 않아도 매달 생산의 이만큼을 먼저 나라 사업에 씁니다. 그만큼 생산 대기열은 느려집니다."
+			if is_equal_approx(sh, cur_s):
+				sb.add_theme_color_override("font_color", UiTheme.GILT)
+			sb.pressed.connect(func():
+				NationProjects.set_share(sim, n.id, sh)
+				refresh())
+			srow.add_child(sb)
+		v.add_child(srow)
 		if n.last.has("project"):
 			var did := String(n.last.get("project_did", ""))
-			v.add_child(UiTheme.label("지난번: 남은 생산 %.1f → %s%s" % [float(n.last.get("project_spill", 0.0)), NationProjects.NAMES.get(String(n.last["project"]), ""), (" (%s)" % did) if did != "" else ""], "Caption", true))
+			v.add_child(UiTheme.label("지난번: 사업에 쓴 생산 %.1f → %s%s" % [float(n.last.get("project_spill", 0.0)), NationProjects.NAMES.get(String(n.last["project"]), ""), (" (%s)" % did) if did != "" else ""], "Caption", true))
 		else:
 			v.add_child(UiTheme.label("아직 남는 생산이 없습니다. 생산이 가득 차면 사업이 시작됩니다.", "Caption", true))
 		v.add_child(HSeparator.new())

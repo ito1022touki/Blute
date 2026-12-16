@@ -415,6 +415,7 @@ func defenders_of(f: Dictionary) -> Array:
 func _leave_fight(u: Dictionary) -> void:
 	u["bt"] = 0
 	u.erase("bt")
+	u.erase("fbo")
 
 
 ## Front line first: the strongest, best ordered units fill the width; the rest wait behind.

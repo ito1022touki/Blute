@@ -88,6 +88,20 @@ func _init() -> void:
 	_month(sim, me)
 	check(float(sim.city_growth[gpid]) <= NationProjects.GROW_SHARE_MAX, "the lasting share has a ceiling")
 	sim.city_growth[gpid] = 0.05
+	# taken by another realm, the growth sleeps; taken back, it wakes
+	var keep: int = sim.nations.owner_of[gpid]
+	sim.nations.owner_of[gpid] = sim.nation_by_tag("INS").id
+	check(NationProjects.growth_for(sim, gpid) == 0.0, "a grown city taken by another realm loses the effect")
+	sim.nations.owner_of[gpid] = keep
+	check(is_equal_approx(NationProjects.growth_for(sim, gpid), 0.05), "taken back, the effect returns")
+	# 사업 몫: with room in the stock, a share is still given first
+	NationProjects.set_share(sim, me.id, 0.25)
+	me.production = 0.0
+	me.last.erase("project")
+	sim.economy.process_month_part(me.id % Simulation.DAYS_PER_MONTH)
+	check(me.last.has("project") and float(me.last.get("project_spill", 0.0)) > 0.0, "a monthly share runs the project with no spill (%.1f)" % float(me.last.get("project_spill", 0.0)))
+	NationProjects.set_share(sim, me.id, 0.0)
+	sim.city_growth[gpid] = 0.05
 	# auto picks what is needed
 	NationProjects.choose(sim, me.id, "auto")
 	me.stability = 20.0
@@ -108,6 +122,7 @@ func _init() -> void:
 	var s2 := Simulation.new()
 	s2.setup()
 	check(s2.load_from("user://np.json") == OK and NationProjects.of(s2, me.id) == "drill", "the choice is kept")
+	check(NationProjects.share(s2, me.id) == 0.0 and s2.city_grower.get(gpid, -1) == me.id, "the share and the builder are kept")
 	check(NationProjects.grow_city(s2, me.id) == gpid and is_equal_approx(float(s2.city_growth.get(gpid, 0.0)), 0.05), "the grown city and its share are kept")
 	var d := sim.to_dict()
 	d.erase("projects")

@@ -73,6 +73,8 @@ var urban := PackedFloat32Array()      ## thousands living in the province's tow
 var projects := {}           ## nid -> national project for spare production (NationProjects)
 var project_bank := {}       ## nid -> drill experience not yet given out
 var project_city := {}       ## nid -> the city its "도시 키우기" grows
+var project_share := {}      ## nid -> share of monthly production given to the project first (1.2.1)
+var city_grower := {}        ## pid -> nid whose project grew it: lost on conquest (1.2.1)
 var city_growth := {}        ## pid -> lasting urban share a realm's project added
 var fertility := PackedFloat32Array()  ## food per farming thousand, see Economy.fertility
 var controller := PackedInt32Array()   ## who holds it now (differs from owner when occupied)
@@ -248,6 +250,8 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 	project_bank = {}
 	project_city = {}
 	city_growth = {}
+	project_share = {}
+	city_grower = {}
 	core = PackedInt32Array()
 	core.resize(n_prov)
 	siege = PackedInt32Array()
@@ -965,6 +969,7 @@ func load_from(path: String) -> Error:
 	pop_cap = PackedFloat32Array(d["pop_cap"])
 	cities.load_era(era)
 	CityFounding.restore(self, d.get("founded", []))
+	economy.clear_inland_harbors()     # saves from before 1.2.1 could queue a harbor inland
 	if d.has("urban"):
 		urban = PackedFloat32Array(d["urban"])
 		cities.restore(d.get("city_share", []))

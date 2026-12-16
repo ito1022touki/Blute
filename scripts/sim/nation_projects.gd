@@ -22,6 +22,7 @@ const DESCS := {
 	"rites": "제사와 축제를 엽니다. 안정이 오르고 군 불만이 줄어듭니다.",
 	"grow": "고른 도시 하나를 키웁니다. 사람들이 옮겨 와 도시가 커지고, 도시로 모이는 비율이 영영 오릅니다. 위대한 도시로 가는 길입니다. 도시 화면에서 고릅니다.",
 }
+const SHARES := [0.0, 0.1, 0.25]   ## 사업 몫: of each month's production, given before the stock (1.2.1)
 const GROW_SHARE := 0.0005    ## lasting urban share per point of production
 const GROW_SHARE_MAX := 0.25
 const GROW_K := 0.05          ## thousands who move into the town now, per point
@@ -41,6 +42,17 @@ static func of(sim: Simulation, nid: int) -> String:
 static func choose(sim: Simulation, nid: int, id: String) -> void:
 	if id in LIST:
 		sim.projects[nid] = id
+
+
+## The share of each month's production the realm gives its project before
+## anything is stored (the player's choice, 0 by default; the computer never).
+## Lets a realm that uses all its production still run a project.
+static func share(sim: Simulation, nid: int) -> float:
+	return clampf(float(sim.project_share.get(nid, 0.0)), 0.0, 0.5)
+
+
+static func set_share(sim: Simulation, nid: int, s: float) -> void:
+	sim.project_share[nid] = clampf(s, 0.0, 0.5)
 
 
 ## What "auto" picks this month.
@@ -94,6 +106,17 @@ static func grow_city(sim: Simulation, nid: int) -> int:
 	return n.capital if n != null and n.capital > 0 and sim.nations.owner_of[n.capital] == nid else -1
 
 
+## The lasting share the project gave this city, while the realm that grew it
+## still holds it. Taken by another, it sleeps (the settlers do not serve the
+## conqueror) and wakes when the builders take it back. Old saves have no
+## builder recorded: their growth counts for whoever holds the city.
+static func growth_for(sim: Simulation, pid: int) -> float:
+	var g := float(sim.city_growth.get(pid, 0.0))
+	if g <= 0.0 or not sim.city_grower.has(pid):
+		return g
+	return g if sim.nations.owner_of[pid] == int(sim.city_grower[pid]) else 0.0
+
+
 static func choose_city(sim: Simulation, nid: int, pid: int) -> void:
 	sim.project_city[nid] = pid
 	sim.projects[nid] = "grow"
@@ -104,6 +127,9 @@ static func _grow(sim: Simulation, n, spill: float) -> String:
 	if pid <= 0:
 		sim.economy._research(n, spill * RES_PER)
 		return "연구 +%.1f (키울 도시 없음)" % (spill * RES_PER)
+	if int(sim.city_grower.get(pid, n.id)) != n.id:
+		sim.city_growth[pid] = 0.0       # a city taken from its builders starts again under us
+	sim.city_grower[pid] = n.id
 	sim.city_growth[pid] = minf(float(sim.city_growth.get(pid, 0.0)) + spill * GROW_SHARE, GROW_SHARE_MAX)
 	var moved := spill * GROW_K
 	sim.urban[pid] = minf(sim.urban[pid] + moved, sim.pop[pid] * 0.9)
@@ -160,7 +186,17 @@ static func to_dict(sim: Simulation) -> Dictionary:
 	var grown := {}
 	for k in sim.city_growth:
 		grown[str(k)] = snappedf(float(sim.city_growth[k]), 0.0001)
-	return {"pick": pick, "bank": bank, "city": city, "grown": grown}
+	var shares := {}
+	for k in sim.project_share:
+		shares[str(k)] = snappedf(float(sim.project_share[k]), 0.01)
+	return {"pick": pick, "bank": bank, "city": city, "grown": grown, "share": shares, "by": _str_keys(sim.city_grower)}
+
+
+static func _str_keys(d: Dictionary) -> Dictionary:
+	var o := {}
+	for k in d:
+		o[str(k)] = int(d[k])
+	return o
 
 
 ## An old save has no projects: every realm starts on "auto".
@@ -179,3 +215,9 @@ static func load_dict(sim: Simulation, d: Dictionary) -> void:
 	sim.city_growth = {}
 	for k in d.get("grown", {}):
 		sim.city_growth[int(k)] = float(d["grown"][k])
+	sim.project_share = {}
+	for k in d.get("share", {}):
+		sim.project_share[int(k)] = float(d["share"][k])
+	sim.city_grower = {}
+	for k in d.get("by", {}):
+		sim.city_grower[int(k)] = int(d["by"][k])

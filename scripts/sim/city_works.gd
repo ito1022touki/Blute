@@ -133,9 +133,7 @@ static func can_queue(sim: Simulation, n: NationRegistry.Nation, pid: int, bid: 
 		return "불가사의는 대기열에 넣을 수 없습니다"
 	if (sim.buildings[pid] >> idx) & 1 == 1:
 		return "이미 있습니다"
-	if b.has("requires_tech") and not n.techs.has(b["requires_tech"]):
-		return "%s 연구가 필요합니다" % sim.rules.tech(b["requires_tech"]).get("name", "")
-	return ""
+	return sim.economy.site_reason(n, pid, bid)
 
 
 static func enqueue(sim: Simulation, n: NationRegistry.Nation, pid: int, bid: String) -> bool:

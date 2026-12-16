@@ -53,7 +53,12 @@ func _init() -> void:
 	a["arrow"] = tgt
 	check(sim.campaign.in_fight(us[1]), "one division is in a fight")
 	# fall back
+	var org0 := sim.campaign.org(us[1])
 	sim.fronts.set_fallback(a, true)
+	check(sim.campaign.org(us[1]) < org0 - sim.campaign.max_org(us[1]) * 0.15, "breaking off costs order (%.0f -> %.0f)" % [org0, sim.campaign.org(us[1])])
+	var org1 := sim.campaign.org(us[0])
+	sim.fronts.set_fallback(a, true)
+	check(is_equal_approx(sim.campaign.org(us[0]), org1), "and only once: falling back again costs nothing more")
 	check(not sim.campaign.in_fight(us[1]) and not us[1].has("atk"), "falling back calls the attack off at once")
 	check(not bool(a["go"]), "the offensive is stopped")
 	var fbl: Array = sim.fronts.army_fallback(a)

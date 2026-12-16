@@ -690,6 +690,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					_army_pick = ""
 					ui.toast("취소했습니다")
 					return
+				if ui.build_picker != null and ui.build_picker.open:
+					ui.build_picker.close()
+					return
 				if in_game and ui.esc_close_or_menu(not unit_layer.selected_ids.is_empty()):
 					return
 				unit_layer.selected_ids.clear()
@@ -724,6 +727,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					_start_benchmark()
 			KEY_F11:
 				DisplayPrefs.set_fullscreen(not DisplayPrefs.is_fullscreen())
+			KEY_B:
+				if in_game and sim.player_nation() != null:
+					ui.build_pick().toggle_open()
 			KEY_M:
 				if Sfx.inst != null:
 					Sfx.inst.set_muted(not Sfx.inst.muted)
@@ -741,6 +747,10 @@ func _click(pid: int) -> void:
 		ui.refresh_pick()
 		return
 	if not in_game:
+		return
+	# 건설: a building is picked, each click orders it in that province (build_picker.gd)
+	if pid > 0 and ui.build_picker != null and ui.build_picker.active() and ui.build_picker.click(pid):
+		ui.refresh()
 		return
 	# Shift+click on unclaimed land marks it for settling several at once (settle_picker.gd)
 	if pid > 0 and owner == 0 and SettlePicker.ON and Input.is_key_pressed(KEY_SHIFT) and sim.era == "ancient" \
@@ -1605,6 +1615,20 @@ func _save_screenshot(path: String) -> void:
 					_click(smp)
 			if opts.has("dragdemo"):
 				_shot_drag(String(opts["dragdemo"]))
+			if opts.has("builddemo"):
+				var bdp := ui.build_pick().shot_demo()      # screenshot only: the build screen, market picked
+				if bdp > 0:
+					_center_on(bdp, true)
+			if opts.has("fbdemo"):
+				# screenshot only: the first army falls back; a few days on, its line and the walk back show
+				var fba: Array = sim.fronts.armies_of(sim.player)
+				if not fba.is_empty():
+					sim.fronts.set_fallback(fba[0], true)
+					for _i in int(opts["fbdemo"]):
+						sim.advance_day()
+					var fbl: Array = sim.fronts.army_fallback(fba[0])
+					if not fbl.is_empty():
+						_center_on(int(fbl[fbl.size() / 2]), true)
 			_shot_hover = -1
 			if opts.has("exile") and sim.player_nation() != null:
 				# screenshot only: the player's land passes to a neighbour and the court goes abroad

@@ -1822,6 +1822,7 @@ func _front_visible(a: Dictionary) -> bool:
 func _draw_fronts(zoom: float, view: Rect2, shifts: Array, now: float, fx: int) -> void:
 	var fr := sim.fronts
 	for a in fr.armies:
+		_draw_fallback(a, zoom, view, shifts)
 		if not _front_visible(a):
 			continue
 		var nid := int(a["n"])
@@ -1862,19 +1863,61 @@ func _draw_fronts(zoom: float, view: Rect2, shifts: Array, now: float, fx: int) 
 					var m: Vector2 = dt[0] + Vector2(dx, 0)
 					if view.grow(80).has_point(m):
 						draw_circle(m, w * 0.5, dt[1])
-			if bool(a["fb"]):
-				for p in fr.army_fallback(a):
-					var c: Vector2 = map_data.get_province(int(p))["center"]
-					for dx in shifts:
-						var at := c + Vector2(dx, 0)
-						if view.has_point(at):
-							draw_arc(at, 10.0 / zoom, 0.0, TAU, 18, Color("7fb2ff"), 3.0 / zoom, true)
 		var tgt := int(a["arrow"])
 		if tgt > 0:
 			_draw_arrow(a, tgt, zoom, view, shifts, now, fx)
 
 
 var _route_cache := {}
+
+
+const FALLBACK_COL := Color("7fb2ff")
+
+
+## The fallback line (1.2.1): drawn for every army of ours that has one, also
+## those with no front, as a dashed blue line through its provinces with a ring
+## on each, and a thin line from each division still walking to where it goes.
+## Faint while the line is only painted, bright once the army falls back.
+func _draw_fallback(a: Dictionary, zoom: float, view: Rect2, shifts: Array) -> void:
+	if int(a["n"]) != sim.player and not show_all_fronts:
+		return
+	var on := bool(a["fb"])
+	if not on and (a.get("fbl", []) as Array).is_empty():
+		return
+	var fr := sim.fronts
+	var line: Array = fr.army_fallback(a) if on else a["fbl"]
+	if line.is_empty():
+		return
+	var col := FALLBACK_COL if on else Color(FALLBACK_COL, 0.45)
+	var pts := []
+	for p in line:
+		pts.append(map_data.get_province(int(p))["center"])
+	for dx in shifts:
+		var o := Vector2(dx, 0)
+		for i in range(pts.size()):
+			var at: Vector2 = pts[i] + o
+			if i > 0:
+				var prev: Vector2 = sim.campaign._wrap_lerp(pts[i - 1], pts[i], 0.0) + o
+				var nxt: Vector2 = sim.campaign._wrap_lerp(pts[i - 1], pts[i], 1.0) + o
+				if prev.distance_to(nxt) < 160.0 and (view.grow(120).has_point(prev) or view.grow(120).has_point(nxt)):
+					draw_dashed_line(prev, nxt, col, 2.6 / zoom, 9.0 / zoom, true)
+			if view.has_point(at):
+				draw_circle(at, 12.0 / zoom, Color(col, col.a * 0.28))
+				draw_arc(at, 12.0 / zoom, 0.0, TAU, 20, Color(0, 0, 0, 0.55 * col.a), 5.5 / zoom, true)
+				draw_arc(at, 12.0 / zoom, 0.0, TAU, 20, col, 3.2 / zoom, true)
+	if not on:
+		return
+	# who is still on the way back
+	for u in fr.units_in(a):
+		var path: Array = u["path"]
+		if path.is_empty():
+			continue
+		var from := sim.campaign.visual_pos(u, sim.day_frac)
+		var to: Vector2 = map_data.get_province(int(path[path.size() - 1]))["center"]
+		for dx in shifts:
+			var o2 := Vector2(dx, 0)
+			if view.grow(160).has_point(from + o2):
+				draw_line(from + o2, sim.campaign._wrap_lerp(from, to, 1.0) + o2, Color(FALLBACK_COL, 0.6), 1.4 / zoom, true)
 
 
 var _front_cache := {}

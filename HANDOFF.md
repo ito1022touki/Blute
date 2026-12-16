@@ -7,6 +7,10 @@
 
 - **1.2.0**: scripts/sim/nation_projects.gd. 생산 한도(40 + 생산×6)를 넘는 그달 생산이 나라 사업으로 감
   (economy.gd process_month_part). 저장 키 "projects" {pick, bank}. AI는 늘 "알아서". tests/test_nation_projects.gd
+- 1.3.0: 건설 화면 scripts/ui/build_picker.gd (BuildPicker; 명령 줄 "건설"·B 키; main._click이 먼저 넘김; ESC로 닫음).
+  economy.site_reason / fits_land: 해안 조건을 CityWorks.can_queue도 씀; 불러올 때 clear_inland_harbors().
+  fronts.DISENGAGE_ORG 0.2 (u["fbo"]는 campaign._leave_fight에서 지움). unit_layer._draw_fallback.
+  NationProjects.share/set_share (sim.project_share), growth_for (sim.city_grower: 빼앗기면 잠듦). tests/test_build_picker.gd.
 - 1.2.1: 후퇴선 수정 (fronts.gd set_fallback: 공격 중 사단 halt, atk 지움; _place_on_line: fb면 적 땅 위 사단도 이동;
   _order: 전선 없는 군도 그린 후퇴선 지킴). tests/test_fallback.gd. 나라 사업 "도시 키우기" (sim.project_city, sim.city_growth,
   cities.target_share "나라 사업으로 키움", 최대 +25%p).

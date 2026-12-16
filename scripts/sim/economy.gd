@@ -370,6 +370,8 @@ func process_month_part(part: int) -> void:
 		Prof.add("ec: income", _pi)
 		n.gold += (inc["tax"] - inc["upkeep"]) * MONTH * RT_GOLD
 		var p_add: float = inc["production"] * MONTH * RT_GOLD
+		var pledge: float = p_add * NationProjects.share(sim, n.id)
+		p_add -= pledge
 		var p_more: float = n.production + p_add
 		n.production = minf(p_more, 40.0 + inc["production"] * 6.0)
 		# only this month's production can spill: a stock already above the limit
@@ -378,8 +380,8 @@ func process_month_part(part: int) -> void:
 		var mp_cap: float = 10.0 + inc["manpower"] * 10.0
 		n.manpower = minf(n.manpower + inc["manpower"] * MONTH * RT_MANPOWER, mp_cap)
 		n.last = inc
-		if spill > 0.0:
-			NationProjects.spend(sim, n, spill)      # what the full stock cannot hold builds something
+		if spill + pledge > 0.0:
+			NationProjects.spend(sim, n, spill + pledge)      # what the full stock cannot hold builds something
 		if n.gold < 0.0:
 			n.discontent = minf(100.0, n.discontent + 4.0 / 12.0)
 			if sim.rng.randf() < 1.0 / 6.0:
@@ -578,9 +580,53 @@ func can_build(n: NationRegistry.Nation, pid: int, bid: String) -> String:
 		return "다른 공사 중입니다"
 	if b.has("requires_tech") and not n.techs.has(b["requires_tech"]):
 		return "%s 연구가 필요합니다" % sim.rules.tech(b["requires_tech"]).get("name", "")
-	if b.get("coastal", false) and not sim.map.get_province(pid).get("coastal", false):
-		return "해안에만 지을 수 있습니다"
+	return site_reason(n, pid, bid)
+
+
+## What the place and the realm need for a building, whether the slot is free
+## or not (the queue asks this too): its era, the research, and the sea for a
+## harbor. "" when the place will do.
+func site_reason(n: NationRegistry.Nation, pid: int, bid: String) -> String:
+	var b := sim.rules.building(bid)
+	if b.is_empty():
+		return "알 수 없는 건물"
+	if b.get("era") != sim.era and not (sim.era == "modern" and b.get("era") == "ancient"):
+		return "이 시대의 건물이 아닙니다"
+	if b.has("requires_tech") and not n.techs.has(b["requires_tech"]):
+		return "%s 연구가 필요합니다" % sim.rules.tech(b["requires_tech"]).get("name", "")
+	if not fits_land(pid, b):
+		return "바다에 닿은 땅에만 지을 수 있습니다"
 	return ""
+
+
+## Takes away sea-only buildings standing or waiting inland (older saves).
+## Returns how many were taken.
+func clear_inland_harbors() -> int:
+	var gone := 0
+	for i in sim.rules.buildings.size():
+		var b: Dictionary = sim.rules.buildings[i]
+		if not b.get("coastal", false):
+			continue
+		for pid in range(1, sim.buildings.size()):
+			if fits_land(pid, b):
+				continue
+			if (sim.buildings[pid] >> i) & 1 == 1:
+				sim.buildings[pid] &= ~(1 << i)
+				gone += 1
+			var q: Array = sim.build_queue.get(pid, [])
+			if q.has(i):
+				var q2 := q.duplicate()
+				q2.erase(i)
+				if q2.is_empty():
+					sim.build_queue.erase(pid)
+				else:
+					sim.build_queue[pid] = q2
+	return gone
+
+
+## A harbor (and the lighthouse) only where the land meets the sea.
+func fits_land(pid: int, b: Dictionary) -> bool:
+	return not b.get("coastal", false) or bool(sim.map.get_province(pid).get("coastal", false))
 
 
 func build(n: NationRegistry.Nation, pid: int, bid: String) -> bool:

@@ -149,13 +149,13 @@ static func fill(ui, pid: int, root: VBoxContainer) -> void:
 	# --- the national project can grow this city (NationProjects "grow")
 	if ours:
 		var growing := NationProjects.of(sim, me.id) == "grow" and NationProjects.grow_city(sim, me.id) == pid
-		var gsh := float(sim.city_growth.get(pid, 0.0))
+		var gsh := NationProjects.growth_for(sim, pid)
 		if growing:
-			root.add_child(_ink("나라 사업으로 키우는 중: 남는 생산이 이 도시로 사람을 모읍니다 (도시화 +%d%%, 최대 +%d%%)" % [int(round(gsh * 100.0)), int(NationProjects.GROW_SHARE_MAX * 100.0)], 14, INK_GOOD))
+			root.add_child(_ink("나라 사업으로 키우는 중: 사업에 쓰는 생산이 이 도시로 사람을 모읍니다 (도시화 +%d%%, 최대 +%d%%)" % [int(round(gsh * 100.0)), int(NationProjects.GROW_SHARE_MAX * 100.0)], 14, INK_GOOD))
 		else:
 			if gsh > 0.0:
 				root.add_child(_ink("예전 나라 사업으로 도시화 +%d%%" % int(round(gsh * 100.0)), 13, INK_DIM))
-			root.add_child(_btn("이 도시를 나라 사업으로 키우기", "나라 사업을 '도시 키우기'로 바꾸고 이 도시를 고릅니다.\n생산이 가득 차서 남는 만큼이 이 도시로 사람을 모읍니다.", true, func():
+			root.add_child(_btn("이 도시를 나라 사업으로 키우기", "나라 사업을 '도시 키우기'로 바꾸고 이 도시를 고릅니다.\n생산이 가득 차서 남는 만큼(그리고 나라 화면에서 정한 매달 몫)이 이 도시로 사람을 모읍니다.\n도시를 빼앗기면 키운 효과는 잠들고, 되찾으면 돌아옵니다.", true, func():
 				NationProjects.choose_city(sim, sim.player_nation().id, pid)
 				redo.call()))
 	# --- what is being built, buying, the queue
@@ -205,7 +205,7 @@ static func fill(ui, pid: int, root: VBoxContainer) -> void:
 		offers.add_theme_constant_override("v_separation", 6)
 		var shown := 0
 		for b in sim.rules.buildings:
-			if shown >= MAX_OFFERS or b.get("wonder", false):
+			if shown >= MAX_OFFERS or b.get("wonder", false) or not sim.economy.fits_land(pid, b):
 				continue
 			var bid := String(b["id"])
 			var why := sim.economy.can_build(me, pid, bid)

@@ -536,6 +536,9 @@ func clear_orders(a: Dictionary) -> void:
 		u.erase("fsu")
 
 
+const DISENGAGE_ORG := 0.2    ## share of full order a division loses breaking off a fight
+
+
 func set_fallback(a: Dictionary, on: bool) -> void:
 	a["fb"] = on
 	if on:
@@ -543,8 +546,14 @@ func set_fallback(a: Dictionary, on: bool) -> void:
 		# falling back means now: attacks are called off and the men walk back,
 		# also those standing on land they took
 		for u in units_in(a):
-			if sim.campaign.in_fight(u) and int(u["p"]) != _fight_pid(u):
-				sim.campaign.halt(u)
+			if sim.campaign.in_fight(u):
+				# breaking off a fight costs order: the men turn their backs to the
+				# enemy (HOI's withdrawal), once per fight
+				if not u.has("fbo"):
+					u["fbo"] = true
+					u["org"] = maxf(0.0, sim.campaign.org(u) - sim.campaign.max_org(u) * DISENGAGE_ORG)
+				if int(u["p"]) != _fight_pid(u):
+					sim.campaign.halt(u)
 			u.erase("atk")
 	for u in units_in(a):
 		u.erase("fsu")
