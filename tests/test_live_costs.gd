@@ -50,7 +50,7 @@ func _initialize() -> void:
 
 	# ---- buildings in the capital
 	han.gold = 0.0
-	han.production = 9999.0
+	han.production = 0.0     # production stands in for gold now: no money means neither
 	han.manpower = 9999.0
 	ui.selected_pid = han.capital
 	ui.refresh()
@@ -60,16 +60,20 @@ func _initialize() -> void:
 	var b: Button = poor[0] if poor.size() > 0 else null
 	var tip0 := String(b.tooltip_text) if b != null else ""
 	han.gold = 100000.0
+	han.production = 9999.0
 	await frames(20)                       # about a third of a second, no rebuild
 	check(b != null and is_instance_valid(b) and b.is_inside_tree(), "the same button is still there (no rebuild)")
 	check(b != null and not b.disabled, "it lights up once the gold is there")
 	check(b != null and not String(b.tooltip_text).ends_with(String(tip0.get_slice("\n\n", tip0.get_slice_count("\n\n") - 1))), "its reason line is gone from the tooltip")
 	han.gold = 0.0
+	han.production = 0.0     # production stands in for gold now: no money means neither
 	await frames(20)
 	check(b != null and b.disabled, "it greys out again when the gold is gone")
 	check(b != null and String(b.tooltip_text) == tip0, "and the tooltip says the same as before (%s)" % (String(b.tooltip_text).right(30).replace("\n", "/") if b != null else ""))
 
 	# ---- settling an empty neighbour
+	han.gold = 100000.0
+	han.production = 9999.0
 	var empty := -1
 	for p in sim.provinces_of(han.id):
 		for q in sim.neighbors_of(p):
@@ -82,12 +86,14 @@ func _initialize() -> void:
 		print("  (no empty land next to Han: settle part skipped)")
 	else:
 		han.gold = 0.0
+		han.production = 0.0     # production stands in for gold now: no money means neither
 		ui.selected_pid = empty
 		ui.refresh()
 		await frames(3)
 		var st := live_buttons(ui._prov_box, []).filter(func(x): return String((x as Button).text).contains("개척"))
 		check(st.size() == 1 and (st[0] as Button).disabled, "with no gold, settling is greyed")
 		han.gold = 100000.0
+		han.production = 9999.0
 		await frames(20)
 		check(st.size() == 1 and not (st[0] as Button).disabled, "settling lights up as soon as the gold is there")
 

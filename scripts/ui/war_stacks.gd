@@ -1,10 +1,12 @@
 class_name WarStacks
 extends RefCounted
-## Stack war (묶음 부대), the default way to fight: the player's land units in
+## Stack war (묶음 부대), a choice in the settings (전쟁: 묶음); fronts are the
+## default again since 1.0.1 (stacks made the player's wars harder: the computer
+## still fights with whole armies on fronts). The player's land units in
 ## one province are one army on the map. Pick it with a click, send it with a
 ## right-click (into enemy land is an attack); battles and sieges settle
 ## themselves. No fronts, offensive arrows, fall-back lines, makeups or
-## general's orders for the player: those stay for "전쟁: 자세히" in the
+## general's orders for the player: those stay for "전쟁: 전선" in the
 ## settings, and the computer still uses them to plan its own wars.
 ##
 ## This file holds the switch, the stacks themselves and the list of stacks
@@ -14,11 +16,11 @@ extends RefCounted
 const MAX_CARDS := 8
 
 
-## Stacks on (the default) unless the settings say "자세히".
+## Stacks only when the settings say "묶음" (fronts are the default).
 static func on() -> bool:
 	if OS.get_cmdline_user_args().has("--war=fronts"):
 		return false
-	return DisplayPrefs.get_int("war_style", 0, 0, 1) == 0
+	return DisplayPrefs.get_int("war_style", 1, 0, 1) == 0
 
 
 ## The nation's land units by province, biggest stack first:

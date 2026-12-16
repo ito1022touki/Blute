@@ -435,7 +435,7 @@ func _small_realm(n: NationRegistry.Nation) -> void:
 
 func _settle(n: NationRegistry.Nation) -> void:
 	var amb := _amb(n)
-	if sim.era != "ancient" or n.gold < (25.0 if amb.has("expand") else 35.0):
+	if sim.era != "ancient" or sim.economy.spendable_gold(n) < (25.0 if amb.has("expand") else 35.0):
 		return
 	var tries := 2 if _rich(n) or amb.has("expand") else 1
 	for i in tries:
@@ -505,7 +505,7 @@ func _build(n: NationRegistry.Nation) -> void:
 		reserve *= 1.6
 	if amb.has("builder") or amb.has("great_city"):
 		reserve *= 0.7
-	if n.gold < reserve:
+	if sim.economy.spendable_gold(n) < reserve:
 		return
 	_try_wonder(n, reserve)
 	var max_builds := maxi(1, n.province_count / 8)
@@ -517,7 +517,7 @@ func _build(n: NationRegistry.Nation) -> void:
 	var provs := Array(sim.provinces_of(n.id))
 	provs.sort_custom(func(a, b): return sim.pop[a] > sim.pop[b])
 	for pid in provs:
-		if built >= max_builds or n.gold < reserve:
+		if built >= max_builds or sim.economy.spendable_gold(n) < reserve:
 			return
 		if sim.build_item[pid] != -1 or sim.controller[pid] != n.id:
 			continue
@@ -537,7 +537,7 @@ func _build(n: NationRegistry.Nation) -> void:
 ## The player's automatic building: the same choices as the computer's, but it
 ## keeps a larger purse so the player still has gold for their own plans.
 func build_for_player(n: NationRegistry.Nation) -> void:
-	if n.gold < 60.0 + n.province_count * 1.0:
+	if sim.economy.spendable_gold(n) < 60.0 + n.province_count * 1.0:
 		return
 	_build(n)
 

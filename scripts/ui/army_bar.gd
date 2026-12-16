@@ -10,6 +10,7 @@ var ui: GameUI
 var sel := 0                 ## the picked army
 var _cards: HFlowContainer
 var _orders: HBoxContainer
+var _more := false          ## "⋯": the second row (makeup, upgrade, disband, the general's orders) is open
 var _roster: HFlowContainer
 var _sig := ""
 
@@ -302,6 +303,8 @@ func _build_orders(a: Dictionary) -> void:
 	items.append(["fallback", "후퇴선 해제" if bool(a["fb"]) else "후퇴선", "누른 뒤 내 땅 위로 끌면 그 선으로, 한 번 누르면 한 칸 뒤 땅으로 물러나 지킵니다. 적이 훨씬 강할 때 군을 살립니다."])
 	if int(a["vs"]) > 0 or int(a["arrow"]) > 0 or bool(a["fb"]):
 		items.append(["clear", "전선 지우기", "이 군의 전선, 공세 화살표, 후퇴선을 모두 지웁니다. 사단은 그 자리를 지킵니다.\n단축키: Delete. 되돌리기: Ctrl+Z"])
+	# the rest wait behind "⋯", as on a war map: the line, the arrow, go, fall back, clear
+	items.append(["more", "⋯ 닫기" if _more else "⋯", "편제 채우기, 개량, 군 해체, 장군의 명령" + (" 숨기기" if _more else " 보기")])
 	items.append(["template", "편제 채우기", "준비된 편성표대로 모자란 부대를 수도에서 훈련시켜 이 군에 넣습니다."])
 	var upg := UnitLines.upgradable(sim, sim.nation(int(a["n"])), sim.fronts.units_in(a))
 	if not upg.is_empty():
@@ -315,6 +318,8 @@ func _build_orders(a: Dictionary) -> void:
 		next = "arrow"
 	elif not bool(a["go"]):
 		next = "go"
+	if not _more:
+		items = items.filter(func(it): return not String(it[0]) in ["template", "upgrade", "disband"])
 	for it in items:
 		var kind: String = it[0]
 		var b := _small(("▶ " if kind == next else "") + String(it[1]), it[2])
@@ -323,7 +328,12 @@ func _build_orders(a: Dictionary) -> void:
 		if kind == next:
 			b.add_theme_color_override("font_color", Color("ffe08a"))
 			b.tooltip_text = "다음에 할 일\n" + b.tooltip_text
-		if kind == "template":
+		if kind == "more":
+			b.pressed.connect(func():
+				_more = not _more
+				_sig = ""
+				refresh())
+		elif kind == "template":
 			b.pressed.connect(func(): _template_menu(b, aid))
 		elif kind == "upgrade":
 			b.add_theme_color_override("font_color", Color("b8f0a0"))
@@ -528,7 +538,7 @@ func _build_abilities(a: Dictionary) -> void:
 				_sig = ""
 				refresh())
 			_abil.add_child(b2)
-	_abil.visible = _abil.get_child_count() > 0
+	_abil.visible = _more and _abil.get_child_count() > 0
 
 
 ## "개량": re-arm this army's old units as the better kinds now open.

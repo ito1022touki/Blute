@@ -307,6 +307,35 @@ const MONTH := 1.0 / 120.0      ## a month is a hundred-and-twentieth of an old 
 const RT_GOLD := 6.0
 const RT_MANPOWER := 10.0
 const RT_RESEARCH := 8.0
+## Production stands in for missing gold: every gold short is paid with this
+## much production (buildings, recruits, settling). Without it a small realm
+## earned 5-10 gold a year while its workshops filled to the brim unused.
+const PROD_PER_GOLD := 2.0
+
+
+func can_pay(n: NationRegistry.Nation, gold: float, prod: float) -> bool:
+	if n.production < prod:
+		return false
+	var short := gold - clampf(n.gold, 0.0, gold)
+	return n.production - prod >= short * PROD_PER_GOLD
+
+
+## Takes the cost: gold first, the production for any gold missing.
+func pay(n: NationRegistry.Nation, gold: float, prod: float) -> void:
+	var from_gold := clampf(n.gold, 0.0, gold)
+	n.gold -= from_gold
+	n.production -= prod + (gold - from_gold) * PROD_PER_GOLD
+
+
+## Gold the realm can lay out, counting its production at the stand-in rate.
+func spendable_gold(n: NationRegistry.Nation) -> float:
+	return maxf(n.gold, 0.0) + maxf(n.production, 0.0) / PROD_PER_GOLD
+
+
+static func need_text(gold: float, prod: float, extra := "") -> String:
+	return "금 %d, 생산 %d%s가 필요합니다 (금이 모자라면 생산 %d로 금 1을 대신합니다)" % [int(gold), int(prod), extra, int(PROD_PER_GOLD)]
+
+
 ## Catch-up floor (QA #4): in real time no nation, however small or backward,
 ## spends more than about this many months on one tech.
 const RT_TECH_MAX_MONTHS := 54.0
@@ -532,8 +561,8 @@ func can_build(n: NationRegistry.Nation, pid: int, bid: String) -> String:
 		return "%s 연구가 필요합니다" % sim.rules.tech(b["requires_tech"]).get("name", "")
 	if b.get("coastal", false) and not sim.map.get_province(pid).get("coastal", false):
 		return "해안에만 지을 수 있습니다"
-	if n.gold < float(b["cost_gold"]) or n.production < float(b["cost_prod"]):
-		return "금 %d, 생산 %d가 필요합니다" % [b["cost_gold"], b["cost_prod"]]
+	if not can_pay(n, float(b["cost_gold"]), float(b["cost_prod"])):
+		return need_text(float(b["cost_gold"]), float(b["cost_prod"]))
 	return ""
 
 
@@ -541,8 +570,7 @@ func build(n: NationRegistry.Nation, pid: int, bid: String) -> bool:
 	if can_build(n, pid, bid) != "":
 		return false
 	var b := sim.rules.building(bid)
-	n.gold -= float(b["cost_gold"])
-	n.production -= float(b["cost_prod"])
+	pay(n, float(b["cost_gold"]), float(b["cost_prod"]))
 	sim.build_item[pid] = sim.rules.building_index[bid]
 	sim.build_left[pid] = build_time(b)
 	sim.build_by[pid] = n.id
@@ -577,8 +605,8 @@ func can_settle(n: NationRegistry.Nation, pid: int) -> String:
 	if not reach:
 		return "내 땅과 붙어 있어야 합니다"
 	var c := settle_cost(pid)
-	if n.gold < c["gold"] or n.production < c["production"]:
-		return "금 %d, 생산 %d가 필요합니다" % [int(c["gold"]), int(c["production"])]
+	if not can_pay(n, c["gold"], c["production"]):
+		return need_text(c["gold"], c["production"])
 	return ""
 
 
@@ -586,8 +614,7 @@ func settle(n: NationRegistry.Nation, pid: int) -> bool:
 	if can_settle(n, pid) != "":
 		return false
 	var c := settle_cost(pid)
-	n.gold -= c["gold"]
-	n.production -= c["production"]
+	pay(n, c["gold"], c["production"])
 	sim.build_item[pid] = -2
 	sim.build_left[pid] = 6 if sim.realtime else 2
 	sim.build_by[pid] = n.id

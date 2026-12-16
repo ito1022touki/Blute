@@ -165,7 +165,9 @@ static func auto_build() -> bool:
 static func counters() -> bool:
 	if OS.get_cmdline_user_args().has("--counters=1"):
 		return true
-	return get_int("unit_look", 0, 0, 1) == 1
+	if OS.get_cmdline_user_args().has("--counters=0"):
+		return false
+	return get_int("unit_look", 1, 0, 1) == 1
 
 
 static func moments() -> bool:

@@ -28,7 +28,7 @@ func _initialize() -> void:
 	var sim: Simulation = main.sim
 	var ui = main.ui
 	var rom := sim.player_nation()
-	ok(WarStacks.on(), "stack war is the default")
+	ok(WarStacks.on(), "stack war is on when chosen (전쟁: 묶음)")
 	ok(not sim.player_auto_army, "no automatic army for the player")
 	ok(sim.fronts.armies_of(rom.id).is_empty(), "the player has no armies")
 
@@ -147,7 +147,7 @@ func _initialize() -> void:
 
 	# detailed war is still there in the settings
 	DisplayPrefs._ints["war_style"] = 1
-	ok(not WarStacks.on(), "settings: 자세히 brings fronts back")
+	ok(not WarStacks.on(), "settings: 전선 brings fronts back")
 	DisplayPrefs._ints["war_style"] = 0
 	print("FAILURES ", fails)
 	quit(1 if fails > 0 else 0)

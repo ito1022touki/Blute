@@ -6241,9 +6241,9 @@ func _sound_panel() -> Control:
 			if sim != null:
 				sim.player_auto_army = v == 1 and not WarStacks.on()
 			refresh()))
-	box.add_child(_choice_row("전쟁", "묶음은 한 땅의 우리 부대를 군 하나로 보고, 고른 뒤 오른쪽 클릭으로 보내면 전투와 공성은 저절로 치러집니다. 자세히는 전선, 공세 화살표, 편제, 장군 명령까지 직접 다룹니다.",
-		[[0, "묶음"], [1, "자세히"]], DisplayPrefs.get_int("war_style", 0, 0, 1),
-		{0: "고르고, 오른쪽 클릭으로 보내기. 전투는 자동", 1: "전선, 공세 화살표, 후퇴선, 편제, 장군 명령"},
+	box.add_child(_choice_row("전쟁", "전선은 군에 국경을 맡기고 공세 화살표로 공격합니다 (기본). 묶음은 한 땅의 우리 부대를 하나로 보고, 오른쪽 클릭으로 보내면 전투가 저절로 치러집니다.",
+		[[1, "전선"], [0, "묶음"]], DisplayPrefs.get_int("war_style", 1, 0, 1),
+		{1: "전선, 공세 화살표, 후퇴선. 군이 알아서 싸움", 0: "고르고, 오른쪽 클릭으로 보내기. 전투는 자동"},
 		func(v: int):
 			DisplayPrefs.set_int("war_style", v)
 			if sim != null:
@@ -6270,7 +6270,7 @@ func _sound_panel() -> Control:
 			if sim != null:
 				sim.player_auto_pick = v == 1))
 	box.add_child(_choice_row("지도 위 부대", "부대를 그림으로 보일지, 전쟁 지도처럼 깃발과 사단 수를 적은 판으로 보일지 정합니다. 판은 한 칸의 사단을 하나로 묶어 보여 줍니다.",
-		[[0, "그림"], [1, "숫자판"]], DisplayPrefs.get_int("unit_look", 0, 0, 1),
+		[[1, "숫자판"], [0, "그림"]], DisplayPrefs.get_int("unit_look", 1, 0, 1),
 		{0: "병사 그림이 걷고 싸웁니다", 1: "깃발, 사단 수, 병력·조직력 막대만 간결하게"},
 		func(v: int): DisplayPrefs.set_int("unit_look", v)))
 	box.add_child(_choice_row("역사 흐름", "켜면 나라들이 실제 역사에서 싸운 상대와 그 무렵에 싸우려 하고, 큰 나라는 역사의 그 해에 이름과 왕조가 바뀝니다. 국경을 억지로 옮기지는 않습니다.",

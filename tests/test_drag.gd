@@ -59,7 +59,7 @@ func center(pid: int) -> Vector2:
 
 
 func _initialize() -> void:
-	DisplayPrefs._ints["war_style"] = 1     # fronts, arrows and fallback lines live in 전쟁: 자세히
+	DisplayPrefs._ints["war_style"] = 1     # fronts, arrows and fallback lines live in 전쟁: 전선
 	root.size = Vector2i(1600, 900)
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)

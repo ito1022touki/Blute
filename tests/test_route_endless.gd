@@ -13,7 +13,7 @@ func _initialize() -> void:
 	main._on_start("res://data/scenarios/ancient.json")
 	await process_frame
 	var sim: Simulation = main.sim
-	main._on_nation_chosen(sim.nation_by_tag("CAR").id if sim.nation_by_tag("CAR") != null else sim.nation_by_tag("HAN").id)
+	main._on_nation_chosen(sim.nation_by_tag("PRG").id)   # no 노선 of its own: the shared sets, then the repeatable one
 	await process_frame
 	var me := sim.player_nation()
 	sim.realtime = true

@@ -47,7 +47,7 @@ const STEPS := [
 	["저장하기", "F5를 누르거나 Esc 메뉴의 '빠른 저장'을 누르세요.\n튜토리얼 저장은 보통 게임과 따로 둡니다.", "", "saved"],
 ]
 
-## The same lessons for stack war (묶음 부대, the default): no armies, fronts
+## The same lessons for stack war (묶음 부대, 설정의 전쟁: 묶음): no armies, fronts
 ## or arrows; a stack is every unit of ours in one province.
 const STACK_STEPS := [
 	["지도 둘러보기", "오른쪽 버튼을 누른 채 끌면 지도가 움직입니다.\n마우스 휠로 가까이, 멀리 보세요.", "", "camera"],

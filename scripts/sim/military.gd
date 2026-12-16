@@ -436,8 +436,8 @@ func can_recruit(n: NationRegistry.Nation, pid: int, t: int) -> String:
 				return "%s 모자랍니다 (%d/%d). %s" % [Simulation.jo(RESOURCE_NAME[res], "가"), resource_used(n, res), resource_supply(n, res),
 					{"horses": "평원을 더 가지면 늘어납니다", "iron": "언덕과 산을 더 가지면 늘어납니다", "elephants": "땅을 더 넓히면 늘어납니다"}[res]]
 	var c := recruit_cost(n, t)
-	if n.gold < c["gold"] or n.production < c["production"] or n.manpower < c["manpower"]:
-		return "금 %d, 생산 %d, 인력 %d가 필요합니다" % [int(c["gold"]), int(c["production"]), int(c["manpower"])]
+	if not sim.economy.can_pay(n, c["gold"], c["production"]) or n.manpower < c["manpower"]:
+		return Economy.need_text(c["gold"], c["production"], ", 인력 %d" % int(c["manpower"]))
 	return ""
 
 
@@ -445,8 +445,7 @@ func recruit(n: NationRegistry.Nation, pid: int, t: int) -> bool:
 	if can_recruit(n, pid, t) != "":
 		return false
 	var c := recruit_cost(n, t)
-	n.gold -= c["gold"]
-	n.production -= c["production"]
+	sim.economy.pay(n, c["gold"], c["production"])
 	n.manpower -= c["manpower"]
 	var left := 1 if t >= 0 else 2
 	if sim.realtime:

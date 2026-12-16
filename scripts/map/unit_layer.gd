@@ -1032,12 +1032,13 @@ func _group(spots: Array, zoom: float, reach := 1.0) -> Array:
 ## Three or more of one realm's divisions standing still in one province show
 ## as one token with a count, as a war map stacks them; marching and fighting
 ## ones stay apart so movement and battles still read.
-func _stack(spots: Array, least := 3) -> Array:
+func _stack(spots: Array, least := 3, all_land := false) -> Array:
 	var buckets := {}
 	var out := []
 	for e in spots:
 		var u: Dictionary = e[0]
-		if not (u["path"] as Array).is_empty() or sim.campaign.in_fight(u) or sim.civ.is_naval(u):
+		# counters (all_land): one plate per realm and province, marching or fighting too
+		if sim.civ.is_naval(u) or (not all_land and (not (u["path"] as Array).is_empty() or sim.campaign.in_fight(u))):
 			out.append(e)
 			continue
 		var key := "%d:%d:%d" % [int(u["n"]), int(u["p"]), int(round((e[2] as Vector2).x / 1000.0))]
@@ -1068,37 +1069,69 @@ func _stack(spots: Array, least := 3) -> Array:
 ## Ours are edged in gold; one picked is lit.
 func _counter(at: Vector2, u: Dictionary, n: NationRegistry.Nation, count: int, zoom: float) -> void:
 	draw_set_transform(at, 0.0, Vector2.ONE / zoom)
-	var w := 54.0
-	var h := 24.0
+	var w := 66.0
+	var h := 26.0
 	var r := Rect2(Vector2(-w * 0.5, -h * 0.5), Vector2(w, h))
 	var mine := int(u["n"]) == sim.player
+	var foe := sim.player != 0 and sim.diplomacy.at_war_with(sim.player, int(u["n"]))
 	var picked := selected_ids.has(int(u["id"]))
-	draw_rect(Rect2(r.position + Vector2(1.5, 2.0), r.size), Color(0, 0, 0, 0.5))
-	draw_rect(r.grow(1.6), UiTheme.GILT if mine or picked else Color(0.08, 0.06, 0.04))
+	draw_rect(Rect2(r.position + Vector2(1.5, 2.0), r.size + Vector2(0, 7)), Color(0, 0, 0, 0.5))
+	var edge := UiTheme.GILT if mine or picked else (Color("c0392b") if foe else Color(0.08, 0.06, 0.04))
+	draw_rect(r.grow(1.6), edge)
 	if picked:
-		draw_rect(r.grow(3.2), Color(1.0, 0.88, 0.5, 0.35), false, 2.0)
-	draw_rect(r, Color(0.13, 0.1, 0.07, 0.95))
-	var flag := Rect2(r.position + Vector2(2, 2), Vector2(20, h - 4))
-	draw_rect(flag, n.color)
-	var tex := UiIcons.arms(n.tag, n.color, 18)
-	if tex != null:
-		draw_texture_rect(tex, Rect2(flag.position + Vector2(1, 1), Vector2(18, 18)), false)
-	var fs := 14
+		draw_rect(r.grow(3.4), Color(1.0, 0.88, 0.5, 0.45), false, 2.0)
+	# the plate in the realm's colour, as on a war map
+	draw_rect(r, n.color.darkened(0.25))
+	draw_rect(Rect2(r.position, Vector2(w, h * 0.45)), Color(1, 1, 1, 0.08))
+	# the kind of troops as a map symbol: X foot, / horse, dot bows, ring engines
+	var sb := Rect2(r.position + Vector2(4, 5), Vector2(24, h - 10))
+	draw_rect(sb, Color(0.96, 0.93, 0.85))
+	draw_rect(sb, Color(0.1, 0.07, 0.05), false, 1.4)
+	var ink := Color(0.1, 0.07, 0.05)
+	match _kind_mark(u):
+		"horse":
+			draw_line(sb.position + Vector2(0, sb.size.y), sb.position + Vector2(sb.size.x, 0), ink, 1.6, true)
+		"bow":
+			draw_circle(sb.get_center(), 3.0, ink)
+		"engine":
+			draw_arc(sb.get_center(), 4.0, 0.0, TAU, 14, ink, 1.6, true)
+		"horse_bow":
+			draw_line(sb.position + Vector2(0, sb.size.y), sb.position + Vector2(sb.size.x, 0), ink, 1.6, true)
+			draw_circle(sb.get_center() + Vector2(5, 3), 2.2, ink)
+		_:
+			draw_line(sb.position, sb.end, ink, 1.6, true)
+			draw_line(sb.position + Vector2(0, sb.size.y), sb.position + Vector2(sb.size.x, 0), ink, 1.6, true)
+	var fs := 16
 	var txt := str(count)
 	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var moving := not (u["path"] as Array).is_empty()
-	draw_string(font, Vector2(r.position.x + 22.0 + (w - 22.0 - tw) * 0.5, 2.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiTheme.IVORY)
-	if moving:
-		draw_colored_polygon(PackedVector2Array([Vector2(w * 0.5 - 7, -h * 0.5 + 3), Vector2(w * 0.5 - 2, -h * 0.5 + 6), Vector2(w * 0.5 - 7, -h * 0.5 + 9)]), UiTheme.GILT)
+	var tx := r.position.x + 30.0 + (w - 32.0 - tw) * 0.5
+	draw_string_outline(font, Vector2(tx, 6.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 3, Color(0, 0, 0, 0.7))
+	draw_string(font, Vector2(tx, 6.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiTheme.IVORY)
+	if not (u["path"] as Array).is_empty():
+		draw_colored_polygon(PackedVector2Array([Vector2(w * 0.5 - 8, -h * 0.5 + 3), Vector2(w * 0.5 - 2, -h * 0.5 + 7), Vector2(w * 0.5 - 8, -h * 0.5 + 11)]), UiTheme.GILT)
+	# under the plate: strength (green to red) and order (green), full width
 	var hp := clampf(float(u["hp"]) / 100.0, 0.0, 1.0)
 	var org := clampf(sim.campaign.org(u) / maxf(sim.campaign.max_org(u), 0.01), 0.0, 1.0)
-	var bx := r.position.x + 24.0
-	var bw := w - 27.0
-	draw_rect(Rect2(bx, 5.0, bw, 3.0), Color(0, 0, 0, 0.7))
-	draw_rect(Rect2(bx, 5.0, bw * hp, 3.0), _hp_color(hp * 100.0))
-	draw_rect(Rect2(bx, 9.0, bw, 2.5), Color(0, 0, 0, 0.7))
-	draw_rect(Rect2(bx, 9.0, bw * org, 2.5), Color("8fc3e0"))
+	var by := r.end.y + 1.0
+	draw_rect(Rect2(r.position.x, by, w, 3.0), Color(0, 0, 0, 0.8))
+	draw_rect(Rect2(r.position.x, by, w * hp, 3.0), _hp_color(hp * 100.0))
+	draw_rect(Rect2(r.position.x, by + 3.5, w, 3.0), Color(0, 0, 0, 0.8))
+	draw_rect(Rect2(r.position.x, by + 3.5, w * org, 3.0), Color("6fbf4a"))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Which map symbol a counter carries, by the leading unit's kind.
+func _kind_mark(u: Dictionary) -> String:
+	var c := String(sim.military.unit_def(u).get("class", ""))
+	if c == "horse_archer":
+		return "horse_bow"
+	if c in ["light_cav", "heavy_cav", "cavalry", "chariot", "elephant"]:
+		return "horse"
+	if c in ["missile", "archer", "slinger", "crossbow"]:
+		return "bow"
+	if c in ["siege", "artillery"]:
+		return "engine"
+	return "foot"
 
 
 ## The number of units a folded token stands for, on a small medallion.
@@ -1651,11 +1684,11 @@ func _draw_rt() -> void:
 	_q = Prof.t()
 	if DisplayPrefs.counters() and zoom >= CHIP_ZOOM:
 		# the war-map look: one plate per stack, flag, division count, two bars
-		for e in _stack(spots, 2):
+		for e in _stack(spots, 2, true):
 			if cut.has(int((e[0] as Dictionary)["id"])):
 				_cut_ring(e[2], zoom, now)
 			_counter(e[2], e[0], e[1], int(e[4]) if e.size() > 4 else 1, zoom)
-			_hit(e, Rect2(-32, -18, 64, 36), zoom)
+			_hit(e, Rect2(-35, -16, 70, 40), zoom)
 		spots = []
 	for e in spots:
 		if cut.has(int((e[0] as Dictionary)["id"])):
