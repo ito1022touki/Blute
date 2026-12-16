@@ -107,6 +107,12 @@ static func build(ui, n: NationRegistry.Nation) -> Control:
 		hv.add_child(sl)
 	if n.exiled:
 		hv.add_child(_ink("나라를 잃고 망명 중입니다", 15, INK_BAD))
+	# what makes this people its own: ability, building, units
+	for t in PeopleTraits.summary(sim.ethnicity.of_nation(n.id), sim.rules):
+		var tl := _ink(String(t), 13, INK_DIM)
+		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tl.name = "Trait"
+		v.add_child(tl)
 	# the ruler: face, title and name, age and traits
 	var rr := HBoxContainer.new()
 	rr.add_theme_constant_override("separation", 12)

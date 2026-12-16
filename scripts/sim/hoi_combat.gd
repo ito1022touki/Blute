@@ -53,7 +53,7 @@ static func stats(d: Dictionary, hp: float, terr: String, rw: float, early: bool
 	var shock := float(d.get("shock", 0))
 	var att := float(d["attack"]) + ranged * rw * 2.0 + (shock if early else 0.0)
 	var dfn := float(d["defense"])
-	var brk := float(d["attack"]) * 0.6 + shock * 1.5 + float(d.get("flank", 0))
+	var brk := float(d["attack"]) * 0.8 + shock * 1.5 + float(d.get("flank", 0))
 	if cls == "spear":
 		brk *= 0.7
 	return {"att": att * k, "def": dfn * k, "brk": brk * k}

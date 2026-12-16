@@ -64,9 +64,7 @@ static func raw_ok(sim: Simulation, n: NationRegistry.Nation, t: int) -> bool:
 		return false
 	if d.has("requires_tech") and not n.techs.has(d["requires_tech"]):
 		return false
-	var cul: Array = d.get("cultures", [])
-	var tags: Array = d.get("tags", [])
-	if (not cul.is_empty() or not tags.is_empty()) and not (n.culture in cul) and not (n.tag in tags):
+	if not PeopleTraits.unit_open(sim, n, d):
 		return false
 	return true
 
@@ -203,8 +201,6 @@ static func guide_extra(sim: Simulation, n: NationRegistry.Nation) -> Array:
 		if d.has("upgrades_from") or d.get("transport", false):
 			out.append(String(d["id"]))
 		elif d.has("replaces"):
-			var cul: Array = d.get("cultures", [])
-			var tags: Array = d.get("tags", [])
-			if n == null or n.culture in cul or n.tag in tags:
+			if n == null or PeopleTraits.unit_open(sim, n, d):
 				out.append(String(d["id"]))
 	return out

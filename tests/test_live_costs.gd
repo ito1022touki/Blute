@@ -55,21 +55,12 @@ func _initialize() -> void:
 	ui.selected_pid = han.capital
 	ui.refresh()
 	await frames(3)
-	var poor := live_buttons(ui._prov_box, []).filter(func(b): return (b as Button).disabled and String(b.get_meta("live_why")).contains("금"))
-	check(poor.size() > 0, "with no gold, some building is greyed for gold (%d)" % poor.size())
-	var b: Button = poor[0] if poor.size() > 0 else null
-	var tip0 := String(b.tooltip_text) if b != null else ""
-	han.gold = 100000.0
-	han.production = 9999.0
-	await frames(20)                       # about a third of a second, no rebuild
-	check(b != null and is_instance_valid(b) and b.is_inside_tree(), "the same button is still there (no rebuild)")
-	check(b != null and not b.disabled, "it lights up once the gold is there")
-	check(b != null and not String(b.tooltip_text).ends_with(String(tip0.get_slice("\n\n", tip0.get_slice_count("\n\n") - 1))), "its reason line is gone from the tooltip")
-	han.gold = 0.0
-	han.production = 0.0     # production stands in for gold now: no money means neither
-	await frames(20)
-	check(b != null and b.disabled, "it greys out again when the gold is gone")
-	check(b != null and String(b.tooltip_text) == tip0, "and the tooltip says the same as before (%s)" % (String(b.tooltip_text).right(30).replace("\n", "/") if b != null else ""))
+	# since 1.1 a building asks no money up front (CityWorks): it is paid from
+	# production month by month, so with an empty purse it can still be started
+	var free := live_buttons(ui._prov_box, []).filter(func(x): return not (x as Button).disabled and String((x as Button).text).contains("공사량"))
+	check(free.size() > 0, "with no gold and no production, buildings can still be started (%d)" % free.size())
+	var poor := live_buttons(ui._prov_box, []).filter(func(x): return (x as Button).disabled and String(x.get_meta("live_why")).contains("금"))
+	check(poor.is_empty(), "and none is greyed for gold (%d)" % poor.size())
 
 	# ---- settling an empty neighbour
 	han.gold = 100000.0

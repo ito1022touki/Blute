@@ -1,0 +1,548 @@
+{
+ "_comment": "Made by tools/gen_people_traits.py. Each people's own ability (national stats), building (a base building that does more for them, under their own name) and units.",
+ "peoples": {
+  "yemaek": {
+   "ability": {
+    "name": "천손의 기마 전사",
+    "desc": "하늘의 자손이라 믿는 말 탄 전사층이 나라를 지킵니다.",
+    "stats": {
+     "combat": 0.06,
+     "manpower": 0.1
+    }
+   },
+   "building": {
+    "base": "walls",
+    "name": "산성",
+    "desc": "산 위에 쌓은 돌 성. 오래 버팁니다.",
+    "stats": {
+     "defense": 0.3,
+     "siege": 1
+    }
+   },
+   "units": [
+    "goguryeo_cav",
+    "gojoseon_warrior"
+   ]
+  },
+  "han_people": {
+   "ability": {
+    "name": "철과 벼의 땅",
+    "desc": "변한의 철과 남쪽 논이 나라를 살찌웁니다.",
+    "stats": {
+     "production": 0.1,
+     "food": 0.08
+    }
+   },
+   "building": {
+    "base": "market",
+    "name": "철 시장",
+    "desc": "덩이쇠가 돈처럼 오가는 시장.",
+    "stats": {
+     "tax": 0.2,
+     "trade": 0.15
+    }
+   },
+   "units": [
+    "gojoseon_warrior",
+    "samhan_ironclad"
+   ]
+  },
+  "wa": {
+   "ability": {
+    "name": "섬나라의 결속",
+    "desc": "바다가 지켜 주는 땅. 사람들이 한데 뭉칩니다.",
+    "stats": {
+     "stability": 3,
+     "growth": 0.1
+    }
+   },
+   "building": {
+    "base": "temple",
+    "name": "신사",
+    "desc": "조상과 자연의 신을 모시는 곳.",
+    "stats": {
+     "stability": 0.5,
+     "growth": 0.1
+    }
+   },
+   "units": [
+    "wa_bowman"
+   ]
+  },
+  "huaxia": {
+   "ability": {
+    "name": "천하의 관료",
+    "desc": "글을 아는 관리들이 넓은 땅을 다스립니다.",
+    "stats": {
+     "tax": 0.08,
+     "research": 0.1
+    }
+   },
+   "building": {
+    "base": "library",
+    "name": "태학",
+    "desc": "경전을 가르쳐 관리를 길러내는 학교.",
+    "stats": {
+     "research": 0.3,
+     "stability": 0.3
+    }
+   },
+   "units": [
+    "han_crossbow"
+   ]
+  },
+  "baiyue": {
+   "ability": {
+    "name": "물과 배의 사람들",
+    "desc": "강과 바다를 집처럼 오갑니다.",
+    "stats": {
+     "trade": 0.12,
+     "food": 0.06
+    }
+   },
+   "building": {
+    "base": "harbor",
+    "name": "월 나루",
+    "desc": "배가 드나드는 강가와 바닷가의 나루.",
+    "stats": {
+     "trade": 0.2,
+     "tax": 0.15
+    }
+   },
+   "units": [
+    "yue_swordsman"
+   ]
+  },
+  "southwest_yi": {
+   "ability": {
+    "name": "산의 청동 왕국",
+    "desc": "험한 산과 청동 제기가 나라를 지킵니다.",
+    "stats": {
+     "defense": 0.1,
+     "stability": 2
+    }
+   },
+   "building": {
+    "base": "fort",
+    "name": "산채",
+    "desc": "험한 산길을 막는 요새.",
+    "stats": {
+     "defense": 0.25
+    }
+   },
+   "units": [
+    "dian_warrior"
+   ]
+  },
+  "xiongnu": {
+   "ability": {
+    "name": "초원의 활과 말",
+    "desc": "아이 때부터 말을 타고 활을 쏩니다.",
+    "stats": {
+     "combat": 0.08,
+     "upkeep": -0.08
+    }
+   },
+   "building": {
+    "base": "barracks",
+    "name": "오르도",
+    "desc": "선우의 천막 진영. 기병이 모입니다.",
+    "stats": {
+     "manpower": 0.4
+    }
+   },
+   "units": [
+    "xiongnu_ha"
+   ]
+  },
+  "saka": {
+   "ability": {
+    "name": "유목의 기동",
+    "desc": "말과 양 떼를 따라 멀리 움직입니다.",
+    "stats": {
+     "combat": 0.05,
+     "manpower": 0.12
+    }
+   },
+   "building": {
+    "base": "barracks",
+    "name": "쿠르간 진영",
+    "desc": "무덤 언덕 곁의 전사 진영.",
+    "stats": {
+     "manpower": 0.35
+    }
+   },
+   "units": [
+    "saka_ha"
+   ]
+  },
+  "iranian": {
+   "ability": {
+    "name": "왕의 중기병",
+    "desc": "귀족들이 무거운 갑옷을 입고 말을 탑니다.",
+    "stats": {
+     "combat": 0.06,
+     "tax": 0.05
+    }
+   },
+   "building": {
+    "base": "temple",
+    "name": "불의 사원",
+    "desc": "꺼지지 않는 불을 지키는 조로아스터의 사원.",
+    "stats": {
+     "stability": 0.6,
+     "tax": 0.1
+    }
+   },
+   "units": [
+    "parthian_ha",
+    "savaran"
+   ]
+  },
+  "caucasian": {
+   "ability": {
+    "name": "산과 고개의 왕국",
+    "desc": "큰 나라들 사이 산골에서 오래 버팁니다.",
+    "stats": {
+     "defense": 0.12,
+     "stability": 2
+    }
+   },
+   "building": {
+    "base": "fort",
+    "name": "고갯길 요새",
+    "desc": "산 고개를 막는 성.",
+    "stats": {
+     "defense": 0.3
+    }
+   },
+   "units": [
+    "azat_cav"
+   ]
+  },
+  "hellene": {
+   "ability": {
+    "name": "폴리스와 철학",
+    "desc": "도시마다 학교와 극장이 있습니다.",
+    "stats": {
+     "research": 0.12,
+     "trade": 0.05
+    }
+   },
+   "building": {
+    "base": "library",
+    "name": "김나시온",
+    "desc": "몸과 마음을 함께 단련하는 학교.",
+    "stats": {
+     "research": 0.3,
+     "growth": 0.1
+    }
+   },
+   "units": [
+    "phalangite"
+   ]
+  },
+  "latin": {
+   "ability": {
+    "name": "로마의 길과 법",
+    "desc": "길과 법이 나라를 하나로 묶습니다.",
+    "stats": {
+     "discipline": 0.1,
+     "tax": 0.05
+    }
+   },
+   "building": {
+    "base": "road",
+    "name": "로마 가도",
+    "desc": "돌로 포장한 곧은 길.",
+    "stats": {
+     "trade": 0.2,
+     "tax": 0.1
+    }
+   },
+   "units": [
+    "legionary"
+   ]
+  },
+  "phoenician": {
+   "ability": {
+    "name": "바다의 상인",
+    "desc": "지중해 끝까지 배를 띄워 장사합니다.",
+    "stats": {
+     "trade": 0.15,
+     "tax": 0.06
+    }
+   },
+   "building": {
+    "base": "harbor",
+    "name": "코톤 군항",
+    "desc": "둥근 인공 항구. 상선과 군선이 함께 머뭅니다.",
+    "stats": {
+     "trade": 0.25,
+     "tax": 0.15
+    }
+   },
+   "units": [
+    "sacred_band"
+   ]
+  },
+  "berber": {
+   "ability": {
+    "name": "사막의 기병",
+    "desc": "말과 함께 사막과 산을 누빕니다.",
+    "stats": {
+     "combat": 0.05,
+     "upkeep": -0.08
+    }
+   },
+   "building": {
+    "base": "barracks",
+    "name": "부족 회합지",
+    "desc": "부족의 기병이 모이는 곳.",
+    "stats": {
+     "manpower": 0.35
+    }
+   },
+   "units": [
+    "numidian_cav"
+   ]
+  },
+  "nile": {
+   "ability": {
+    "name": "나일의 범람",
+    "desc": "해마다 강이 넘쳐 흙을 살찌웁니다.",
+    "stats": {
+     "food": 0.15,
+     "growth": 0.08
+    }
+   },
+   "building": {
+    "base": "farm",
+    "name": "범람원 농지",
+    "desc": "강물이 실어 온 검은 흙의 밭.",
+    "stats": {
+     "food": 0.35
+    }
+   },
+   "units": [
+    "nubian_archer"
+   ]
+  },
+  "arab": {
+   "ability": {
+    "name": "향료의 길",
+    "desc": "유향과 몰약을 실은 낙타가 오갑니다.",
+    "stats": {
+     "trade": 0.15,
+     "tax": 0.05
+    }
+   },
+   "building": {
+    "base": "market",
+    "name": "대상 숙소",
+    "desc": "낙타 행렬이 쉬어 가는 시장.",
+    "stats": {
+     "trade": 0.25,
+     "tax": 0.1
+    }
+   },
+   "units": [
+    "camel_rider"
+   ]
+  },
+  "celt": {
+   "ability": {
+    "name": "전사의 명예",
+    "desc": "전사들이 앞다투어 적에게 뛰어듭니다.",
+    "stats": {
+     "combat": 0.06,
+     "manpower": 0.08
+    }
+   },
+   "building": {
+    "base": "fort",
+    "name": "오피둠",
+    "desc": "언덕 위의 큰 성곽 도시.",
+    "stats": {
+     "defense": 0.2,
+     "tax": 0.1
+    }
+   },
+   "units": [
+    "gallic_warrior"
+   ]
+  },
+  "german": {
+   "ability": {
+    "name": "숲의 부족",
+    "desc": "숲에 숨어 싸우고 쉽게 무너지지 않습니다.",
+    "stats": {
+     "defense": 0.08,
+     "manpower": 0.1
+    }
+   },
+   "building": {
+    "base": "barracks",
+    "name": "민회 터",
+    "desc": "자유민 전사들이 모여 창을 부딪히는 곳.",
+    "stats": {
+     "manpower": 0.35
+    }
+   },
+   "units": [
+    "germanic_warrior"
+   ]
+  },
+  "thraco_illyrian": {
+   "ability": {
+    "name": "금과 산의 전사",
+    "desc": "산의 금광과 용맹한 전사들.",
+    "stats": {
+     "combat": 0.05,
+     "tax": 0.06
+    }
+   },
+   "building": {
+    "base": "fort",
+    "name": "산성 마을",
+    "desc": "산 위에 돌로 쌓은 다키아의 성채.",
+    "stats": {
+     "defense": 0.25
+    }
+   },
+   "units": [
+    "falxman"
+   ]
+  },
+  "iberian_lusitanian": {
+   "ability": {
+    "name": "산속의 유격",
+    "desc": "산을 타며 치고 빠집니다.",
+    "stats": {
+     "defense": 0.08,
+     "combat": 0.04
+    }
+   },
+   "building": {
+    "base": "fort",
+    "name": "카스트로",
+    "desc": "언덕 위 둥근 돌집 마을.",
+    "stats": {
+     "defense": 0.25
+    }
+   },
+   "units": [
+    "caetratus"
+   ]
+  },
+  "indo_aryan": {
+   "ability": {
+    "name": "코끼리와 다르마",
+    "desc": "왕은 코끼리 부대와 법으로 다스립니다.",
+    "stats": {
+     "stability": 3,
+     "manpower": 0.1
+    }
+   },
+   "building": {
+    "base": "temple",
+    "name": "불탑",
+    "desc": "부처의 사리를 모신 둥근 탑.",
+    "stats": {
+     "stability": 0.6,
+     "growth": 0.1
+    }
+   },
+   "units": [
+    "mauryan_bowman",
+    "elephant"
+   ]
+  },
+  "dravidian": {
+   "ability": {
+    "name": "남쪽 바다의 무역",
+    "desc": "후추와 진주를 로마까지 팝니다.",
+    "stats": {
+     "trade": 0.15,
+     "tax": 0.05
+    }
+   },
+   "building": {
+    "base": "harbor",
+    "name": "향신료 항구",
+    "desc": "로마 배가 금을 싣고 오는 항구.",
+    "stats": {
+     "trade": 0.25,
+     "tax": 0.1
+    }
+   },
+   "units": [
+    "elephant"
+   ]
+  },
+  "maya": {
+   "ability": {
+    "name": "별을 세는 도시들",
+    "desc": "달력과 글자로 하늘을 기록합니다.",
+    "stats": {
+     "research": 0.12,
+     "stability": 2
+    }
+   },
+   "building": {
+    "base": "temple",
+    "name": "피라미드 신전",
+    "desc": "돌 계단 위의 신전.",
+    "stats": {
+     "stability": 0.6,
+     "research": 0.15
+    }
+   },
+   "units": [
+    "holkan"
+   ]
+  },
+  "zapotec": {
+   "ability": {
+    "name": "산꼭대기 도시",
+    "desc": "산 위를 깎아 만든 도시에서 계곡을 다스립니다.",
+    "stats": {
+     "defense": 0.1,
+     "food": 0.06
+    }
+   },
+   "building": {
+    "base": "farm",
+    "name": "계단밭",
+    "desc": "산비탈을 깎아 만든 밭.",
+    "stats": {
+     "food": 0.3
+    }
+   },
+   "units": [
+    "zapotec_slinger"
+   ]
+  },
+  "andean": {
+   "ability": {
+    "name": "고원의 계단밭",
+    "desc": "높은 산비탈에 밭을 내고 길을 놓습니다.",
+    "stats": {
+     "food": 0.1,
+     "production": 0.08
+    }
+   },
+   "building": {
+    "base": "farm",
+    "name": "안데네스",
+    "desc": "돌로 쌓은 안데스의 계단밭.",
+    "stats": {
+     "food": 0.35
+    }
+   },
+   "units": [
+    "andean_slinger"
+   ]
+  }
+ }
+}

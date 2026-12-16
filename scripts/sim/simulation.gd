@@ -577,6 +577,7 @@ func _build_stats(n: NationRegistry.Nation) -> Dictionary:
 	_add_stats(out, rules.ideologies.get(n.gov, {}).get("stats", {}))
 	for m in n.modifiers:
 		_add_stats(out, m.get("stats", {}))
+	_add_stats(out, PeopleTraits.ability_stats(self, n))      # the people's own ability
 	# a wonder serves whoever holds its city
 	for bid in wonder_at:
 		if nations.owner_of[int(wonder_at[bid])] == n.id:
@@ -623,7 +624,7 @@ func building_stat(pid: int, key: String) -> float:
 	for i in rules.buildings.size():
 		if (mask >> i) & 1 == 1:
 			total += float(rules.buildings[i].get("stats", {}).get(key, 0.0))
-	return total
+	return total + PeopleTraits.building_extra(self, pid, key)
 
 
 func provinces_of(nid: int) -> PackedInt32Array:
@@ -896,7 +897,7 @@ func to_dict() -> Dictionary:
 		"player": player, "rng_seed": str(rng.seed), "rng_state": str(rng.state),
 		"nations": nations.to_dict(),
 		"pop": Array(pop), "pop_cap": Array(pop_cap), "urban": Array(urban), "fertility": Array(fertility),
-		"city_share": cities.list.map(func(c): return snappedf(float(c.get("share", 1.0)), 0.0001)), "controller": Array(controller),
+		"founded": cities.founded, "city_share": cities.list.map(func(c): return snappedf(float(c.get("share", 1.0)), 0.0001)), "controller": Array(controller),
 		"buildings": Array(buildings), "build_item": Array(build_item), "build_left": Array(build_left),
 		"build_by": Array(build_by), "works": CityWorks.to_dict(self), "core": Array(core), "siege": Array(siege),
 		"units": units, "next_unit_id": next_unit_id, "recruit_queue": recruit_queue,
@@ -955,6 +956,7 @@ func load_from(path: String) -> Error:
 	pop = PackedFloat32Array(d["pop"])
 	pop_cap = PackedFloat32Array(d["pop_cap"])
 	cities.load_era(era)
+	CityFounding.restore(self, d.get("founded", []))
 	if d.has("urban"):
 		urban = PackedFloat32Array(d["urban"])
 		cities.restore(d.get("city_share", []))

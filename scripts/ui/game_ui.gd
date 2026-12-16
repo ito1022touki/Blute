@@ -2828,6 +2828,24 @@ func _fill_province() -> void:
 	if owner != null and sim.military.harbor_blockaded(pid):
 		chips.add_child(_chip("siege", "해상 봉쇄 ▼", "적 함대가 항구를 막고 있습니다.\n바닷길 교역이 끊겨 세금과 생산이 ▼%d%% 줄어듭니다.\n바다로 오던 식량도 끊겨 이곳에서 먹일 수 있는 부대가 ▼%d 줄어듭니다.\n포위된 성이면 더 빨리 함락됩니다.\n우리 배로 적 함대를 쫓아내세요." % [roundi((1.0 - sim.economy.BLOCKADE_KEEP) * 100.0), int(sim.military.BLOCKADE_SUPPLY)], UiTheme.BAD))
 
+	# a new city: our province with no town on record (CityFounding); named by the land, not by us
+	var fme := sim.player_nation()
+	if fme != null and owner == fme and sim.cities.cities_in(pid).is_empty():
+		var fwhy := CityFounding.can_found(sim, fme, pid)
+		var fname := CityFounding.name_for(sim, fme.id, pid)
+		var fb := UiTheme.icon_button("build", "새 도시 세우기: %s" % fname, 18, "GhostButton")
+		fb.disabled = fwhy != ""
+		fb.tooltip_text = "이 땅에 도시를 세웁니다. 이름은 땅과 우리 민족에 따라 정해집니다.\n금 %d, 생산 %d\n사람들이 도시로 모여들어, 4만 명이 넘으면 큰 도시가 됩니다.%s" % [int(CityFounding.GOLD), int(CityFounding.PROD), ("\n\n" + fwhy) if fwhy != "" else ""]
+		_cost_tint(fb, fwhy)
+		_live(fb, fwhy, func() -> String: return CityFounding.can_found(sim, sim.player_nation(), pid))
+		fb.pressed.connect(func():
+			var made := CityFounding.found(sim, sim.player_nation(), pid)
+			if not made.is_empty():
+				Sfx.play("build")
+				toast("새 도시 %s 세웠습니다" % Simulation.jo(String(made["name"]), "를"))
+			refresh())
+		_prov_box.add_child(fb)
+
 	# buildings: what stands, what is being built
 	var built := HFlowContainer.new()
 	built.add_theme_constant_override("h_separation", 4)
@@ -2924,7 +2942,8 @@ func _fill_province() -> void:
 			var busy := why == "다른 공사 중입니다"
 			if busy:
 				why = CityWorks.can_queue(sim, me, pid, bid)
-			var t := UiTheme.tile(bid, "%s\n%s %d" % [b["name"], "대기열" if busy else "공사량", work])
+			var own_name := PeopleTraits.building_name(sim, me.id, bid, String(b["name"]))
+			var t := UiTheme.tile(bid, "%s\n%s %d" % [own_name, "대기열" if busy else "공사량", work])
 			t.disabled = why != ""
 			_cost_tint(t, why)
 			if busy:
@@ -2933,6 +2952,9 @@ func _fill_province() -> void:
 				_live(t, why, func() -> String: return sim.economy.can_build(me, pid, bid))
 			t.tooltip_text = "%s %s, %s\n공사량 %d: 돈을 먼저 내지 않고, 나라의 생산에서 달마다 나누어 냅니다. 금으로 남은 공사를 사서 바로 끝낼 수도 있습니다.\n%s%s" % [b["name"], "대기열에 넣기" if busy else "짓기",
 				sim.economy.time_text(sim.economy.build_time(b)), work, UiText.stats(b.get("stats", {}), sim), ("\n\n" + why) if why != "" else ""]
+			if own_name != String(b["name"]):
+				var pb: Dictionary = PeopleTraits.of_nation(sim, me.id).get("building", {})
+				t.tooltip_text = "%s: 우리 민족의 %s. %s\n더해지는 효과: %s\n\n" % [own_name, b["name"], pb.get("desc", ""), PeopleTraits.stats_text(pb.get("stats", {}))] + t.tooltip_text
 			t.pressed.connect(func():
 				if busy:
 					if CityWorks.enqueue(sim, me, pid, bid):

@@ -216,7 +216,11 @@
     "NUM",
     "KUS"
    ],
-   "desc": "적 대형을 짓밟지만, 화살에 놀라 아군을 밟기도 합니다."
+   "desc": "적 대형을 짓밟지만, 화살에 놀라 아군을 밟기도 합니다.",
+   "peoples": [
+    "indo_aryan",
+    "dravidian"
+   ]
   },
   {
    "id": "trireme",
@@ -481,7 +485,10 @@
     "ROM"
    ],
    "morale": 1.15,
-   "desc": "로마의 군단병. 잘 훈련되어 쉽게 무너지지 않습니다."
+   "desc": "로마의 군단병. 잘 훈련되어 쉽게 무너지지 않습니다.",
+   "peoples": [
+    "latin"
+   ]
   },
   {
    "id": "phalangite",
@@ -508,7 +515,10 @@
     "PRG",
     "BAC"
    ],
-   "desc": "아주 긴 창을 겹겹이 세운 대형. 정면의 기병을 막는 데 가장 좋습니다."
+   "desc": "아주 긴 창을 겹겹이 세운 대형. 정면의 기병을 막는 데 가장 좋습니다.",
+   "peoples": [
+    "hellene"
+   ]
   },
   {
    "id": "gallic_warrior",
@@ -538,7 +548,10 @@
     "BRI",
     "LUS"
    ],
-   "desc": "함성과 함께 달려드는 켈트 전사. 첫 돌격이 무섭습니다."
+   "desc": "함성과 함께 달려드는 켈트 전사. 첫 돌격이 무섭습니다.",
+   "peoples": [
+    "celt"
+   ]
   },
   {
    "id": "germanic_warrior",
@@ -560,7 +573,10 @@
     "SUE",
     "CIM"
    ],
-   "desc": "숲에서 자란 게르만 전사. 창병보다 거세게 싸웁니다."
+   "desc": "숲에서 자란 게르만 전사. 창병보다 거세게 싸웁니다.",
+   "peoples": [
+    "german"
+   ]
   },
   {
    "id": "han_crossbow",
@@ -581,7 +597,10 @@
     "HAN",
     "NYU"
    ],
-   "desc": "한나라의 쇠뇌병. 보통 활보다 세게 쏩니다."
+   "desc": "한나라의 쇠뇌병. 보통 활보다 세게 쏩니다.",
+   "peoples": [
+    "huaxia"
+   ]
   },
   {
    "id": "xiongnu_ha",
@@ -607,7 +626,10 @@
     "WUS"
    ],
    "cavalry": true,
-   "desc": "초원의 흉노 궁기병. 누구보다 빠르게 달립니다."
+   "desc": "초원의 흉노 궁기병. 누구보다 빠르게 달립니다.",
+   "peoples": [
+    "xiongnu"
+   ]
   },
   {
    "id": "goguryeo_cav",
@@ -631,7 +653,10 @@
     "BUY"
    ],
    "cavalry": true,
-   "desc": "고구려와 부여의 갑옷 입은 기병. 산과 언덕에서도 잘 싸웁니다."
+   "desc": "고구려와 부여의 갑옷 입은 기병. 산과 언덕에서도 잘 싸웁니다.",
+   "peoples": [
+    "yemaek"
+   ]
   },
   {
    "id": "gojoseon_warrior",
@@ -652,7 +677,11 @@
     "GJS",
     "JIN"
    ],
-   "desc": "청동 검과 창을 든 고조선의 전사. 창병보다 단단합니다."
+   "desc": "청동 검과 창을 든 고조선의 전사. 창병보다 단단합니다.",
+   "peoples": [
+    "yemaek",
+    "han_people"
+   ]
   },
   {
    "id": "parthian_ha",
@@ -676,7 +705,10 @@
     "PAR"
    ],
    "cavalry": true,
-   "desc": "달아나는 척하며 뒤돌아 쏘는 파르티아의 궁기병입니다."
+   "desc": "달아나는 척하며 뒤돌아 쏘는 파르티아의 궁기병입니다.",
+   "peoples": [
+    "iranian"
+   ]
   },
   {
    "id": "savaran",
@@ -700,7 +732,10 @@
     "PAR"
    ],
    "cavalry": true,
-   "desc": "페르시아 귀족의 무거운 기병. 돌격과 버티기 모두 강합니다."
+   "desc": "페르시아 귀족의 무거운 기병. 돌격과 버티기 모두 강합니다.",
+   "peoples": [
+    "iranian"
+   ]
   },
   {
    "id": "numidian_cav",
@@ -725,7 +760,10 @@
     "GAR"
    ],
    "cavalry": true,
-   "desc": "재갈 없이 말을 모는 누미디아 기병. 아주 빠르게 쫓습니다."
+   "desc": "재갈 없이 말을 모는 누미디아 기병. 아주 빠르게 쫓습니다.",
+   "peoples": [
+    "berber"
+   ]
   },
   {
    "id": "mauryan_bowman",
@@ -745,7 +783,302 @@
    "cultures": [
     "south_asia"
    ],
-   "desc": "사람 키만 한 대나무 활로 멀리 쏘는 인도의 궁병입니다."
+   "desc": "사람 키만 한 대나무 활로 멀리 쏘는 인도의 궁병입니다.",
+   "peoples": [
+    "indo_aryan"
+   ]
+  },
+  {
+   "id": "samhan_ironclad",
+   "name": "삼한 철갑 보병",
+   "era": "ancient",
+   "class": "heavy_inf",
+   "attack": 8,
+   "defense": 7,
+   "moves": 4,
+   "cost_gold": 29,
+   "cost_prod": 18,
+   "manpower": 4,
+   "upkeep": 1.5,
+   "food": 0.7,
+   "requires_tech": "iron",
+   "replaces": "swordsman",
+   "peoples": [
+    "han_people"
+   ],
+   "desc": "변한의 덩이쇠로 만든 갑옷과 칼을 든 보병입니다."
+  },
+  {
+   "id": "wa_bowman",
+   "name": "왜 장궁병",
+   "era": "ancient",
+   "class": "missile",
+   "attack": 5,
+   "defense": 5,
+   "moves": 4,
+   "cost_gold": 20,
+   "cost_prod": 10,
+   "manpower": 3,
+   "upkeep": 1.0,
+   "food": 0.5,
+   "ranged": 6,
+   "replaces": "archer",
+   "peoples": [
+    "wa"
+   ],
+   "desc": "아래를 쥐고 쏘는 긴 활. 멀리 날아갑니다."
+  },
+  {
+   "id": "yue_swordsman",
+   "name": "월 검사",
+   "era": "ancient",
+   "class": "heavy_inf",
+   "attack": 9,
+   "defense": 5,
+   "moves": 4,
+   "cost_gold": 29,
+   "cost_prod": 17,
+   "manpower": 4,
+   "upkeep": 1.5,
+   "food": 0.7,
+   "requires_tech": "iron",
+   "replaces": "swordsman",
+   "peoples": [
+    "baiyue"
+   ],
+   "desc": "이름난 월나라 칼을 든 날랜 보병입니다."
+  },
+  {
+   "id": "dian_warrior",
+   "name": "전 청동 창병",
+   "era": "ancient",
+   "class": "spear",
+   "attack": 4,
+   "defense": 7,
+   "moves": 4,
+   "cost_gold": 16,
+   "cost_prod": 9,
+   "manpower": 3,
+   "upkeep": 0.9,
+   "food": 0.6,
+   "replaces": "spearman",
+   "peoples": [
+    "southwest_yi"
+   ],
+   "desc": "청동 창과 방패로 산길을 지키는 전(滇)의 전사입니다."
+  },
+  {
+   "id": "saka_ha",
+   "name": "사카 궁기병",
+   "era": "ancient",
+   "class": "horse_archer",
+   "attack": 6,
+   "defense": 4,
+   "moves": 8,
+   "cost_gold": 27,
+   "cost_prod": 12,
+   "manpower": 2,
+   "upkeep": 1.3,
+   "food": 1.2,
+   "ranged": 6,
+   "flank": 2,
+   "pursuit": 3,
+   "requires_tech": "horseback",
+   "replaces": "horse_archer",
+   "peoples": [
+    "saka"
+   ],
+   "cavalry": true,
+   "desc": "뾰족 모자를 쓴 초원의 궁기병입니다."
+  },
+  {
+   "id": "azat_cav",
+   "name": "아자트 귀족 기병",
+   "era": "ancient",
+   "class": "heavy_cav",
+   "attack": 9,
+   "defense": 6,
+   "moves": 6,
+   "cost_gold": 36,
+   "cost_prod": 18,
+   "manpower": 2,
+   "upkeep": 1.8,
+   "food": 1.3,
+   "shock": 2,
+   "flank": 2,
+   "pursuit": 2,
+   "requires_tech": "horseback",
+   "replaces": "cavalry",
+   "peoples": [
+    "caucasian"
+   ],
+   "cavalry": true,
+   "desc": "아르메니아 귀족이 이끄는 갑옷 기병입니다."
+  },
+  {
+   "id": "sacred_band",
+   "name": "카르타고 신성대",
+   "era": "ancient",
+   "class": "heavy_inf",
+   "attack": 8,
+   "defense": 7,
+   "moves": 4,
+   "cost_gold": 31,
+   "cost_prod": 18,
+   "manpower": 4,
+   "upkeep": 1.5,
+   "food": 0.7,
+   "requires_tech": "iron",
+   "replaces": "swordsman",
+   "peoples": [
+    "phoenician"
+   ],
+   "morale": 1.15,
+   "desc": "카르타고 시민 가운데 뽑은 정예 보병입니다."
+  },
+  {
+   "id": "nubian_archer",
+   "name": "누비아 궁수",
+   "era": "ancient",
+   "class": "missile",
+   "attack": 5,
+   "defense": 4,
+   "moves": 4,
+   "cost_gold": 20,
+   "cost_prod": 10,
+   "manpower": 3,
+   "upkeep": 1.0,
+   "food": 0.5,
+   "ranged": 7,
+   "replaces": "archer",
+   "peoples": [
+    "nile"
+   ],
+   "desc": "'활의 땅' 누비아의 이름난 궁수입니다."
+  },
+  {
+   "id": "camel_rider",
+   "name": "낙타 기병",
+   "era": "ancient",
+   "class": "light_cav",
+   "attack": 6,
+   "defense": 4,
+   "moves": 7,
+   "cost_gold": 23,
+   "cost_prod": 10,
+   "manpower": 2,
+   "upkeep": 1.1,
+   "food": 1.0,
+   "flank": 2,
+   "pursuit": 3,
+   "requires_tech": "horseback",
+   "replaces": "light_cav",
+   "peoples": [
+    "arab"
+   ],
+   "cavalry": true,
+   "desc": "낙타를 탄 사막의 기병. 말이 낙타 냄새를 싫어합니다."
+  },
+  {
+   "id": "falxman",
+   "name": "팔크스 전사",
+   "era": "ancient",
+   "class": "heavy_inf",
+   "attack": 10,
+   "defense": 4,
+   "moves": 4,
+   "cost_gold": 29,
+   "cost_prod": 17,
+   "manpower": 4,
+   "upkeep": 1.5,
+   "food": 0.7,
+   "requires_tech": "iron",
+   "replaces": "swordsman",
+   "peoples": [
+    "thraco_illyrian"
+   ],
+   "shock": 1,
+   "desc": "두 손으로 쥐는 굽은 칼로 방패째 베는 다키아 전사입니다."
+  },
+  {
+   "id": "caetratus",
+   "name": "카이트라투스",
+   "era": "ancient",
+   "class": "light_cav",
+   "attack": 5,
+   "defense": 4,
+   "moves": 6,
+   "cost_gold": 18,
+   "cost_prod": 8,
+   "manpower": 3,
+   "upkeep": 0.9,
+   "food": 0.6,
+   "flank": 2,
+   "pursuit": 2,
+   "replaces": "light_cav",
+   "peoples": [
+    "iberian_lusitanian"
+   ],
+   "desc": "작은 둥근 방패를 든 날랜 이베리아 산악 전사입니다."
+  },
+  {
+   "id": "holkan",
+   "name": "홀칸 전사",
+   "era": "ancient",
+   "class": "spear",
+   "attack": 5,
+   "defense": 6,
+   "moves": 4,
+   "cost_gold": 15,
+   "cost_prod": 8,
+   "manpower": 3,
+   "upkeep": 0.8,
+   "food": 0.6,
+   "replaces": "spearman",
+   "peoples": [
+    "maya"
+   ],
+   "desc": "흑요석 날을 단 창을 든 마야의 전사입니다."
+  },
+  {
+   "id": "zapotec_slinger",
+   "name": "사포텍 투석병",
+   "era": "ancient",
+   "class": "missile",
+   "attack": 3,
+   "defense": 3,
+   "moves": 4,
+   "cost_gold": 12,
+   "cost_prod": 5,
+   "manpower": 3,
+   "upkeep": 0.6,
+   "food": 0.5,
+   "ranged": 5,
+   "replaces": "archer",
+   "peoples": [
+    "zapotec"
+   ],
+   "desc": "산 위에서 돌을 퍼붓는 사포텍의 병사입니다."
+  },
+  {
+   "id": "andean_slinger",
+   "name": "안데스 투석병",
+   "era": "ancient",
+   "class": "missile",
+   "attack": 3,
+   "defense": 3,
+   "moves": 4,
+   "cost_gold": 12,
+   "cost_prod": 5,
+   "manpower": 3,
+   "upkeep": 0.6,
+   "food": 0.5,
+   "ranged": 5,
+   "replaces": "archer",
+   "peoples": [
+    "andean"
+   ],
+   "desc": "털실 끈으로 돌을 멀리 던지는 고원의 병사입니다."
   }
  ],
  "divisions": {

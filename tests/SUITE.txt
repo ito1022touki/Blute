@@ -56,3 +56,5 @@ test_routes_nations.gd
 test_city_works.gd
 test_hoi_combat.gd
 test_front_shift.gd
+test_people_traits.gd
+test_city_founding.gd

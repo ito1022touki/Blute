@@ -507,6 +507,14 @@ func _build(n: NationRegistry.Nation) -> void:
 		reserve *= 0.7
 	if n.gold > reserve * 2.5:
 		CityWorks.ai_buy(sim, n, reserve * 1.5)
+	# a rich realm founds a city now and then, in its most peopled land without one
+	if sim.economy.spendable_gold(n) > reserve + (CityFounding.GOLD + CityFounding.PROD / Economy.PROD_PER_GOLD) * 1.2 and sim.rng.randf() < (0.3 if amb.has("great_city") else 0.12):
+		var best := -1
+		for pid in sim.provinces_of(n.id):
+			if CityFounding.can_found(sim, n, pid) == "" and (best < 0 or sim.pop[pid] > sim.pop[best]):
+				best = pid
+		if best > 0:
+			CityFounding.found(sim, n, best)
 	if CityWorks.active(sim, n.id) >= CityWorks.ai_cap(sim, n):
 		return
 	_try_wonder(n, reserve)

@@ -105,9 +105,7 @@ func unit_available(n: NationRegistry.Nation, t: int) -> String:
 		return "이 시대의 병종이 아닙니다"
 	if d.has("requires_tech") and not n.techs.has(d["requires_tech"]):
 		return "%s 연구가 필요합니다" % sim.rules.tech(d["requires_tech"]).get("name", "")
-	var cul: Array = d.get("cultures", [])
-	var tags: Array = d.get("tags", [])
-	if (not cul.is_empty() or not tags.is_empty()) and not (n.culture in cul) and not (n.tag in tags):
+	if not PeopleTraits.unit_open(sim, n, d):
 		return "우리 문화권에서는 기를 수 없습니다"
 	return UnitLines.superseded_why(sim, n, t)   # a better unit of its line took its place
 
@@ -310,7 +308,7 @@ func merc_type(n: NationRegistry.Nation) -> int:
 	var bs := -1.0
 	for t in best_unit_types(n):
 		var d: Dictionary = sim.rules.units[t]
-		if d.has("cultures") or d.has("tags"):
+		if d.has("cultures") or d.has("tags") or d.has("peoples"):
 			continue
 		var sc := float(d["attack"]) + float(d["defense"])
 		if sc > bs:

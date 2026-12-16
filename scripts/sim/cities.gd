@@ -17,6 +17,7 @@ var by_province := {}                ## pid -> Array of indices into list (main 
 var areas := {}                   ## pid -> the era name of the land, where no town is known
 var era_loaded := ""
 var added_pop := 0.0                 ## thousands added so known cities fit their provinces
+var founded: Array = []              ## cities founded in play (CityFounding), saved
 
 
 func _init(s: Simulation) -> void:
@@ -25,6 +26,7 @@ func _init(s: Simulation) -> void:
 
 func load_era(era: String) -> void:
 	list.clear()
+	founded = []
 	by_province.clear()
 	areas.clear()
 	era_loaded = era
@@ -243,6 +245,10 @@ func target_share(pid: int, n: NationRegistry.Nation) -> Array:
 		if pid == n.capital:
 			parts.append(["수도", base * 0.8])
 			share += base * 0.8
+		var fb := CityFounding.urban_bonus(sim, pid)
+		if fb > 0.0:
+			parts.append(["새로 세운 도시", base * fb])
+			share += base * fb
 	var cap := 0.75 if sim.era == "ancient" else 0.93
 	return [clampf(share, 0.01, cap), parts]
 
