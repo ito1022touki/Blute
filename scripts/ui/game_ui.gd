@@ -2843,8 +2843,40 @@ func _fill_province() -> void:
 	if sim.build_item[pid] >= 0:
 		var bd2: Dictionary = sim.rules.buildings[sim.build_item[pid]]
 		var bst := ProgressChip.build_state(sim, pid)
-		_prov_box.add_child(ProgressChip.make(bd2["id"], "%s 짓는 중" % bd2["name"], bst["frac"], bst["text"],
-				"%s 공사 중, %s 남음" % [bd2["name"], sim.economy.time_text(sim.build_left[pid])]))
+		var owed := float(sim.build_owed[pid])
+		var wait := CityWorks.stalled(sim, pid)
+		_prov_box.add_child(ProgressChip.make(bd2["id"], ("%s: 생산 기다리는 중" if wait else "%s 짓는 중") % bd2["name"], bst["frac"], bst["text"],
+				"%s 공사 중, %s 남음\n남은 공사량 %d (나라의 생산에서 달마다 나누어 냅니다)%s" % [bd2["name"], sim.economy.time_text(sim.build_left[pid]), int(owed),
+				"\n생산이 모자라 이번 달은 멈췄습니다. 먼저 시작한 공사부터 생산을 받습니다." if wait else ""]))
+		var me2 := sim.player_nation()
+		if me2 != null and int(sim.build_by[pid]) == me2.id:
+			var bc := CityWorks.buy_cost(sim, pid)
+			var why_b := CityWorks.can_buy(sim, me2, pid)
+			var bb := UiTheme.button("금 %d로 지금 완공 (구매)" % bc)
+			bb.disabled = why_b != ""
+			_live(bb, why_b, func() -> String: return CityWorks.can_buy(sim, me2, pid))
+			bb.tooltip_text = "남은 공사를 금으로 사서 바로 끝냅니다." + (("\n\n" + why_b) if why_b != "" else "")
+			bb.pressed.connect(func():
+				if CityWorks.buy(sim, me2, pid):
+					Sfx.play("coin")
+					toast("%s 완공" % bd2["name"])
+					refresh())
+			_prov_box.add_child(bb)
+		var qd := CityWorks.queue_of(sim, pid)
+		if not qd.is_empty():
+			var qrow := HFlowContainer.new()
+			qrow.add_theme_constant_override("h_separation", 4)
+			qrow.add_child(UiTheme.label("대기열", "Caption"))
+			for qi in qd.size():
+				var qb: Dictionary = sim.rules.buildings[int(qd[qi])]
+				var qbtn := UiTheme.button("%d. %s ✕" % [qi + 1, qb["name"]])
+				qbtn.tooltip_text = "%s: 앞의 공사가 끝나면 저절로 시작합니다. 누르면 대기열에서 뺍니다." % qb["name"]
+				var k := qi
+				qbtn.pressed.connect(func():
+					CityWorks.dequeue(sim, pid, k)
+					refresh())
+				qrow.add_child(qbtn)
+			_prov_box.add_child(qrow)
 	elif sim.build_item[pid] == -2:
 		var sst := ProgressChip.build_state(sim, pid)
 		_prov_box.add_child(ProgressChip.make("settle", "개척 중", sst["frac"], sst["text"],
@@ -2870,12 +2902,12 @@ func _fill_province() -> void:
 			if b.get("wonder", false):
 				if why == "수도나 위대한 도시에만 세울 수 있습니다" or why.ends_with("연구가 필요합니다") or why == "이 시대의 건물이 아닙니다":
 					continue
-				var wt := UiTheme.tile(bid, "%s\n금%d 생%d" % [b["name"], int(b["cost_gold"]), int(b["cost_prod"])])
+				var wt := UiTheme.tile(bid, "%s\n공사량 %d" % [b["name"], int(CityWorks.work_of(b))])
 				wt.disabled = why != ""
 				_cost_tint(wt, why)
 				_live(wt, why, func() -> String: return sim.economy.can_build(me, pid, bid))
-				wt.tooltip_text = "%s (불가사의), %s\n%s\n\n%s\n나라 전체: %s\n명성 +%d\n\n세상에 하나뿐입니다. 다른 나라가 먼저 세우면 공사비 절반만 돌려받습니다.%s" % [
-					b["name"], sim.economy.time_text(sim.economy.build_time(b)), b.get("desc", ""), UiText.cost(b["cost_gold"], b["cost_prod"]),
+				wt.tooltip_text = "%s (불가사의), %s\n%s\n\n%s\n나라 전체: %s\n명성 +%d\n\n세상에 하나뿐입니다. 다른 나라가 먼저 세우면 들인 생산의 절반만 돌려받습니다.%s" % [
+					b["name"], sim.economy.time_text(sim.economy.build_time(b)), b.get("desc", ""), "공사량 %d (나라의 생산에서 달마다 냅니다)" % int(CityWorks.work_of(b)),
 					UiText.stats(b.get("national", {}), sim), int(b.get("fame", 0)), ("\n\n" + why) if why != "" else ""]
 				wt.pressed.connect(func():
 					if sim.economy.build(me, pid, bid):
@@ -2888,13 +2920,26 @@ func _fill_province() -> void:
 				continue
 			if why.ends_with("연구가 필요합니다"):
 				continue
-			var t := UiTheme.tile(bid, "%s\n금%d 생%d" % [b["name"], int(b["cost_gold"]), int(b["cost_prod"])])
+			var work := int(CityWorks.work_of(b))
+			var busy := why == "다른 공사 중입니다"
+			if busy:
+				why = CityWorks.can_queue(sim, me, pid, bid)
+			var t := UiTheme.tile(bid, "%s\n%s %d" % [b["name"], "대기열" if busy else "공사량", work])
 			t.disabled = why != ""
 			_cost_tint(t, why)
-			_live(t, why, func() -> String: return sim.economy.can_build(me, pid, bid))
-			t.tooltip_text = "%s 짓기, %s\n%s\n%s%s" % [b["name"], sim.economy.time_text(sim.economy.build_time(b)), UiText.cost(b["cost_gold"], b["cost_prod"]), UiText.stats(b.get("stats", {}), sim), ("\n\n" + why) if why != "" else ""]
+			if busy:
+				_live(t, why, func() -> String: return CityWorks.can_queue(sim, me, pid, bid))
+			else:
+				_live(t, why, func() -> String: return sim.economy.can_build(me, pid, bid))
+			t.tooltip_text = "%s %s, %s\n공사량 %d: 돈을 먼저 내지 않고, 나라의 생산에서 달마다 나누어 냅니다. 금으로 남은 공사를 사서 바로 끝낼 수도 있습니다.\n%s%s" % [b["name"], "대기열에 넣기" if busy else "짓기",
+				sim.economy.time_text(sim.economy.build_time(b)), work, UiText.stats(b.get("stats", {}), sim), ("\n\n" + why) if why != "" else ""]
 			t.pressed.connect(func():
-				if sim.economy.build(me, pid, bid):
+				if busy:
+					if CityWorks.enqueue(sim, me, pid, bid):
+						Sfx.play("build")
+						toast("%s: 대기열에 넣었습니다" % b["name"])
+						refresh()
+				elif sim.economy.build(me, pid, bid):
 					Sfx.play("build")
 					toast("%s 공사를 시작했습니다" % b["name"])
 					refresh())

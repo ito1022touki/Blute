@@ -313,18 +313,30 @@ const RT_RESEARCH := 8.0
 const PROD_PER_GOLD := 2.0
 
 
+## And the other way: production missing is bought with gold, one for one.
+const GOLD_PER_PROD := 1.0
+
+
 func can_pay(n: NationRegistry.Nation, gold: float, prod: float) -> bool:
-	if n.production < prod:
+	var g := maxf(n.gold, 0.0)
+	var p := maxf(n.production, 0.0)
+	var short_g := maxf(gold - g, 0.0)
+	var short_p := maxf(prod - p, 0.0)
+	if short_g > 0.0 and short_p > 0.0:
 		return false
-	var short := gold - clampf(n.gold, 0.0, gold)
-	return n.production - prod >= short * PROD_PER_GOLD
+	if short_g > 0.0:
+		return p - prod >= short_g * PROD_PER_GOLD
+	if short_p > 0.0:
+		return g - gold >= short_p * GOLD_PER_PROD
+	return true
 
 
-## Takes the cost: gold first, the production for any gold missing.
+## Takes the cost: each part from its own purse first, the other covering what is missing.
 func pay(n: NationRegistry.Nation, gold: float, prod: float) -> void:
 	var from_gold := clampf(n.gold, 0.0, gold)
-	n.gold -= from_gold
-	n.production -= prod + (gold - from_gold) * PROD_PER_GOLD
+	var from_prod := clampf(n.production, 0.0, prod)
+	n.gold -= from_gold + (prod - from_prod) * GOLD_PER_PROD
+	n.production -= from_prod + (gold - from_gold) * PROD_PER_GOLD
 
 
 ## Gold the realm can lay out, counting its production at the stand-in rate.
@@ -333,7 +345,7 @@ func spendable_gold(n: NationRegistry.Nation) -> float:
 
 
 static func need_text(gold: float, prod: float, extra := "") -> String:
-	return "금 %d, 생산 %d%s가 필요합니다 (금이 모자라면 생산 %d로 금 1을 대신합니다)" % [int(gold), int(prod), extra, int(PROD_PER_GOLD)]
+	return "금 %d, 생산 %d%s가 필요합니다 (금이 모자라면 생산 %d로 금 1을, 생산이 모자라면 금으로 대신합니다)" % [int(gold), int(prod), extra, int(PROD_PER_GOLD)]
 
 
 ## Catch-up floor (QA #4): in real time no nation, however small or backward,
@@ -561,8 +573,6 @@ func can_build(n: NationRegistry.Nation, pid: int, bid: String) -> String:
 		return "%s 연구가 필요합니다" % sim.rules.tech(b["requires_tech"]).get("name", "")
 	if b.get("coastal", false) and not sim.map.get_province(pid).get("coastal", false):
 		return "해안에만 지을 수 있습니다"
-	if not can_pay(n, float(b["cost_gold"]), float(b["cost_prod"])):
-		return need_text(float(b["cost_gold"]), float(b["cost_prod"]))
 	return ""
 
 
@@ -570,10 +580,8 @@ func build(n: NationRegistry.Nation, pid: int, bid: String) -> bool:
 	if can_build(n, pid, bid) != "":
 		return false
 	var b := sim.rules.building(bid)
-	pay(n, float(b["cost_gold"]), float(b["cost_prod"]))
-	sim.build_item[pid] = sim.rules.building_index[bid]
-	sim.build_left[pid] = build_time(b)
-	sim.build_by[pid] = n.id
+	# nothing paid now: the work is paid off from production month by month (CityWorks)
+	CityWorks.start(sim, pid, sim.rules.building_index[bid], n.id, build_time(b))
 	if b.get("wonder", false):
 		# a race the whole world hears about
 		sim.notify("%s %s 짓기 시작했습니다 (%s)" % [Simulation.jo(n.name, "가"), Simulation.jo(b["name"], "를"), time_text(build_time(b))],
@@ -615,14 +623,13 @@ func settle(n: NationRegistry.Nation, pid: int) -> bool:
 		return false
 	var c := settle_cost(pid)
 	pay(n, c["gold"], c["production"])
-	sim.build_item[pid] = -2
-	sim.build_left[pid] = 6 if sim.realtime else 2
-	sim.build_by[pid] = n.id
+	CityWorks.start(sim, pid, -2, n.id, 6 if sim.realtime else 2)
 	return true
 
 
 func _construction() -> void:
 	var settled := false
+	var go := CityWorks.pay_month(sim)
 	for pid in range(1, sim.build_item.size()):
 		var item := sim.build_item[pid]
 		if item == -1:
@@ -635,11 +642,30 @@ func _construction() -> void:
 				continue
 		elif sim.nations.owner_of[pid] != by or sim.controller[pid] != by:
 			sim.build_item[pid] = -1
+			sim.build_queue.erase(pid)
 			continue
+		if not go.has(pid):
+			continue      # waiting for production: the timer holds
 		sim.build_left[pid] -= 1
 		if sim.build_left[pid] > 0:
 			continue
-		sim.build_item[pid] = -1
+		settled = finish_work(pid) or settled
+	if settled:
+		sim.map_changed.emit()      # once for all the land settled this month, not once each
+	SettleQueue.pump(sim)
+
+
+## A work is done: the building stands (or the land is settled); the queue moves.
+## Returns true for settled land (the map needs a redraw).
+func finish_work(pid: int) -> bool:
+	var item := sim.build_item[pid]
+	var by := sim.build_by[pid]
+	var settled := false
+	if item == -1:
+		return false
+	sim.build_item[pid] = -1
+	sim.build_owed[pid] = 0.0
+	if true:
 		if item == -2:
 			sim.nations.cause = "settle"
 			sim.nations.transfer(PackedInt32Array([pid]), by)
@@ -653,9 +679,9 @@ func _construction() -> void:
 		else:
 			sim.buildings[pid] |= 1 << item
 			sim.notify("%s에 %s 완공" % [sim.place_name(pid), sim.rules.buildings[item]["name"]], "build", [by])
-	if settled:
-		sim.map_changed.emit()      # once for all the land settled this month, not once each
-	SettleQueue.pump(sim)
+	if sim.build_queue.has(pid):
+		CityWorks.next_from_queue(sim, pid)
+	return settled
 
 
 func _finish_wonder(pid: int, item: int, by: int) -> void:
@@ -664,9 +690,10 @@ func _finish_wonder(pid: int, item: int, by: int) -> void:
 	if n == null:
 		return
 	if sim.wonder_at.has(b["id"]):
-		# someone finished first this very turn: half the gold comes back
-		n.gold += float(b["cost_gold"]) * 0.5
-		sim.notify("%s 다른 나라가 먼저 세웠습니다. 공사비 절반(금 %d)을 돌려받았습니다" % [Simulation.jo(b["name"], "는"), int(float(b["cost_gold"]) * 0.5)], "build", [by], pid, "wonder_lost")
+		# someone finished first this very turn: half the work comes back as production
+		var back := CityWorks.work_of(b) * 0.5
+		n.production += back
+		sim.notify("%s 다른 나라가 먼저 세웠습니다. 들인 생산의 절반(%d)을 돌려받았습니다" % [Simulation.jo(b["name"], "는"), int(back)], "build", [by], pid, "wonder_lost")
 		return
 	sim.buildings[pid] |= 1 << item
 	sim.wonder_at[b["id"]] = pid
@@ -678,10 +705,12 @@ func _finish_wonder(pid: int, item: int, by: int) -> void:
 	for q in range(1, sim.build_item.size()):
 		if sim.build_item[q] == item and q != pid:
 			var o := sim.nation(sim.build_by[q])
+			var back := CityWorks.paid(sim, q) * 0.5
 			sim.build_item[q] = -1
+			sim.build_owed[q] = 0.0
 			if o != null:
-				o.gold += float(b["cost_gold"]) * 0.5
-				sim.notify("%s %s 먼저 세워 우리 공사가 멈췄습니다. 공사비 절반(금 %d)을 돌려받았습니다" % [Simulation.jo(n.name, "가"), Simulation.jo(b["name"], "를"), int(float(b["cost_gold"]) * 0.5)],
+				o.production += back
+				sim.notify("%s %s 먼저 세워 우리 공사가 멈췄습니다. 들인 생산의 절반(%d)을 돌려받았습니다" % [Simulation.jo(n.name, "가"), Simulation.jo(b["name"], "를"), int(back)],
 					"build", [o.id], q, "wonder_lost")
 
 

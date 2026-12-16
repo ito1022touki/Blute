@@ -478,7 +478,7 @@ func _try_wonder(n: NationRegistry.Nation, reserve: float) -> void:
 	var options := []
 	for b in sim.rules.buildings:
 		# the computer builds what fits its world; the player may build anything
-		if b.get("wonder", false) and n.gold > float(b["cost_gold"]) + reserve and n.culture in b.get("ai_cultures", [n.culture]):
+		if b.get("wonder", false) and n.production > CityWorks.work_of(b) * 0.3 and n.gold > reserve and n.culture in b.get("ai_cultures", [n.culture]):
 			options.append(b["id"])
 	if options.is_empty() or sim.rng.randf() > 0.35:
 		return
@@ -505,7 +505,9 @@ func _build(n: NationRegistry.Nation) -> void:
 		reserve *= 1.6
 	if amb.has("builder") or amb.has("great_city"):
 		reserve *= 0.7
-	if sim.economy.spendable_gold(n) < reserve:
+	if n.gold > reserve * 2.5:
+		CityWorks.ai_buy(sim, n, reserve * 1.5)
+	if CityWorks.active(sim, n.id) >= CityWorks.ai_cap(sim, n):
 		return
 	_try_wonder(n, reserve)
 	var max_builds := maxi(1, n.province_count / 8)
@@ -517,7 +519,7 @@ func _build(n: NationRegistry.Nation) -> void:
 	var provs := Array(sim.provinces_of(n.id))
 	provs.sort_custom(func(a, b): return sim.pop[a] > sim.pop[b])
 	for pid in provs:
-		if built >= max_builds or sim.economy.spendable_gold(n) < reserve:
+		if built >= max_builds or CityWorks.active(sim, n.id) >= CityWorks.ai_cap(sim, n):
 			return
 		if sim.build_item[pid] != -1 or sim.controller[pid] != n.id:
 			continue
@@ -537,7 +539,7 @@ func _build(n: NationRegistry.Nation) -> void:
 ## The player's automatic building: the same choices as the computer's, but it
 ## keeps a larger purse so the player still has gold for their own plans.
 func build_for_player(n: NationRegistry.Nation) -> void:
-	if sim.economy.spendable_gold(n) < 60.0 + n.province_count * 1.0:
+	if n.production < 30.0:
 		return
 	_build(n)
 
