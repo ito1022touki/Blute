@@ -51,3 +51,4 @@ test_live_costs.gd
 test_tidy_borders.gd
 test_nation_card.gd
 test_war_stacks.gd
+test_tutorial_stacks.gd

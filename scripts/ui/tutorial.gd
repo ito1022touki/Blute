@@ -24,6 +24,8 @@ var _ring_t := 0.0
 var _poll := 0.0
 var _war_seen := false
 var finished := false
+var S: Array = STEPS                    ## the steps in use (stack or fronts war), set in setup
+var _stack_used := false
 
 ## [title, two short lines, highlight target, done check]
 const STEPS := [
@@ -44,6 +46,28 @@ const STEPS := [
 	["바다 건너기", "부대를 고르고 바다 건너 제주를 오른쪽 클릭하세요.\n항해술이 있어 뱃길로 건넙니다.", "", "island"],
 	["저장하기", "F5를 누르거나 Esc 메뉴의 '빠른 저장'을 누르세요.\n튜토리얼 저장은 보통 게임과 따로 둡니다.", "", "saved"],
 ]
+
+## The same lessons for stack war (묶음 부대, the default): no armies, fronts
+## or arrows; a stack is every unit of ours in one province.
+const STACK_STEPS := [
+	["지도 둘러보기", "오른쪽 버튼을 누른 채 끌면 지도가 움직입니다.\n마우스 휠로 가까이, 멀리 보세요.", "", "camera"],
+	["부대 고르기", "지도 위 우리 병사를 왼쪽 클릭하세요.\n그 땅의 부대가 한 묶음으로 모두 골라집니다.", "", "unit"],
+	["묶음 카드", "아래쪽 카드 하나가 한 땅의 묶음입니다.\n카드를 누르면 그 묶음을 고르고 지도가 그리로 갑니다.", "army_cards", "stack"],
+	["움직이기", "가고 싶은 우리 땅을 오른쪽 클릭하세요.\n묶음은 가장 느린 부대에 맞춰 함께 걷습니다.", "", "moved"],
+	["연구 고르기", "아래 연구 단추를 누르고 배울 기술 하나를 고르세요.\n기술은 시간이 지나면 저절로 배웁니다.", "research", "research"],
+	["노선 고르기", "왼쪽 노선을 누르고 나라가 갈 길 하나를 고르세요.\n노선은 몇 년에 걸쳐 나라를 바꿉니다.", "route", "route"],
+	["땅 개척하기", "Shift를 누른 채 주인 없는 빈 땅 두 곳을 누르세요.\n그다음 나오는 '개척 (2곳)'을 누르세요.", "settle", "settle"],
+	["전쟁 선포", "서쪽 이웃 마한의 땅을 누르세요.\n카드에서 '선전포고'를 누르세요.", "", "war"],
+	["공격하기", "부대를 고르고 마한 땅을 오른쪽 클릭하세요.\n적의 땅이면 공격입니다. 전투와 공성은 저절로 됩니다.", "", "attack"],
+	["마한 이기기", "남은 마한 땅도 오른쪽 클릭으로 공격하세요.\n항복 막대가 80%가 되면 마한이 항복합니다. (+로 빠르게)", "speed", "won"],
+	["배 만들기", "징병을 누르면 항구가 있는 수도의 카드가 열립니다.\n그곳에서 배 하나를 고르세요.", "recruit", "ship"],
+	["바다 건너기", "부대를 고르고 바다 건너 제주를 오른쪽 클릭하세요.\n항해술이 있어 뱃길로 건넙니다.", "", "island"],
+	["저장하기", "F5를 누르거나 Esc 메뉴의 '빠른 저장'을 누르세요.\n튜토리얼 저장은 보통 게임과 따로 둡니다.", "", "saved"],
+]
+
+## The steps for the war style in use.
+static func steps() -> Array:
+	return STACK_STEPS if WarStacks.on() else STEPS
 
 
 static func on(s: Simulation) -> bool:
@@ -82,7 +106,7 @@ static func prepare(s: Simulation) -> void:
 	var hb: int = s.rules.building_index.get("harbor", -1)
 	if hb >= 0:
 		s.buildings[port] |= 1 << hb
-	if not s.fronts.armies_of(me.id).is_empty():
+	if not s.fronts.armies_of(me.id).is_empty() or s.military.units_of(me.id).any(func(u): return u.has("tut")):
 		return          # already set up (a screenshot run chooses the nation twice)
 	var types := s.military.best_unit_types(me)
 	var spots := [1833, 1837, 1832, 1836, 1834]
@@ -93,8 +117,9 @@ static func prepare(s: Simulation) -> void:
 	for i in mix.size():
 		var pid: int = spots[i % spots.size()]
 		var u: Dictionary = s.military._new_unit(me.id, int(mix[i]), pid)
+		u["tut"] = true
 		ids.append(int(u["id"]))
-	if s.fronts.armies_of(me.id).is_empty() and not ids.is_empty():
+	if not WarStacks.on() and s.fronts.armies_of(me.id).is_empty() and not ids.is_empty():
 		s.fronts.create(me.id, ids)
 	var foe := s.nation_by_tag(String(inf.get("enemy", "MAH")))
 	if foe != null:
@@ -117,6 +142,11 @@ static func prepare(s: Simulation) -> void:
 func setup(u, s: Simulation) -> void:
 	ui = u
 	sim = s
+	S = steps()
+	if ui != null and ui.has_signal("army_command"):
+		ui.army_command.connect(func(kind: String, _aid: int):
+			if kind == "stack":
+				_stack_used = true)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
@@ -124,9 +154,9 @@ func setup(u, s: Simulation) -> void:
 	# screenshots and checks: --tutstep=N opens step N (1-based) with what it needs on screen
 	for arg in OS.get_cmdline_user_args():
 		if String(arg).begins_with("--tutstep="):
-			var k := clampi(int(String(arg).get_slice("=", 1)) - 1, 0, STEPS.size() - 1)
+			var k := clampi(int(String(arg).get_slice("=", 1)) - 1, 0, S.size() - 1)
 			var arm := _armies()
-			if k >= 2 and not arm.is_empty():
+			if k >= 2 and not arm.is_empty() and S == STEPS:
 				ui.army_bar.sel = int(arm[0]["id"])
 				ui.army_command.emit("select", int(arm[0]["id"]))
 			begin(k)
@@ -171,7 +201,7 @@ func _build() -> void:
 	_dots.custom_minimum_size = Vector2(0, 10)
 	_dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dots.draw.connect(func():
-		var n := STEPS.size()
+		var n := S.size()
 		var w := _dots.size.x
 		for i in n:
 			var p := Vector2(w * (float(i) + 0.5) / float(n), 5.0)
@@ -194,9 +224,9 @@ func begin(i: int) -> void:
 		"research": me.research_tech if me != null else ""}
 	if _card == null:
 		return
-	_count.text = "%d / %d" % [i + 1, STEPS.size()]
-	_title.text = STEPS[i][0]
-	_body.text = STEPS[i][1]
+	_count.text = "%d / %d" % [i + 1, S.size()]
+	_title.text = S[i][0]
+	_body.text = S[i][1]
 	_dots.queue_redraw()
 	_card_at = -1
 	_place_card()
@@ -205,12 +235,12 @@ func begin(i: int) -> void:
 
 # ------------------------------------------------------------------ where things sit
 
-const MAP_STEPS := ["war", "front", "arrow", "clear", "won", "island"]
+const MAP_STEPS := ["war", "front", "arrow", "clear", "attack", "won", "island"]
 var _card_at := -1         ## which of the card's places is in use
 
 ## The land the step is about (마한, or 제주 and the port it is reached from).
 func _land() -> Array:
-	var check := String(STEPS[step][3])
+	var check := String(S[step][3])
 	if not check in MAP_STEPS:
 		return []
 	if check == "island":
@@ -273,7 +303,7 @@ func _keep_clear() -> Array:
 	var lr := _land_rect()
 	if lr.size != Vector2.ZERO:
 		out.append(lr)
-	if String(STEPS[step][3]) in MAP_STEPS and ui != null and ui.army_bar != null and is_instance_valid(ui.army_bar) and ui.army_bar.visible:
+	if String(S[step][3]) in MAP_STEPS and ui != null and ui.army_bar != null and is_instance_valid(ui.army_bar) and ui.army_bar.visible:
 		out.append(ui.army_bar.get_global_rect().grow(6.0))
 	return out
 
@@ -310,7 +340,7 @@ func _place_card() -> void:
 
 func _advance() -> void:
 	Sfx.play("coin")
-	if step + 1 >= STEPS.size():
+	if step + 1 >= S.size():
 		end(false)
 		return
 	begin(step + 1)
@@ -417,6 +447,18 @@ func done(check: String) -> bool:
 			return _armies().any(func(a): return int(a["arrow"]) > 0) or _won()
 		"clear":
 			return _armies().all(func(a): return int(a["vs"]) == 0 and int(a["arrow"]) == 0) or _won()
+		"stack":
+			return _stack_used and not _picked().is_empty()
+		"attack":
+			if _won():
+				return true
+			var f := _foe()
+			for u in sim.military.units_of(me.id):
+				var path: Array = u["path"]
+				var to := int(path[path.size() - 1]) if not path.is_empty() else int(u["p"])
+				if f != null and (sim.nations.owner_of[to] == f.id or sim.controller[int(u["p"])] == me.id and sim.nations.owner_of[int(u["p"])] == f.id):
+					return true
+			return false
 		"won":
 			return _won()
 		"ship":
@@ -448,12 +490,12 @@ func _won() -> bool:
 func _target() -> Control:
 	if ui == null:
 		return null
-	match String(STEPS[step][2]):
+	match String(S[step][2]):
 		"army_cards": return ui.army_bar._cards if ui.army_bar != null else null
 		"roster", "orders":
 			if ui.army_bar == null:
 				return null
-			var row: Control = ui.army_bar._roster if String(STEPS[step][2]) == "roster" else ui.army_bar._orders
+			var row: Control = ui.army_bar._roster if String(S[step][2]) == "roster" else ui.army_bar._orders
 			# no army picked yet: the row is empty, so ring the army cards to pick one first
 			return row if _shown(row) else ui.army_bar._cards
 		"research": return ui._action_btns.get("연구")
@@ -484,11 +526,11 @@ func _process(delta: float) -> void:
 		return
 	_poll = 0.0
 	_place_card()
-	if String(STEPS[step][3]) == "won":
+	if String(S[step][3]) == "won":
 		var f := _foe()
 		if f != null and f.is_alive():
-			_body.text = "%s\n마한의 항복 막대 %d%% (80%%면 항복, +로 빠르게)" % [String(STEPS[step][1]).get_slice("\n", 0), int(sim.diplomacy.surrender_progress(f.id))]
-	if done(String(STEPS[step][3])):
+			_body.text = "%s\n마한의 항복 막대 %d%% (80%%면 항복, +로 빠르게)" % [String(S[step][1]).get_slice("\n", 0), int(sim.diplomacy.surrender_progress(f.id))]
+	if done(String(S[step][3])):
 		_advance()
 
 
@@ -508,7 +550,7 @@ func _ring_rect(t: Control) -> Rect2:
 
 ## The sea step: a pulsing pin and the name over 제주, which has no town to show it.
 func _draw_isle_pin() -> void:
-	if String(STEPS[step][3]) != "island" or ui == null:
+	if String(S[step][3]) != "island" or ui == null:
 		return
 	var isle := int(info(sim).get("island", 1840))
 	var sp: Vector2 = ui.get_viewport().get_canvas_transform() * Vector2(ui._map_data.get_province(isle)["center"])

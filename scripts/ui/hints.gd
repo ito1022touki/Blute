@@ -16,6 +16,9 @@ const HINTS := [
 	["war_rt", "마우스로 전쟁 지휘하기",
 		"1. 지도 빈 곳에서 왼쪽 버튼을 누른 채 끌면 상자 안의 사단을 고릅니다 (Shift를 누르면 더하기). Ctrl+1로 제1군을 만듭니다.\n2. 아래 군 카드의 '전선 긋기'를 누른 뒤 국경을 따라 끌면 그 구간만 맡깁니다. 한 번 누르면 국경 전체입니다.\n3. 군의 사단을 잡고 적의 땅까지 끌면 공세 화살표가 생깁니다.\n4. '후퇴선'을 누른 뒤 내 땅 위로 끌면 물러설 선을 그립니다. 끄는 중에 Esc를 누르면 취소됩니다.",
 		"at_war_rt"],
+	["war_stack", "전쟁은 이렇게 합니다",
+		"1. 지도 위 우리 병사를 누르면 그 땅의 부대가 한 묶음으로 골라집니다. 아래 묶음 카드를 눌러도 됩니다 (Ctrl+1은 가장 큰 묶음).\n2. 적의 땅을 오른쪽 클릭하면 묶음이 함께 가서 공격합니다. 전투와 공성은 저절로 됩니다.\n3. 적의 수도와 큰 도시를 차지하면 항복 막대가 오르고, 80%가 되면 적이 항복해 땅을 모두 넘깁니다.\n전선과 화살표로 자세히 지휘하려면 설정의 '전쟁'을 '자세히'로 바꾸세요.",
+		"at_war_stack"],
 	["broke", "금고가 비었습니다",
 		"금이 바닥나면 부대를 먹이지 못하고 나라가 흔들립니다. 쓸모없는 부대를 풀어 주고, 시장이나 항구를 지으세요. 급하면 대응책의 외국 지원 요청으로 금을 빌릴 수 있습니다.",
 		"broke"],
@@ -187,7 +190,9 @@ func _holds(check: String, me: NationRegistry.Nation) -> bool:
 		"at_war_civ":
 			return not me.exiled and not sim.realtime and sim.diplomacy.is_at_war(me.id)
 		"at_war_rt":
-			return not me.exiled and sim.realtime and sim.diplomacy.is_at_war(me.id)
+			return not me.exiled and sim.realtime and not WarStacks.on() and sim.diplomacy.is_at_war(me.id)
+		"at_war_stack":
+			return not me.exiled and sim.realtime and WarStacks.on() and sim.diplomacy.is_at_war(me.id)
 		"broke":
 			return not me.exiled and me.gold < 0.0
 		"unstable":

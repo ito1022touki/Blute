@@ -2,7 +2,7 @@ extends SceneTree
 ## The separate tutorial: its scenario loads with the player's realm already
 ## chosen, every step's check can be met by scripted actions in order and the
 ## card walks to the end, skipping works, the tutorial keeps its own save file,
-## and a normal new game has no tutorial.
+## and a normal new game has no tutorial. The fronts version (전쟁: 자세히).
 ##   godot --headless --path . -s res://tests/test_tutorial.gd
 
 var failures := 0
@@ -32,6 +32,7 @@ func _tick(t: Tutorial) -> void:
 
 
 func _initialize() -> void:
+	DisplayPrefs._ints["war_style"] = 1     # this walks the fronts tutorial (자세히); test_tutorial_stacks the default
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame

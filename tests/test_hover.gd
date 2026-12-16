@@ -222,15 +222,17 @@ func _initialize() -> void:
 
 	# ---- the timer-driven rebuild skips a panel under the mouse
 	await run_for(0.3, func(): pass)
+	ui.autoplay = false
+	clear_dialogs()
+	await process_frame
+	# found after the dialogs close: a rebuild in between frees the old figure
 	if top_c == null or not is_instance_valid(top_c):
+		top_c = null
 		for c in ui._top_stats.find_children("*", "Control", true, false):
 			if (c as Control).tooltip_text != "" and (c as Control).mouse_filter != Control.MOUSE_FILTER_IGNORE:
 				top_c = c
 				break
 	if top_c != null:
-		ui.autoplay = false
-		clear_dialogs()
-		await process_frame
 		move(center_of(top_c))
 		await process_frame
 		await process_frame

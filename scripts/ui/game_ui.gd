@@ -6095,7 +6095,7 @@ func _show_game_menu() -> void:
 
 ## Who made what, and the licences that come with the fonts, the data and the engine.
 func show_credits() -> void:
-	var t := "[b]Blüte (블뤼테) %s[/b]\n이 판은 무료로 나누는 데모입니다. 누구나 받아서 해 볼 수 있습니다.\n" % Edition.NAME + "설계, 코드, 그림, 소리: Blüte 제작진. 소리와 음악은 모두 숫자로 합성해 만들었습니다 (녹음이나 남의 소리 없음).\n\n"
+	var t := "[b]Blüte (블뤼테) %s[/b]\n" % Edition.NAME + ("이 판은 무료로 나누는 데모입니다. 누구나 받아서 해 볼 수 있습니다.\n" if Edition.FREE else "") + "설계, 코드, 그림, 소리: Blüte 제작진. 소리와 음악은 모두 숫자로 합성해 만들었습니다 (녹음이나 남의 소리 없음).\n\n"
 	t += "[b]지도와 자료[/b]\n지도: Natural Earth (퍼블릭 도메인).\n고대 정착지: Pleiades (pleiades.stoa.org), CC BY 3.0. 이름과 위치 일부를 이 게임에 맞게 고르고 고쳤습니다.\n\n"
 	t += "[b]글꼴[/b] (SIL Open Font License 1.1)\n함렛: Copyright 2020 The Hahmlet Project Authors\nCinzel: Copyright 2020 The Cinzel Project Authors\n프리텐다드 (기호): Copyright (c) 2021, Kil Hyung-jin\n\n"
 	t += "[b]엔진[/b]\nGodot Engine (godotengine.org), MIT 사용 허가.\n\n" + Engine.get_license_text().replace("[", "[lb]") + "\n\n"

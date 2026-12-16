@@ -1,13 +1,14 @@
 class_name Edition
 extends RefCounted
-## Which edition this build is. The free demo shows its name on the title
-## screen, in the window title and in the credits; there is no price anywhere.
+## Which edition this build is: its name shows on the title screen, in the
+## window title and in the credits. 1.0 is the full game (정식판); the free
+## student demo stays on its own 0.7.2 build.
 
-const NAME := "무료 데모"
-const FREE := true
+const NAME := "정식판"
+const FREE := false
 
 
-## "판 0.7.2 무료 데모": the build line for the title screen and problem reports.
+## "판 1.0.0 정식판": the build line for the title screen and problem reports.
 static func build_line() -> String:
 	return "판 %s %s" % [String(ProjectSettings.get_setting("application/config/version", "")), NAME]
 

@@ -3,7 +3,16 @@
 2026-12-16 08:30 KST 무렵, 작업이 Claude Code 세션 "블뤼테"로 옮겨 갑니다.
 이 파일이 그때까지의 상태입니다. 요청 전체 목록은 BACKLOG.md, 설계 결정은 DECISIONS.md에 있습니다.
 
-## 지금 판
+## 지금 판 (2026-12-16 갱신)
+
+- **1.0.0 정식판**. 전쟁 기본값이 "묶음 부대"로 바뀌었습니다 (scripts/ui/war_stacks.gd, tests/test_war_stacks.gd,
+  tests/test_tutorial_stacks.gd). 한 땅의 우리 부대가 한 묶음, 클릭으로 고르고 오른쪽 클릭으로 이동·공격,
+  전투와 공성은 저절로. 전선·화살표는 설정 "전쟁: 자세히"에서만 (test_drag, test_tutorial은 자세히로 고정).
+- 항복하면 진 나라 땅 전부가 넘어감 (surrender.gd `_hand_over_rest`). AI끼리 100년: 살아남는 나라 55 → 38, 조정 필요할 수 있음.
+- 전사자가 수도 한 곳이 아니라 나라 전체 인구에서 고르게 빠짐 (military.gd `settle_losses`).
+- 아무것도 고르지 않고 나라를 오른쪽 클릭하면 나라 정보 창 (scripts/ui/nation_card.gd).
+
+## 예전 기록 (0.9.2 때)
 
 - 마지막으로 내보낸 판: **0.9.2** (project.godot `config/version`). 무료 데모, 가격 없음.
 - main에는 0.9.2 뒤에 아래 커밋이 더 있습니다. 아직 exe로 내보내지 않았습니다. 다음에 내보낼 판은 0.9.3입니다.
