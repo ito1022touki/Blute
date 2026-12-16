@@ -297,6 +297,7 @@ func new_game(scenario_path: String, player_tag := "", seed_value := 0) -> Error
 
 func end_turn() -> void:
 	military.resolve_all_pending()
+	military.settle_losses()
 	_stat_cache.clear()
 	var order := alive_nations()
 	if civ.on():
@@ -310,6 +311,7 @@ func end_turn() -> void:
 		ai.auto_orders(pn)
 	military.resolve_movement()
 	military.resolve_sieges()
+	military.settle_losses()
 	economy.process_turn()
 	diplomacy.process_turn()
 	politics.process_turn()
@@ -362,6 +364,7 @@ func advance_day() -> void:
 	_p = Prof.t()
 	economy.process_month_part(day % DAYS_PER_MONTH)
 	Prof.add("sim: economy part", _p)
+	military.settle_losses()      # the day's fallen, taken from the whole realm
 	if day % DAYS_PER_MONTH == 0:
 		_p = Prof.t()
 		_month()

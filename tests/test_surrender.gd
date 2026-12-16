@@ -91,6 +91,7 @@ func _init() -> void:
 	check(sim.diplomacy.at_war_with(me.id, xio.id), "below 80: still at war")
 	# past 80 (leave some free land so the realm survives)
 	var my_before := me.province_count
+	var xio_all := xio.province_count
 	var taken := occupy_to(sim, xio.id, me.id, 80.0, false)
 	var held := 0
 	for pid in sim.provinces_of(xio.id):
@@ -98,18 +99,15 @@ func _init() -> void:
 			held += 1
 	check(sim.diplomacy.surrender_progress(xio.id) >= 80.0, "now at %.1f" % sim.diplomacy.surrender_progress(xio.id))
 	check(held < xio.province_count, "some Xiongnu land is still free (%d of %d held)" % [held, xio.province_count])
-	var gets := handed(sim, xio.id, me.id)
-	check(gets > 0 and gets <= held, "we will get the held land that joins ours (%d of %d)" % [gets, held])
 	sim.diplomacy.monthly()
 	check(not sim.diplomacy.at_war_with(me.id, xio.id), "AI crossing 80 always capitulates: war over")
-	check(me.province_count == my_before + gets, "we take the occupied land (%d -> %d)" % [my_before, me.province_count])
-	check(xio.is_alive() and not xio.exiled, "the Xiongnu keep what is left")
+	check(me.province_count == my_before + xio_all, "a surrender hands over the whole country (%d -> %d, Xiongnu had %d)" % [my_before, me.province_count, xio_all])
+	check(sim.provinces_of(xio.id).is_empty() and xio.exiled, "the Xiongnu fall and go into exile")
 	var xu := 0
 	for u in sim.units:
 		if int(u["n"]) == xio.id:
 			xu += 1
 	check(xu == 0, "their armies are interned")
-	check(sim.nations.owner_of[xio.capital] == xio.id, "they have a new capital on their own land")
 	check(not taken.is_empty(), "some provinces were taken")
 
 	# AI vs AI
@@ -117,6 +115,7 @@ func _init() -> void:
 	var b := sim.nation_by_tag("SAT")
 	check(sim.diplomacy.declare_war(a.id, b.id), "Maurya declares war on Satavahana")
 	var a_before := a.province_count
+	var b_all := b.province_count
 	occupy_to(sim, b.id, a.id, 80.0, false)
 	var bheld := 0
 	for pid in sim.provinces_of(b.id):
@@ -125,9 +124,9 @@ func _init() -> void:
 	bheld = handed(sim, b.id, a.id)
 	sim.diplomacy.monthly()
 	check(not sim.diplomacy.at_war_with(a.id, b.id), "AI vs AI: Satavahana capitulates at 80")
-	check(a.province_count == a_before + bheld, "Maurya takes what it held (%d)" % bheld)
+	check(a.province_count == a_before + b_all, "Maurya takes all of Satavahana (%d, held %d)" % [b_all, bheld])
 
-	# AI vs player: the player gives up and keeps playing
+	# AI vs player: the player gives up everything and goes into exile
 	var gjs := sim.nation_by_tag("GJS")
 	check(sim.diplomacy.declare_war(gjs.id, me.id), "Gojoseon declares war on Han")
 	occupy_to(sim, me.id, gjs.id, 80.0, false)
@@ -139,12 +138,12 @@ func _init() -> void:
 	lost = handed(sim, me.id, gjs.id)
 	sim.diplomacy.monthly()
 	check(not sim.diplomacy.at_war_with(me.id, gjs.id), "the player capitulates at 80 too")
-	check(me.province_count == mine_before - lost and me.province_count > 0, "we lose the occupied land only (%d left)" % me.province_count)
-	check(me.is_alive() and not me.exiled and sim.player == me.id, "the player keeps playing")
+	check(me.province_count == 0, "we lose the whole country (had %d)" % mine_before)
+	check(me.exiled and sim.player == me.id, "the player goes on in exile")
 	sim.end_turn()
 	while not sim.pending_events.is_empty():
 		sim.politics.choose_event_option(0, 0)
-	check(sim.player_nation() != null and sim.player_nation().is_alive(), "a turn later we are still here")
+	check(sim.player_nation() != null and sim.player_nation().exiled, "a turn later we are still here, in exile")
 
 	# real time: crossing 80 gives up within a day, not at the next month
 	sim.truces.clear()
@@ -158,18 +157,19 @@ func _init() -> void:
 	check(not sim.diplomacy.at_war_with(ra.id, rb.id), "capitulates within a day of crossing 80 (day %d -> %d)" % [d0, sim.day])
 
 	# save keeps progress
-	var c := sim.nation_by_tag("NYU")
+	var c := sim.nation_by_tag("PTO")
+	var sel := sim.nation_by_tag("SEL")
 	sim.truces.clear()
-	var ok := sim.diplomacy.declare_war(me.id, c.id)
-	check(ok, "Han declares war on Nanyue")
-	occupy_to(sim, c.id, me.id, 40.0, false)
+	var ok := sim.diplomacy.declare_war(sel.id, c.id)
+	check(ok, "Seleucids declare war on the Ptolemies")
+	occupy_to(sim, c.id, sel.id, 40.0, false)
 	var before := sim.diplomacy.surrender_progress(c.id)
 	var path := "user://test_surrender.json"
 	check(sim.save_to(path) == OK, "save")
 	var sim2 := Simulation.new()
 	sim2.setup()
 	check(sim2.load_from(path) == OK, "load")
-	var after := sim2.diplomacy.surrender_progress(sim2.nation_by_tag("NYU").id)
+	var after := sim2.diplomacy.surrender_progress(sim2.nation_by_tag("PTO").id)
 	check(absf(after - before) < 0.01 and before >= 40.0, "a save keeps the progress (%.1f / %.1f)" % [before, after])
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)

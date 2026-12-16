@@ -154,6 +154,16 @@ func _mark_great() -> void:
 			c["great"] = c["main"] and (c["source"] == "curated" or city_pop(c) >= limit)
 
 
+## Thousands recorded for the province's cities (curated figures only), the
+## size its towns hold to while fed and not occupied.
+func known_pop(pid: int) -> float:
+	var k := 0.0
+	for i in by_province.get(pid, []):
+		if list[i]["source"] == "curated":
+			k += float(list[i]["pop_k"])
+	return k
+
+
 ## Thousands of people living in this named city right now.
 func city_pop(c: Dictionary) -> float:
 	if sim.urban.size() <= int(c["pid"]):
@@ -247,6 +257,12 @@ func process_turn() -> void:
 			continue
 		var n := sim.nation(o)
 		var target: float = target_share(pid, n)[0] * p
+		# a city on record (Rome, Alexandria, Chang'an) keeps its recorded size in
+		# peace and plenty: the plain urban share would shrink it a little every
+		# ten years, about a tenth in thirty years, for no reason a player can see
+		var fed := float(n.last.get("food_ratio", 1.0)) >= 0.95 if n != null else true
+		if fed:
+			target = maxf(target, minf(known_pop(pid), p * 0.75))
 		var speed := 0.05
 		if sim.controller[pid] != o:
 			# Occupied towns are plundered and their people flee to the countryside.

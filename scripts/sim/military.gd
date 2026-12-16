@@ -930,18 +930,46 @@ func _hit(units: Array, dmg: float) -> float:
 	return total / maxf(units.size(), 1.0)
 
 
-## Soldiers who fall were farmers: the home province loses people and the realm grows weary.
+## Soldiers who fall were farmers from all over the realm: the dead are counted
+## here and taken from every province of the nation by its people at the end of
+## the day (settle_losses). Taking them all from the unit's home province, where
+## nearly every unit is raised (the capital), emptied Chang'an and Pataliputra
+## within ten years of war.
+var _losses := {}        ## nid -> thousands fallen today, not yet taken from the land
+
+
 func _casualties(u: Dictionary, hp_lost: float) -> void:
 	if hp_lost <= 0.0:
 		return
 	var d := unit_def(u)
 	var men := hp_lost / 100.0 * float(d["manpower"]) * 2.5
-	var home := int(u.get("home", u["p"]))
-	if home > 0 and home < sim.pop.size():
-		sim.pop[home] = maxf(0.3, sim.pop[home] - men)
-	var n := sim.nation(int(u["n"]))
+	var nid := int(u["n"])
+	_losses[nid] = float(_losses.get(nid, 0.0)) + men
+	var n := sim.nation(nid)
 	if n != null:
 		n.war_exhaustion = minf(100.0, n.war_exhaustion + hp_lost / 100.0 * float(d["manpower"]) * 0.12)
+
+
+## Takes the day's fallen from each nation's land, every province by its share
+## of the people (never below 0.3 thousand). Called at the end of every day and
+## turn, so nothing is left pending when a game is saved.
+func settle_losses() -> void:
+	if _losses.is_empty():
+		return
+	var ids := _losses.keys()
+	ids.sort()
+	for nid in ids:
+		var men := float(_losses[nid])
+		var provs := sim.provinces_of(int(nid))
+		var total := 0.0
+		for pid in provs:
+			total += sim.pop[pid]
+		if total <= 1.0 or men <= 0.0:
+			continue
+		var keep := clampf(1.0 - men / total, 0.5, 1.0)
+		for pid in provs:
+			sim.pop[pid] = maxf(0.3, sim.pop[pid] * keep)
+	_losses.clear()
 
 
 ## Three phases: skirmish (missiles), clash (lines meet, cavalry flanks, shock

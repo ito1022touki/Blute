@@ -1,10 +1,13 @@
 class_name Surrender
 extends RefCounted
-## HOI-style surrender: every nation at war has a surrender progress (0..100) =
-## the share of its victory points held by enemies, plus a little for battles
-## lost (at most 15). At 80 or more it ALWAYS capitulates: its armies are
-## interned, the land the enemy holds goes to them and its war ends. A nation
-## that keeps some land keeps playing (the player included).
+## Surrender: every nation at war has a surrender progress (0..100) = the share
+## of its victory points held by enemies, plus a little for battles lost (at
+## most 15). At 80 or more it ALWAYS capitulates: its armies are interned and
+## ALL its land goes to the winners (players expect a surrender to hand over
+## the whole country): what an enemy holds goes to that enemy, the rest to the
+## winner whose land it touches most, else to the main winner. The fallen
+## nation goes into exile; a player goes on as in any fall (exile, or another
+## nation of the same people).
 
 const THRESHOLD := 80.0
 const BATTLE_CAP := 15.0
@@ -108,6 +111,60 @@ func check_all() -> Array:
 	return done
 
 
+## The land the enemy does not hold (or that tidying left with `n`) goes too:
+## each free province to the winner (by_new key) with most land around it,
+## spreading inward from the border; what no winner touches (islands, far
+## enclaves) to `main`. Adds to `by_new` in place.
+func _hand_over_rest(n: NationRegistry.Nation, by_new: Dictionary, main: int) -> void:
+	var given := {}
+	for c in by_new:
+		for pid in by_new[c]:
+			given[int(pid)] = int(c)
+	var rest := []
+	for pid in sim.provinces_of(n.id):
+		if not given.has(pid):
+			rest.append(pid)
+	if rest.is_empty():
+		return
+	if not by_new.has(main) and sim.nation(main) != null:
+		by_new[main] = PackedInt32Array()
+	var guard := 0
+	while not rest.is_empty() and guard < 400:
+		guard += 1
+		var next := []
+		var placed := false
+		for pid in rest:
+			var votes := {}
+			for q in sim.neighbors_of(pid):
+				var who := int(given.get(q, -1))
+				if who < 0:
+					var o := sim.nations.owner_of[q]
+					if o != 0 and o != n.id and by_new.has(o):
+						who = o
+				if who > 0:
+					votes[who] = int(votes.get(who, 0)) + 1
+			if votes.is_empty():
+				next.append(pid)
+				continue
+			var best := -1
+			var bv := -1
+			var keys := votes.keys()
+			keys.sort()
+			for k in keys:
+				if int(votes[k]) > bv:
+					bv = int(votes[k])
+					best = int(k)
+			given[pid] = best
+			by_new[best].append(pid)
+			placed = true
+		rest = next
+		if not placed:
+			break
+	for pid in rest:
+		if by_new.has(main):
+			by_new[main].append(pid)
+
+
 ## The nation gives up every war it is in.
 func capitulate(n: NationRegistry.Nation) -> void:
 	var dip := sim.diplomacy
@@ -128,6 +185,7 @@ func capitulate(n: NationRegistry.Nation) -> void:
 	var winners := {}
 	for w in wars:
 		winners[dip.enemy_leader(w, n.id)] = true
+	_hand_over_rest(n, by_new, dip.enemy_leader(wars[0], n.id))
 	for c in by_new:
 		winners[c] = true
 	sim.military.remove_units_of(n.id)     # armies interned
