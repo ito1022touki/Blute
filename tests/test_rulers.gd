@@ -30,7 +30,7 @@ func _init() -> void:
 	# force the throne to change hands
 	# (an elected magistrate can also step down at term's end, which is no death scene, so try a few times)
 	var found := {}
-	for attempt in 6:
+	for attempt in 20:
 		sim.pending_events.clear()
 		me.ruler["age"] = 79
 		sim.end_turn()

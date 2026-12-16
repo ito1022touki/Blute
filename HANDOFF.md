@@ -5,6 +5,17 @@
 
 ## 지금 판 (2026-12-16 갱신)
 
+- **1.1.0** (전선 전쟁이 다시 기본, 설정 "전쟁: 전선/묶음"). 1.1에서 새로 붙은 층:
+  - scripts/sim/hoi_combat.gd: 공격·방어·돌파, 막은 공격 10%·못 막은 공격 40% 명중, 돌파 = 공격 ×0.8 + 충격 ×1.5 + 측면.
+    campaign.gd `_blows`, `_drop_spent`(조직력 바닥난 사단 혼자 이탈). tests/test_hoi_combat.gd
+  - scripts/sim/front_shift.gd: 그은 전선 구간이 진격을 따라감, 같은 적의 군들이 국경 분할, 채움 표시. tests/test_front_shift.gd
+  - scripts/sim/city_works.gd: 생산으로 달마다 공사비, 금으로 구매, 대기열 4. tests/test_city_works.gd
+  - scripts/sim/people_traits.gd + data/rules/people_traits.json (tools/gen_people_traits.py): 25개 민족 능력·건물·부대.
+    새 부대 14개는 units.json 끝에 붙임 (저장의 부대 번호 유지). tests/test_people_traits.gd
+  - scripts/sim/city_founding.gd: 새 도시, 이름은 땅+민족 규칙. 저장 키 "founded". tests/test_city_founding.gd
+  - scripts/ui/city_screen.gd: 도시 화면. tests/test_city_screen.gd
+  - 측정 (seed 7, 20년): 땅 주인 바뀐 수 348 → 447, 흉노가 한에 망함 (씨앗 하나, 더 볼 것). AI는 금이 모자라 새 도시를 2년에 1개쯤만 세움.
+
 - **1.0.0 정식판**. 전쟁 기본값이 "묶음 부대"로 바뀌었습니다 (scripts/ui/war_stacks.gd, tests/test_war_stacks.gd,
   tests/test_tutorial_stacks.gd). 한 땅의 우리 부대가 한 묶음, 클릭으로 고르고 오른쪽 클릭으로 이동·공격,
   전투와 공성은 저절로. 전선·화살표는 설정 "전쟁: 자세히"에서만 (test_drag, test_tutorial은 자세히로 고정).
