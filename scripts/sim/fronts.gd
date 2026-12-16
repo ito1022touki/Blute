@@ -100,6 +100,7 @@ func _free_name(nid: int) -> String:
 
 ## A new army of these units (taken out of any army they were in).
 func create(nid: int, uids: Array, name := "") -> Dictionary:
+	_line_cache.clear()
 	var a := {"id": _next, "n": nid, "name": name if name != "" else _free_name(nid), "gen": -1, "vs": 0,
 		"arrow": 0, "go": false, "fb": false, "plan": 0.0, "tmpl": "", "dec": -999}
 	_next += 1
@@ -122,6 +123,7 @@ func _join(u: Dictionary, a: Dictionary) -> void:
 
 
 func add_units(a: Dictionary, uids: Array) -> void:
+	_line_cache.clear()
 	for uid in uids:
 		var u := m().find_unit(int(uid))
 		if not u.is_empty() and int(u["n"]) == int(a["n"]) and not m().is_naval(u):
@@ -154,6 +156,7 @@ func prune_empty(nid: int, keep := {}) -> void:
 
 
 func leave(u: Dictionary) -> void:
+	_line_cache.clear()
 	u.erase("ar")
 	u.erase("fs")
 	u.erase("fsu")
@@ -161,6 +164,7 @@ func leave(u: Dictionary) -> void:
 
 
 func disband_army(a: Dictionary) -> void:
+	_line_cache.clear()
 	if a.is_empty():
 		return
 	for u in units_in(a):
@@ -285,23 +289,25 @@ func fallback_line(nid: int, vs: int) -> Array:
 ## war has moved away from falls back to the whole border.
 func army_line_info(a: Dictionary) -> Dictionary:
 	var info := line_info(int(a["n"]), int(a["vs"]))
-	var seg: Array = a.get("seg", [])
-	if seg.is_empty():
+	var key := "army:%d" % int(a["id"])
+	if _line_cache.has(key) and _cache_day == sim.day:
+		return _line_cache[key]
+	var line: Array = FrontShift.follow(sim, a, info["line"])    # a painted stretch moves with the war
+	if line.is_empty():
+		line = FrontShift.share(sim, a, info["line"])           # else: the border shared between armies
+	if line.size() == (info["line"] as Array).size():
+		_line_cache[key] = info
 		return info
 	var keep := {}
-	for p in seg:
+	for p in line:
 		keep[int(p)] = true
-	var line := []
-	for p in info["line"]:
-		if keep.has(int(p)):
-			line.append(p)
-	if line.is_empty():
-		return info
 	var pairs := []
 	for pr in info["pairs"]:
 		if keep.has(int(pr[0])):
 			pairs.append(pr)
-	return {"line": line, "pairs": pairs, "across": info["across"]}
+	var out := {"line": line, "pairs": pairs, "across": info["across"]}
+	_line_cache[key] = out
+	return out
 
 
 func army_line(a: Dictionary) -> Array:
@@ -388,6 +394,7 @@ func paint_fallback(nid: int, stroke: Array) -> Array:
 
 
 func set_segment(a: Dictionary, vs: int, seg: Array) -> void:
+	_line_cache.clear()
 	set_front(a, vs)
 	a["seg"] = seg.duplicate()
 
@@ -475,6 +482,7 @@ func _auto_army_for_player() -> void:
 
 
 func set_front(a: Dictionary, vs: int) -> void:
+	_line_cache.clear()
 	a["vs"] = vs
 	a["fb"] = false
 	a.erase("seg")
@@ -517,6 +525,7 @@ func stop_attack(a: Dictionary) -> void:
 ## Wipe the army's front, arrow and fallback line: its divisions stay where
 ## they are and simply hold.
 func clear_orders(a: Dictionary) -> void:
+	_line_cache.clear()
 	stop_attack(a)
 	a["vs"] = 0
 	a["arrow"] = 0

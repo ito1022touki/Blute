@@ -532,22 +532,30 @@ func _fight_day(f: Dictionary) -> void:
 			(f["notes"] as Array).append("%s 기병이 측면을 돌았습니다" % an.name)
 		elif d_flank > 0.0:
 			(f["notes"] as Array).append("%s 기병이 측면을 돌았습니다" % dn.name)
-	var ao := _side_org(fa)
-	var do_ := _side_org(fd)
-	var ap := (float(A["melee"]) + float(A["ranged"]) * rw * 2.0 + a_shock) * float(A["mult"]) * (1.0 + a_flank) * m()._roll() * (0.5 + 0.5 * ao)
-	var dp := (float(D["melee"]) + float(D["ranged"]) * rw * 2.0 + d_shock) * float(D["mult"]) * (1.0 + d_flank) * m()._roll() * (0.5 + 0.5 * do_)
-	var r := ap / maxf(dp, 0.05)
+	# the day's blows, division against division (HoiCombat)
+	var day_a := _blows(fa, fd, A, D, a_flank, rw, a_shock > 0.0, terr, true, a_lm, d_lm)
+	var day_d := _blows(fd, fa, D, A, d_flank, rw, d_shock > 0.0, terr, false, d_lm, a_lm)
+	f["d_loss"] = float(f["d_loss"]) + float(day_a["hp"])
+	f["a_loss"] = float(f["a_loss"]) + float(day_d["hp"])
+	var r := float(day_a["hits"]) / maxf(float(day_d["hits"]), 0.05)
 	f["odds"] = snappedf(clampf(r / (1.0 + r), 0.0, 1.0), 0.01)
-	var hp_d := clampf(2.4 * pow(r, 0.8), 0.6, 8.0)
-	var hp_a := clampf(2.4 / pow(r, 0.8), 0.6, 8.0)
-	var org_d := clampf(6.0 * pow(r, 0.9), 1.5, 18.0) / maxf(float(D["morale_mult"]), 0.5)
-	var org_a := clampf(6.0 / pow(r, 0.9), 1.5, 18.0) / maxf(float(A["morale_mult"]), 0.5)
-	hp_a *= a_lm
-	org_a *= a_lm
-	hp_d *= d_lm
-	org_d *= d_lm
-	f["d_loss"] = float(f["d_loss"]) + _hurt(fd, hp_d, org_d)
-	f["a_loss"] = float(f["a_loss"]) + _hurt(fa, hp_a, org_a)
+	f["hoi"] = {"a_att": snappedf(float(day_a["att"]), 0.1), "a_brk": snappedf(float(day_d["parry"]), 0.1),
+		"d_att": snappedf(float(day_d["att"]), 0.1), "d_def": snappedf(float(day_a["parry"]), 0.1),
+		"a_hits": snappedf(float(day_a["hits"]), 0.1), "d_hits": snappedf(float(day_d["hits"]), 0.1),
+		"a_line": fa.size(), "d_line": fd.size(), "a_res": att.size() - fa.size(), "d_res": dfn.size() - fd.size()}
+	# a division whose order is gone leaves the fight on its own; the last ones end it below
+	_drop_spent(att, true)
+	_drop_spent(dfn, false)
+	att = attackers_of(f)
+	dfn = defenders_of(f)
+	for u in att.duplicate():
+		var path2: Array = u["path"]
+		if path2.is_empty() or int(path2[0]) != pid or routing(u):
+			att.erase(u)
+	if att.is_empty() or dfn.is_empty():
+		f["days"] = day + 1
+		_end_fight(f, dfn.is_empty() and not att.is_empty(), att, dfn, A, D, ag, dg)
+		return
 	f["days"] = day + 1
 	f["phase"] = phase
 	f["mods_a"] = A["mods"]
@@ -564,14 +572,76 @@ func _fight_day(f: Dictionary) -> void:
 	f["a_str"] = snappedf(_side_hp(att), 0.01)
 	f["d_str"] = snappedf(_side_hp(dfn), 0.01)
 	# a side whose order is gone gives way
-	var a_broken := float(f["a_org"]) < 0.12 or _all_spent(att)
-	var d_broken := float(f["d_org"]) < 0.12 or _all_spent(dfn)
+	var a_broken := _all_spent(att)
+	var d_broken := _all_spent(dfn)
 	if d_broken and (not a_broken or float(f["d_org"]) <= float(f["a_org"])):
 		_end_fight(f, true, att, dfn, A, D, ag, dg)
 	elif a_broken:
 		_end_fight(f, false, att, dfn, A, D, ag, dg)
 	elif int(f["days"]) > 120:
 		_end_fight(f, false, att, dfn, A, D, ag, dg)    # a stalemate: the attack is called off
+
+
+## One side's blows for the day: each division in its line strikes a division
+## of the other line, picked at random; what lands is worked out by HoiCombat.
+## Returns what it did: {att, parry (what the other side could parry), hits, hp}.
+func _blows(line: Array, foes: Array, S: Dictionary, F: Dictionary, flank: float, rw: float, early: bool,
+		terr: String, me_attacking: bool, my_lm: float, foe_lm: float) -> Dictionary:
+	var out := {"att": 0.0, "parry": 0.0, "hits": 0.0, "hp": 0.0}
+	if line.is_empty() or foes.is_empty():
+		return out
+	var shots := {}
+	for u in line:
+		var st := HoiCombat.stats(m().unit_def(u), float(u["hp"]), terr, rw, early)
+		var a := float(st["att"]) * float(S["mult"]) * (1.0 + flank) * m()._roll()
+		out["att"] += a
+		var t: Dictionary = foes[sim.rng.randi() % foes.size()]
+		var key := foes.find(t)
+		shots[key] = float(shots.get(key, 0.0)) + a
+	var pm := HoiCombat.parry_mult(float(F["mult"]))
+	for i in foes.size():
+		var t: Dictionary = foes[i]
+		var st := HoiCombat.stats(m().unit_def(t), float(t["hp"]), terr, rw, false)
+		var parry := float(st["brk"] if not me_attacking else st["def"]) * pm
+		out["parry"] += parry
+		if not shots.has(i):
+			continue
+		var h := HoiCombat.hits(float(shots[i]), parry)
+		out["hits"] += h
+		var hp := minf(minf(h * HoiCombat.HP_PER_HIT * foe_lm * sim.rng.randf_range(0.8, 1.2), HoiCombat.MAX_HP_DAY), float(t["hp"]))
+		var o := minf(h * HoiCombat.ORG_PER_HIT * foe_lm / maxf(float(F["morale_mult"]), 0.5) * sim.rng.randf_range(0.8, 1.2), HoiCombat.MAX_ORG_DAY)
+		t["hp"] = float(t["hp"]) - hp
+		m()._casualties(t, hp)
+		t["org"] = maxf(0.0, org(t) - o)
+		out["hp"] += hp
+	out["hp"] = float(out["hp"]) / maxf(foes.size(), 1.0)
+	return out
+
+
+## Divisions out of order leave the battle while others of their side still
+## stand: a defender falls back a province, an attacker stops and waits.
+func _drop_spent(units: Array, attacking: bool) -> void:
+	var standing := 0
+	for u in units:
+		if not _spent(u):
+			standing += 1
+	if standing == 0:
+		return
+	for u in units:
+		if not _spent(u):
+			continue
+		if attacking:
+			_leave_fight(u)
+			_stop(u)
+			u.erase("landed")
+		elif float(u["hp"]) > 5.0:
+			retreat(u)
+		else:
+			u["hp"] = 0.0
+
+
+func _spent(u: Dictionary) -> bool:
+	return org(u) <= max_org(u) * HoiCombat.GONE or float(u["hp"]) <= 12.0
 
 
 func _side_org(units: Array) -> float:
@@ -592,7 +662,7 @@ func _side_hp(units: Array) -> float:
 
 func _all_spent(units: Array) -> bool:
 	for u in units:
-		if org(u) > max_org(u) * 0.08 and float(u["hp"]) > 12.0:
+		if not _spent(u):
 			return false
 	return true
 

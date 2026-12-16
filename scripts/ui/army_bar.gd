@@ -54,7 +54,9 @@ func _status(a: Dictionary) -> Array:
 		return ["공세 준비 %d%%" % int(round(float(a["plan"]) / Fronts.PLAN_MAX * 100.0)), UiTheme.GILT]
 	if int(a["vs"]) != 0:
 		var en := sim.nation(int(a["vs"]))
-		return ["전선: %s" % (en.name if en else "?"), UiTheme.GOOD]
+		var fl := FrontShift.filled(sim, a)
+		var full := int(fl[0]) >= int(fl[1])
+		return ["전선: %s · 채움 %d/%d" % [en.name if en else "?", int(fl[0]), int(fl[1])], UiTheme.GOOD if full else UiTheme.GILT]
 	return ["대기", UiTheme.IVORY_DIM]
 
 

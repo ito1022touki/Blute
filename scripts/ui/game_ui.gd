@@ -3150,10 +3150,19 @@ func _live_battle(f: Dictionary, me: NationRegistry.Nation) -> void:
 		b1.tooltip_text = "남은 병사의 비율입니다. 줄면 싸우는 힘도 줄어듭니다."
 		var b2 := _bar(float(f.get(k + "_org", 1.0)) * 100.0, "조직력 %d%%" % int(float(f.get(k + "_org", 1.0)) * 100.0), Color("9fc6d8"))
 		b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b2.tooltip_text = "대열과 사기가 얼마나 남았는지입니다. 12%% 아래로 떨어지면 무너져 물러납니다."
+		b2.tooltip_text = "대열과 사기가 얼마나 남았는지입니다. 사단의 조직력이 바닥나면 그 사단은 혼자 전투에서 빠지고, 뒤에서 기다리던 사단이 들어옵니다."
 		row.add_child(b1)
 		row.add_child(b2)
 		_prov_box.add_child(row)
+		var hoi: Dictionary = f.get("hoi", {})
+		if not hoi.is_empty():
+			var par_k := "a_brk" if k == "a" else "d_def"
+			var hl := UiTheme.label("공격 %d · %s %d · 전열 %d / 대기 %d · 하루 명중 %.1f" % [
+				int(hoi[k + "_att"]), "돌파" if k == "a" else "방어", int(hoi[par_k]),
+				int(hoi[k + "_line"]), int(hoi[k + "_res"]), float(hoi[k + "_hits"])], "Caption", true)
+			hl.tooltip_text = "공격: 하루에 날리는 공격 수\n방어(지키는 쪽)·돌파(공격하는 쪽): 막아낼 수 있는 공격 수\n막은 공격은 10번에 1번, 못 막은 공격은 10번에 4번 맞습니다.\n그래서 상대 방어보다 공격이 많으면 크게 이깁니다."
+			hl.add_theme_color_override("font_color", UiTheme.IVORY_DIM)
+			_prov_box.add_child(hl)
 	# the reasons, strongest first; each side's are good for that side
 	var lines := []
 	for side in [["mods_a", ours_a, ours_d], ["mods_d", ours_d, ours_a]]:
